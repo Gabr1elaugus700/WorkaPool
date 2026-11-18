@@ -2,38 +2,42 @@ import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CargaIbcEtapaItem } from "../utils/cargaIbcEtapa";
-import { expedicaoIbcStationTone } from "../utils/expedicaoIbcSections";
 
 type Props = {
   etapas: readonly CargaIbcEtapaItem[];
 };
 
 function EtapaConteudo({ etapa, numero }: { etapa: CargaIbcEtapaItem; numero: number }) {
-  const tone = expedicaoIbcStationTone[etapa.station];
-  const apagada = etapa.estado === "futura" && !etapa.selecionada;
+  const concluida = etapa.estado === "concluida";
+  const atual = etapa.estado === "atual";
   return (
     <>
-      <span className={cn("h-1 rounded-full", apagada ? "bg-border" : tone.stripeClass)} aria-hidden />
       <span className="flex items-center gap-2">
         <span
           className={cn(
-            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums",
-            apagada ? "border-border bg-background text-muted-foreground" : tone.badgeClass,
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+            concluida && "bg-emerald-500 text-white",
+            atual && !concluida && "bg-foreground text-background",
+            !concluida && !atual && "border border-border bg-background text-muted-foreground",
           )}
           aria-hidden
         >
-          {etapa.estado === "concluida" ? <Check className="h-3.5 w-3.5" /> : numero}
+          {concluida ? <Check className="h-3.5 w-3.5" /> : numero}
         </span>
-        <span
-          className={cn(
-            "text-sm",
-            etapa.selecionada ? "font-semibold text-foreground" : "text-muted-foreground group-hover:text-foreground",
-          )}
-        >
-          {etapa.label}
+        <span className={cn("text-sm", etapa.selecionada ? "font-semibold text-foreground" : "text-muted-foreground group-hover:text-foreground")}>
+          {numero}. {etapa.label}
         </span>
-        {etapa.estado === "concluida" ? <span className="sr-only">(concluída)</span> : null}
+        {concluida ? <span className="sr-only">(concluída)</span> : null}
       </span>
+      <span
+        className={cn(
+          "h-1.5 rounded-full",
+          concluida && "bg-emerald-500",
+          atual && !concluida && "bg-foreground",
+          !concluida && !atual && "bg-border",
+        )}
+        aria-hidden
+      />
     </>
   );
 }

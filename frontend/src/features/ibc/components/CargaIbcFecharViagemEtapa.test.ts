@@ -107,8 +107,9 @@ function html(patch: Partial<Props> = {}): string {
 }
 
 describe("CargaIbcFecharViagemEtapa", () => {
-  it("renderiza clientes por posCar, chip e amostra da preparação, barra Ficou/Troca e lista Retornou no fim", () => {
+  it("renderiza o retorno antes dos clientes, por posCar, com chip, amostra e barra Ficou/Troca", () => {
     const markup = html();
+    assert.ok(markup.indexOf("Retornou no caminhão") < markup.indexOf("Beta"));
     assert.ok(markup.indexOf("Beta") < markup.indexOf("Alpha"));
     assert.match(markup, /HIPO · H Hipoclorito/);
     assert.match(markup, /Universal/);
@@ -119,6 +120,8 @@ describe("CargaIbcFecharViagemEtapa", () => {
     assert.match(markup, /Ficou: 1/);
     assert.match(markup, /Troca: 0/);
     assert.match(markup, /Retornou no caminhão/);
+    assert.match(markup, /Viajou e voltou/);
+    assert.match(markup, /Viajou e ficou/);
     assert.match(markup, /HMH00002/);
     assert.match(markup, /Chegaram a mais/);
     assert.doesNotMatch(markup, /<select|Retornos sem identificação|Registrar o IBC que entrou|Venda|Empréstimo/);

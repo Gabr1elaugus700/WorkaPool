@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Minus, PackagePlus, Plus, Truck, Undo2, Warehouse, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type {
@@ -18,50 +18,31 @@ function inteiroNaoNegativo(valor: string): number {
   return Number.isFinite(lido) && lido >= 0 ? lido : 0;
 }
 
-function ChegaramAMaisLinha({
+function QuantidadeViagem({
+  status,
+  icone: Icone,
+  rotulo,
   valor,
-  disabled,
-  onChange,
+  tom,
 }: {
-  valor: string;
-  disabled: boolean;
-  onChange: (valor: string) => void;
+  status: string;
+  icone: LucideIcon;
+  rotulo: string;
+  valor: number;
+  tom: string;
 }) {
-  const quantidade = inteiroNaoNegativo(valor);
-
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <p id="chegaram-a-mais-rotulo" className="text-sm font-semibold text-foreground">Chegaram a mais</p>
-        <p className="mt-1 max-w-[65ch] text-xs text-muted-foreground">Quantidade inteira de containers extras trazidos na carga.</p>
-      </div>
-      <div className="inline-flex items-center gap-1" role="group" aria-labelledby="chegaram-a-mais-rotulo">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="h-9 w-9"
-          disabled={disabled || quantidade <= 0}
-          aria-label="Diminuir containers extras"
-          onClick={() => onChange(String(quantidade - 1))}
-        >
-          −
-        </Button>
-        <span id="chegaram-a-mais" className="w-10 text-center text-sm font-medium tabular-nums text-foreground" aria-live="polite">
-          {quantidade}
-        </span>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="h-9 w-9"
-          disabled={disabled}
-          aria-label="Aumentar containers extras"
-          onClick={() => onChange(String(quantidade + 1))}
-        >
-          +
-        </Button>
-      </div>
+    <div className="flex min-w-[12rem] flex-1 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
+      <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tom}`}>
+        <Icone className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{status}</span>
+        <span className="block text-sm text-foreground">{rotulo}</span>
+      </span>
+      <span className="ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground">
+        {valor}
+      </span>
     </div>
   );
 }
@@ -107,6 +88,10 @@ export default function CargaIbcFecharViagemEtapa({
 }: Props) {
   const bloqueada = fechada || salvando || pedindoConfirmacao;
   const visao = useMemo(() => conciliacaoVolta.montarVisao(viagem, grupos), [viagem, grupos]);
+  const voltaram = visao.retornaram.length;
+  const ficaram = viagem.itens.filter((item) => item.destino === "FICOU").length;
+  const extras = inteiroNaoNegativo(chegaramAMais);
+  const vieramNoCaminhao = voltaram + extras;
 
   return (
     <section aria-label="Fechar viagem">
@@ -124,19 +109,64 @@ export default function CargaIbcFecharViagemEtapa({
           <AlertDescription>{aviso}</AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-col gap-4">
-        {visao.clientes.map((bloco) => (
-          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} />
-        ))}
-      </div>
-      <section aria-label="Retornou no caminhão" className="mt-6 rounded-lg border border-border bg-card p-4 shadow-sm">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-base font-semibold text-foreground">Retornou no caminhão</h2>
-          <span className="text-sm font-medium tabular-nums text-muted-foreground">{visao.retornaram.length}</span>
+      <section aria-label="Retornou no caminhão" className="mb-6 rounded-lg border border-border bg-card p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-foreground text-background">
+              <Truck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <div className="flex items-baseline gap-2">
+                <h2 className="text-base font-semibold text-foreground">Retornou no caminhão</h2>
+                <span className="text-sm tabular-nums text-muted-foreground">{vieramNoCaminhao}</span>
+              </div>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Containers ou volumes que regressaram com o veículo após o descarregamento
+              </p>
+            </div>
+          </div>
         </div>
-        {visao.retornaram.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Nenhum container marcado como retorno.</p>
-        ) : (
+        <div className="mt-4 flex flex-wrap gap-3">
+          <QuantidadeViagem status="Status 01" icone={Undo2} rotulo="Viajou e voltou" valor={voltaram} tom="bg-amber-100 text-amber-600" />
+          <QuantidadeViagem status="Status 02" icone={Warehouse} rotulo="Viajou e ficou" valor={ficaram} tom="bg-sky-100 text-sky-600" />
+          <div id="chegaram-a-mais-rotulo" className="flex min-w-[12rem] flex-1 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Excedente</span>
+              <span className="block text-sm text-foreground">Chegaram a mais</span>
+            </span>
+            <div className="ml-auto inline-flex items-center rounded-md border border-border" role="group" aria-labelledby="chegaram-a-mais-rotulo">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-r-none"
+                disabled={bloqueada || extras <= 0}
+                aria-label="Diminuir containers extras"
+                onClick={() => onChegaramAMaisChange(String(extras - 1))}
+              >
+                <Minus className="h-4 w-4" />
+              </Button>
+              <span id="chegaram-a-mais" className="w-8 text-center text-sm font-medium tabular-nums text-foreground" aria-live="polite">
+                {extras}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8 rounded-l-none"
+                disabled={bloqueada}
+                aria-label="Aumentar containers extras"
+                onClick={() => onChegaramAMaisChange(String(extras + 1))}
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+        {visao.retornaram.length === 0 ? null : (
           <ul className="mt-3 flex flex-wrap gap-2">
             {visao.retornaram.map((item) => (
               <li key={item.alocacaoIbcId} className="inline-flex items-center gap-2 rounded-md border border-border bg-background p-1.5">
@@ -151,7 +181,11 @@ export default function CargaIbcFecharViagemEtapa({
           </ul>
         )}
       </section>
-      <ChegaramAMaisLinha valor={chegaramAMais} disabled={bloqueada} onChange={onChegaramAMaisChange} />
+      <div className="flex flex-col gap-4">
+        {visao.clientes.map((bloco) => (
+          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} />
+        ))}
+      </div>
       {fechada ? null : pedindoConfirmacao ? (
         <div className="mt-6 border-t border-border pt-4" aria-live="polite">
           <p className="max-w-[65ch] text-sm text-foreground">
