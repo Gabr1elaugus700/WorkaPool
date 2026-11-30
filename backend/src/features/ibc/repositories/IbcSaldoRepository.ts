@@ -5,6 +5,9 @@ import type { LancamentoSaldoIbc, NovoLancamentoSaldoIbc } from "../types/saldoI
 export interface IIbcSaldoRepository {
   listar(): Promise<LancamentoSaldoIbc[]>;
   gravar(tx: unknown, rows: readonly NovoLancamentoSaldoIbc[]): Promise<void>;
+  aplicar(
+    planejar: (existentes: readonly LancamentoSaldoIbc[]) => NovoLancamentoSaldoIbc,
+  ): Promise<void>;
 }
 
 function mapRow(row: {
@@ -37,5 +40,14 @@ export class IbcSaldoRepository implements IIbcSaldoRepository {
   async gravar(tx: unknown, rows: readonly NovoLancamentoSaldoIbc[]): Promise<void> {
     if (rows.length === 0) return;
     await (tx as Prisma.TransactionClient).ibcSaldoLancamento.createMany({ data: [...rows] });
+  }
+
+  async aplicar(
+    planejar: (existentes: readonly LancamentoSaldoIbc[]) => NovoLancamentoSaldoIbc,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.ibcSaldoLancamento.findMany({ orderBy: { createdAt: "asc" } });
+      await tx.ibcSaldoLancamento.create({ data: planejar(rows.map(mapRow)) });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }
