@@ -24,10 +24,20 @@ describe("controleIbcSections", () => {
     }
   });
 
-  it("nega quem não via nenhuma das duas telas", () => {
-    for (const role of ["ALMOX", "USER", "MOTORISTA", undefined]) {
+  it("mostra Saldo para quem lê e manda o ALMOX direto para essa aba", () => {
+    assert.deepEqual(controleIbcSections.resolve("ALMOX", "avisos"), {
+      status: "redirect",
+      to: "/controle-ibc/saldo",
+    });
+    assert.deepEqual(controleIbcSections.resolve("ALMOX", "saldo"), { status: "ok" });
+    assert.deepEqual(controleIbcSections.resolve("VENDAS", "saldo"), { status: "ok" });
+    assert.deepEqual(controleIbcSections.resolve("LOGISTICA", "saldo"), { status: "ok" });
+  });
+
+  it("nega quem não via nenhuma das telas", () => {
+    for (const role of ["USER", "MOTORISTA", undefined]) {
       assert.deepEqual(controleIbcSections.resolve(role, "avisos"), { status: "denied" });
-      assert.deepEqual(controleIbcSections.resolve(role, "emprestimos"), { status: "denied" });
+      assert.deepEqual(controleIbcSections.resolve(role, "saldo"), { status: "denied" });
     }
   });
 
@@ -37,6 +47,7 @@ describe("controleIbcSections", () => {
       [
         ["avisos", "/controle-ibc"],
         ["emprestimos", "/controle-ibc/emprestimos"],
+        ["saldo", "/controle-ibc/saldo"],
       ],
     );
   });
@@ -56,6 +67,7 @@ describe("controleIbcSections", () => {
     );
 
     assert.match(html, /Empréstimos em atraso/);
+    assert.match(html, /Saldo/);
     assert.match(html, /aria-current="page"/);
     assert.doesNotMatch(html, /Avisos/);
   });
