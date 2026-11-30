@@ -15,6 +15,7 @@ import { IbcConciliacaoController } from "../controllers/IbcConciliacaoControlle
 import { createIbcAvisoRoutes } from "./IbcAvisoRoute";
 import { createIbcConciliacaoErpRoutes } from "./IbcConciliacaoErpRoute";
 import { createIbcEmprestimoAtrasadoRoutes } from "./IbcEmprestimoAtrasadoRoute";
+import { createIbcSaldoRoutes } from "./IbcSaldoRoute";
 
 const router = Router();
 
@@ -99,6 +100,8 @@ router.get("/entradas-patio", writeAuth, IbcEntradaPatioController.listar);
 router.use("/conciliacao-erp", createIbcConciliacaoErpRoutes());
 
 router.use("/emprestimos-atrasados", createIbcEmprestimoAtrasadoRoutes());
+
+router.use("/saldo", createIbcSaldoRoutes());
 
 router.patch(
   "/:id",
