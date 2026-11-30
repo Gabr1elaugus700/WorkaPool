@@ -1,7 +1,7 @@
 import { useAuth } from "@/auth/AuthContext";
 import ControleIbcShell from "../components/ControleIbcShell";
 import SaldoIbcPainel from "../components/SaldoIbcPainel";
-import { useRegistrarSaldoIbc, useSaldoIbc } from "../hooks/useSaldoIbc";
+import { useSaldoIbc } from "../hooks/useSaldoIbc";
 import { controleIbcSections } from "../utils/controleIbcSections";
 import { ibcSaldoPermissions } from "../utils/ibcSaldoPermissions";
 import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
@@ -9,8 +9,7 @@ import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
 export default function SaldoIbcView() {
   const { user } = useAuth();
   const access = controleIbcSections.resolve(user?.role, "saldo");
-  const { isLoading, error, data } = useSaldoIbc(access.status === "ok");
-  const registro = useRegistrarSaldoIbc();
+  const { isLoading, error, data, registro } = useSaldoIbc(access.status === "ok");
   const vendedores = data?.vendedores ?? [];
 
   return (

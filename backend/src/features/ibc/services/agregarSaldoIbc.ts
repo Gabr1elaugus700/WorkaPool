@@ -1,13 +1,10 @@
 import type { LancamentoSaldoIbc, SaldoClienteIbc, SaldoVendedorIbc } from "../types/saldoIbc.types";
-
-function chaveDivida(lancamento: Pick<LancamentoSaldoIbc, "expedicaoIbcId" | "ibcId">): string {
-  return `${lancamento.expedicaoIbcId ?? ""}:${lancamento.ibcId ?? ""}`;
-}
+import { chaveLancamentoSaldoIbc } from "./chaveLancamentoSaldoIbc";
 
 /** Soma os lançamentos. Crédito de retorno tira a dívida da lista em aberto, sem apagar a linha. */
 export function agregarSaldoIbc(lancamentos: readonly LancamentoSaldoIbc[]): SaldoVendedorIbc[] {
   const creditadas = new Set(
-    lancamentos.filter((item) => item.tipo === "CREDITO_RETORNO").map(chaveDivida),
+    lancamentos.filter((item) => item.tipo === "CREDITO_RETORNO").map(chaveLancamentoSaldoIbc),
   );
   const vendedores = new Map<string, SaldoVendedorIbc & { clientesMap: Map<string, SaldoClienteIbc> }>();
 
@@ -33,7 +30,7 @@ export function agregarSaldoIbc(lancamentos: readonly LancamentoSaldoIbc[]): Sal
       item.tipo === "DIVIDA"
       && item.ibcId
       && item.expedicaoIbcId
-      && !creditadas.has(chaveDivida(item))
+      && !creditadas.has(chaveLancamentoSaldoIbc(item))
     ) {
       cliente.dividasEmAberto.push({
         ibcId: item.ibcId,

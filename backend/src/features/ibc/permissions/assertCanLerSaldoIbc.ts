@@ -1,6 +1,6 @@
 import { Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
-import type { EscopoLeituraEmprestimosAtrasados } from "../types/EmprestimoAtrasado.types";
+import type { EscopoLeituraSaldoIbc } from "../types/saldoIbc.types";
 
 const LEITURA_COMPLETA: readonly Role[] = [
   Role.ADMIN,
@@ -13,7 +13,7 @@ const LEITURA_COMPLETA: readonly Role[] = [
 export function assertCanLerSaldoIbc(
   role: Role,
   codRep: number | undefined,
-): EscopoLeituraEmprestimosAtrasados {
+): EscopoLeituraSaldoIbc {
   if (LEITURA_COMPLETA.includes(role)) return { tipo: "todas" };
   if (role !== Role.VENDAS) {
     throw new AppError({

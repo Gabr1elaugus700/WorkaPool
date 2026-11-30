@@ -36,8 +36,8 @@ function repoDe(iniciais: LancamentoSaldoIbc[]) {
   const saldos: IIbcSaldoRepository = {
     listar: async () => iniciais,
     gravar: async () => undefined,
-    inserir: async (row) => {
-      gravados.push(row);
+    aplicar: async (planejar) => {
+      gravados.push(planejar(iniciais));
     },
   };
   return { saldos, gravados };
@@ -120,6 +120,13 @@ describe("planejarLancamentoManualSaldoIbc", () => {
     assert.equal(abatimento.quantidade, -1);
     assert.equal(abatimento.ibcId, null);
     assert.equal(abatimento.actorId, "almox-1");
+    const aposAbatimento = planejarLancamentoManualSaldoIbc({
+      pedido: { tipo: "CREDITO_RETORNO", ibcId: divida.ibcId!, motivo: "voltou depois do abatimento" },
+      actorId: "almox-1",
+      existentes: [divida, { ...abatimento, id: "ab1", createdAt: quando }],
+    });
+    assert.equal(aposAbatimento.quantidade, -1);
+    assert.equal(aposAbatimento.tipo, "CREDITO_RETORNO");
     assert.throws(
       () => planejarLancamentoManualSaldoIbc({
         pedido: { tipo: "AJUSTE", codRep: 15, quantidade: 0, motivo: "x" },

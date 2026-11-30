@@ -1,12 +1,13 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
-import { AppError } from "../../../utils/AppError";
 import type { LancamentoSaldoIbc, NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 
 export interface IIbcSaldoRepository {
   listar(): Promise<LancamentoSaldoIbc[]>;
   gravar(tx: unknown, rows: readonly NovoLancamentoSaldoIbc[]): Promise<void>;
-  inserir(row: NovoLancamentoSaldoIbc): Promise<void>;
+  aplicar(
+    planejar: (existentes: readonly LancamentoSaldoIbc[]) => NovoLancamentoSaldoIbc,
+  ): Promise<void>;
 }
 
 function mapRow(row: {
@@ -28,11 +29,6 @@ function mapRow(row: {
   return row;
 }
 
-function codigoPrisma(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  return typeof error.code === "string" ? error.code : null;
-}
-
 export class IbcSaldoRepository implements IIbcSaldoRepository {
   constructor(private readonly prisma: PrismaClient = prismaInstance) {}
 
@@ -46,18 +42,12 @@ export class IbcSaldoRepository implements IIbcSaldoRepository {
     await (tx as Prisma.TransactionClient).ibcSaldoLancamento.createMany({ data: [...rows] });
   }
 
-  async inserir(row: NovoLancamentoSaldoIbc): Promise<void> {
-    try {
-      await this.prisma.ibcSaldoLancamento.create({ data: row });
-    } catch (error: unknown) {
-      if (codigoPrisma(error) === "P2002") {
-        throw new AppError({
-          message: "Este IBC já tem crédito de retorno",
-          statusCode: 409,
-          code: "IBC_SALDO_CREDITO_DUPLICADO",
-        });
-      }
-      throw error;
-    }
+  async aplicar(
+    planejar: (existentes: readonly LancamentoSaldoIbc[]) => NovoLancamentoSaldoIbc,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.ibcSaldoLancamento.findMany({ orderBy: { createdAt: "asc" } });
+      await tx.ibcSaldoLancamento.create({ data: planejar(rows.map(mapRow)) });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 }

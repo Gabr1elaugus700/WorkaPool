@@ -1,5 +1,6 @@
 import { AppError } from "../../../utils/AppError";
 import { agregarSaldoIbc } from "./agregarSaldoIbc";
+import { chaveLancamentoSaldoIbc } from "./chaveLancamentoSaldoIbc";
 import type { LancamentoSaldoIbc, NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 
 export type PedidoLancamentoManualSaldo =
@@ -24,10 +25,6 @@ function motivoObrigatorio(motivo: string): string {
     });
   }
   return texto;
-}
-
-function chave(item: Pick<LancamentoSaldoIbc, "expedicaoIbcId" | "ibcId">): string {
-  return `${item.expedicaoIbcId ?? ""}:${item.ibcId ?? ""}`;
 }
 
 function saldoCliente(
@@ -55,10 +52,10 @@ export function planejarLancamentoManualSaldoIbc(input: {
   if (pedido.tipo === "CREDITO_RETORNO") {
     const dividas = input.existentes.filter((item) => item.tipo === "DIVIDA" && item.ibcId === pedido.ibcId);
     const creditadas = new Set(
-      input.existentes.filter((item) => item.tipo === "CREDITO_RETORNO").map(chave),
+      input.existentes.filter((item) => item.tipo === "CREDITO_RETORNO").map(chaveLancamentoSaldoIbc),
     );
     const abertas = dividas
-      .filter((item) => !creditadas.has(chave(item)))
+      .filter((item) => !creditadas.has(chaveLancamentoSaldoIbc(item)))
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     if (dividas.length > 0 && abertas.length === 0) {
       throw new AppError({
@@ -73,13 +70,6 @@ export function planejarLancamentoManualSaldoIbc(input: {
         message: "Não há dívida em aberto para este IBC",
         statusCode: 409,
         code: "IBC_SALDO_CREDITO_SEM_DIVIDA",
-      });
-    }
-    if (saldoCliente(input.existentes, divida.codRep, divida.codCli) < 1) {
-      throw new AppError({
-        message: "O saldo deste cliente não cobre o crédito",
-        statusCode: 409,
-        code: "IBC_SALDO_SALDO_INSUFICIENTE",
       });
     }
     return {

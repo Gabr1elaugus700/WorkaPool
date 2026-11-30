@@ -5,13 +5,11 @@ import type { PedidoLancamentoSaldo } from "../types/saldoIbc.types";
 const CHAVE = ["ibc", "saldo"] as const;
 
 export function useSaldoIbc(enabled = true) {
-  return useQuery({ queryKey: CHAVE, queryFn: saldoIbcService.listar, enabled });
-}
-
-export function useRegistrarSaldoIbc() {
   const queryClient = useQueryClient();
-  return useMutation({
+  const consulta = useQuery({ queryKey: CHAVE, queryFn: saldoIbcService.listar, enabled });
+  const registro = useMutation({
     mutationFn: (pedido: PedidoLancamentoSaldo) => saldoIbcService.registrar(pedido),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: CHAVE }),
   });
+  return { ...consulta, registro };
 }

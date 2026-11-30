@@ -28,11 +28,6 @@ export class FecharViagemIbcUseCase {
     private saldos?: IIbcSaldoRepository,
   ) {}
 
-  private saldo(): IIbcSaldoRepository {
-    this.saldos ??= criarSaldoPadrao();
-    return this.saldos;
-  }
-
   async execute(input: {
     codCar: number;
     actorRole: Role;
@@ -97,18 +92,18 @@ export class FecharViagemIbcUseCase {
             origem: entrada.origem,
           }, tx);
         }
-        if (lancamentos.length > 0) await this.saldo().gravar(tx, lancamentos);
+        if (lancamentos.length > 0) {
+          if (!this.saldos) {
+            throw new AppError({
+              message: "Saldo de IBC indisponível",
+              statusCode: 500,
+              code: "IBC_SALDO_INDISPONIVEL",
+            });
+          }
+          await this.saldos.gravar(tx, lancamentos);
+        }
       },
     );
     return { codCar: carga.codCar, expedicaoIbcId: expedicao.id, viagemFechadaEm: now };
   }
-}
-
-function criarSaldoPadrao(): IIbcSaldoRepository {
-  // Lazy-load para os testes de venda/retorno não abrirem Prisma.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const modulo = require("../repositories/IbcSaldoRepository") as {
-    IbcSaldoRepository: new () => IIbcSaldoRepository;
-  };
-  return new modulo.IbcSaldoRepository();
 }

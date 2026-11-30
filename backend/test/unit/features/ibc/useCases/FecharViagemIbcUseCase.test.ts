@@ -420,7 +420,7 @@ describe("FecharViagemIbcUseCase", () => {
       listPedidosFechados: async () => [{ numPed: 20, codRep: 15 }, { numPed: "10", codRep: 8 }],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
-    const saldos = { listar: async () => [], gravar, inserir: async () => undefined } as IIbcSaldoRepository;
+    const saldos = { listar: async () => [], gravar, aplicar: async () => undefined } as IIbcSaldoRepository;
     await new FecharViagemIbcUseCase(
       expedicoes(
         [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 }), emprestimo()],
@@ -451,7 +451,7 @@ describe("FecharViagemIbcUseCase", () => {
         { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
         () => NOW,
         undefined,
-        { listar: async () => [], gravar, inserir: async () => undefined },
+        { listar: async () => [], gravar, aplicar: async () => undefined },
       ).execute({ codCar: 202, actorRole: Role.ADMIN, actorId: "almox-1" }),
       hasCode("IBC_VIAGEM_JA_FECHADA"),
     );

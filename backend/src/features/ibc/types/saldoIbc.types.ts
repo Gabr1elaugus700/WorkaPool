@@ -2,6 +2,11 @@ export const IBC_SALDO_TIPOS = ["DIVIDA", "CREDITO_RETORNO", "ABATIMENTO", "AJUS
 
 export type IbcSaldoTipo = (typeof IBC_SALDO_TIPOS)[number];
 
+export type EscopoLeituraSaldoIbc =
+  | { tipo: "todas" }
+  | { tipo: "codRep"; codRep: number }
+  | { tipo: "nenhum" };
+
 export type LancamentoSaldoIbc = {
   id: string;
   tipo: IbcSaldoTipo;
