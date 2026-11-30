@@ -9,6 +9,7 @@ import { RegistrarTrocaIbcUseCase } from "../../useCases/RegistrarTrocaIbc.use-c
 import { FecharViagemIbcUseCase } from "../../useCases/FecharViagemIbc.use-case";
 import { AbrirEntradaPatioUseCase } from "../../useCases/AbrirEntradaPatio.use-case";
 import { IbcEntradaPatioRepository } from "../../repositories/IbcEntradaPatioRepository";
+import { IbcSaldoRepository } from "../../repositories/IbcSaldoRepository";
 import { IbcConciliacaoHttpSchemas } from "../schemas/IbcConciliacaoSchema";
 import { IbcCadastroRepository } from "../../repositories/IbcCadastroRepository";
 import { IbcProdutoRepository } from "../../repositories/IbcProdutoRepository";
@@ -89,6 +90,9 @@ export class IbcConciliacaoController {
         new IbcExpedicaoRepository(),
         new IbcConciliacaoRepository(),
         new AbrirEntradaPatioUseCase(new IbcEntradaPatioRepository()),
+        () => new Date(),
+        undefined,
+        new IbcSaldoRepository(),
       ).execute({
         codCar,
         actorRole,

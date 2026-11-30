@@ -7,6 +7,9 @@ import { loadCargaFotoExpedicao } from "./loadCargaFotoExpedicao";
 import { assertIbcCompativelNaVolta } from "../services/assertIbcCompativelNaVolta";
 import { GruposConfiguradosLookup } from "../services/carregarCompatibilidadeDePedidos";
 import { planejarFechamentoViagem } from "../services/planejarFechamentoViagem";
+import { montarLancamentosDividaDaVolta } from "../services/montarLancamentosDividaDaVolta";
+import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
+import type { IIbcSaldoRepository } from "../repositories/IbcSaldoRepository";
 import { AppError } from "../../../utils/AppError";
 
 export type FecharViagemIbcResult = {
@@ -22,6 +25,7 @@ export class FecharViagemIbcUseCase {
     private readonly abrirEntrada: AbrirEntradaPatioUseCase,
     private readonly now: () => Date = () => new Date(),
     private readonly grupos?: GruposConfiguradosLookup,
+    private saldos?: IIbcSaldoRepository,
   ) {}
 
   async execute(input: {
@@ -58,6 +62,17 @@ export class FecharViagemIbcUseCase {
       carregarIbcs: (ids) => this.expedicoes.listCompatibilidadePorIds(ids),
       lookup: this.grupos,
     });
+    const temEmprestimo = plano.ficaram.some((ficou) => ficou.modalidade === "EMPRESTIMO");
+    const pedidosFechados = temEmprestimo
+      ? await this.conciliacoes.listPedidosFechados(carga.id)
+      : [];
+    const lancamentos = montarLancamentosDividaDaVolta({
+      ficaram: plano.ficaram,
+      codRepDe: (numPed) => resolverCodRepPedidoFechado(pedidosFechados, numPed),
+      expedicaoIbcId: expedicao.id,
+      codCar: carga.codCar,
+      actorId: input.actorId,
+    });
     await this.conciliacoes.fecharViagem(
       {
         expedicaoId: expedicao.id,
@@ -76,6 +91,16 @@ export class FecharViagemIbcUseCase {
             ibcId: entrada.ibcId,
             origem: entrada.origem,
           }, tx);
+        }
+        if (lancamentos.length > 0) {
+          if (!this.saldos) {
+            throw new AppError({
+              message: "Saldo de IBC indisponível",
+              statusCode: 500,
+              code: "IBC_SALDO_INDISPONIVEL",
+            });
+          }
+          await this.saldos.gravar(tx, lancamentos);
         }
       },
     );
