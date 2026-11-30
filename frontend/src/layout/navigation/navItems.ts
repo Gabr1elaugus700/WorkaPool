@@ -90,7 +90,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     to: "/controle-ibc",
     icon: ClipboardList,
     group: "main",
-    // União das abas Avisos e Empréstimos em atraso.
+    // União das abas Avisos, Empréstimos em atraso e Saldo.
     allowedRoles: controleIbcSections.roles,
     showOnMobile: true,
   },

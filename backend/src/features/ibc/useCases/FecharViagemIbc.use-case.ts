@@ -7,6 +7,9 @@ import { loadCargaFotoExpedicao } from "./loadCargaFotoExpedicao";
 import { assertIbcCompativelNaVolta } from "../services/assertIbcCompativelNaVolta";
 import { GruposConfiguradosLookup } from "../services/carregarCompatibilidadeDePedidos";
 import { planejarFechamentoViagem } from "../services/planejarFechamentoViagem";
+import { montarLancamentosDividaDaVolta } from "../services/montarLancamentosDividaDaVolta";
+import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
+import type { IIbcSaldoRepository } from "../repositories/IbcSaldoRepository";
 import { AppError } from "../../../utils/AppError";
 
 export type FecharViagemIbcResult = {
@@ -22,7 +25,13 @@ export class FecharViagemIbcUseCase {
     private readonly abrirEntrada: AbrirEntradaPatioUseCase,
     private readonly now: () => Date = () => new Date(),
     private readonly grupos?: GruposConfiguradosLookup,
+    private saldos?: IIbcSaldoRepository,
   ) {}
+
+  private saldo(): IIbcSaldoRepository {
+    this.saldos ??= criarSaldoPadrao();
+    return this.saldos;
+  }
 
   async execute(input: {
     codCar: number;
@@ -58,6 +67,17 @@ export class FecharViagemIbcUseCase {
       carregarIbcs: (ids) => this.expedicoes.listCompatibilidadePorIds(ids),
       lookup: this.grupos,
     });
+    const temEmprestimo = plano.ficaram.some((ficou) => ficou.modalidade === "EMPRESTIMO");
+    const pedidosFechados = temEmprestimo
+      ? await this.conciliacoes.listPedidosFechados(carga.id)
+      : [];
+    const lancamentos = montarLancamentosDividaDaVolta({
+      ficaram: plano.ficaram,
+      codRepDe: (numPed) => resolverCodRepPedidoFechado(pedidosFechados, numPed),
+      expedicaoIbcId: expedicao.id,
+      codCar: carga.codCar,
+      actorId: input.actorId,
+    });
     await this.conciliacoes.fecharViagem(
       {
         expedicaoId: expedicao.id,
@@ -77,8 +97,18 @@ export class FecharViagemIbcUseCase {
             origem: entrada.origem,
           }, tx);
         }
+        if (lancamentos.length > 0) await this.saldo().gravar(tx, lancamentos);
       },
     );
     return { codCar: carga.codCar, expedicaoIbcId: expedicao.id, viagemFechadaEm: now };
   }
+}
+
+function criarSaldoPadrao(): IIbcSaldoRepository {
+  // Lazy-load para os testes de venda/retorno não abrirem Prisma.
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const modulo = require("../repositories/IbcSaldoRepository") as {
+    IbcSaldoRepository: new () => IIbcSaldoRepository;
+  };
+  return new modulo.IbcSaldoRepository();
 }

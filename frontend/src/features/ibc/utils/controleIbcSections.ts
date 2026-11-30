@@ -1,6 +1,7 @@
 import type { UserRole } from "@/features/users/types/user.types";
 import { filterIbcPageTabs, type IbcPageTab } from "./filterIbcPageTabs";
 import { ibcEmprestimoAtrasadoPermissions } from "./ibcEmprestimoAtrasadoPermissions";
+import { ibcSaldoPermissions } from "./ibcSaldoPermissions";
 
 const AVISOS_ROLES = ["VENDAS", "ADMIN"] as const satisfies readonly UserRole[];
 
@@ -17,6 +18,12 @@ const TABS = [
     label: "Empréstimos em atraso",
     allowedRoles: ibcEmprestimoAtrasadoPermissions.roles,
   },
+  {
+    id: "saldo",
+    to: "/controle-ibc/saldo",
+    label: "Saldo",
+    allowedRoles: ibcSaldoPermissions.readRoles,
+  },
 ] as const satisfies readonly IbcPageTab[];
 
 export type ControleIbcSection = (typeof TABS)[number]["id"];
@@ -29,7 +36,7 @@ export type ControleIbcAccess =
 /** Abas do Controle IBC e a primeira aba que o papel ainda pode ver. */
 export const controleIbcSections = {
   tabs: TABS,
-  roles: ["ADMIN", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const satisfies readonly UserRole[],
+  roles: ["ADMIN", "ALMOX", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const satisfies readonly UserRole[],
   resolve(role: string | undefined, section: ControleIbcSection): ControleIbcAccess {
     const visible = filterIbcPageTabs(TABS, role);
     if (visible.length === 0) return { status: "denied" };

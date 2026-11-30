@@ -39,6 +39,7 @@ model User {
   entradasPatioAbertas        EntradaPatioIbc[]     @relation("EntradaPatioAbertaPor")
   entradasPatioConcluidas     EntradaPatioIbc[]     @relation("EntradaPatioConcluidaPor")
   viagensIbcFechadasPor       ExpedicaoIbc[]        @relation("ExpedicaoIbcViagemFechadaPor")
+  ibcSaldosLancados           IbcSaldoLancamento[]  @relation("IbcSaldoLancamentoActor")
   conciliacoesViagemIbc       ConciliacaoViagemIbc[] @relation("ConciliacaoViagemLancadaPor")
   retornosSemIdIbc            ConciliacaoRetornoSemId[] @relation("ConciliacaoRetornoSemIdLancadoPor")
   @@index([role])
@@ -136,6 +137,13 @@ enum ConciliacaoDestinoIbc {
   FICOU
   RETORNOU
   TROCA
+}
+
+enum IbcSaldoTipo {
+  DIVIDA
+  CREDITO_RETORNO
+  ABATIMENTO
+  AJUSTE
 }
 
 enum ConciliacaoModalidadeIbc {
@@ -286,6 +294,7 @@ model ExpedicaoIbc {
   retornosSemId    ConciliacaoRetornoSemId[]
   trocaStages      ConciliacaoTrocaStage[]
   avisosRepresentante AvisoRepresentanteIbc[]
+  saldoLancamentos    IbcSaldoLancamento[]
 }
 
 /// Marca do checklist por IBC outbound, salva antes do Fechar Viagem.
@@ -354,6 +363,30 @@ model AvisoRepresentanteIbc {
 
   @@unique([expedicaoIbcId, numPed])
   @@index([codRep, createdAt])
+}
+
+/// Quantidade de IBC por vendedor. Nasce no Fechar Viagem; crédito de retorno não nasce na entrada.
+model IbcSaldoLancamento {
+  id             String       @id @default(uuid())
+  tipo           IbcSaldoTipo
+  quantidade     Int
+  codRep         Int?
+  codCli         String?
+  cliente        String?
+  numPed         String?
+  ibcId          String?
+  identificador  String?
+  expedicaoIbcId String?
+  codCar         Int?
+  motivo         String?
+  actorId        String
+  createdAt      DateTime     @default(now())
+
+  expedicao ExpedicaoIbc? @relation(fields: [expedicaoIbcId], references: [id])
+  actor     User          @relation("IbcSaldoLancamentoActor", fields: [actorId], references: [id])
+
+  @@unique([expedicaoIbcId, ibcId, tipo])
+  @@index([codRep, codCli])
 }
 
 model CargaPedidoIbc {

@@ -5,6 +5,7 @@ import { planejarFechamentoViagem } from "../../../../../src/features/ibc/servic
 import { FecharViagemIbcUseCase } from "../../../../../src/features/ibc/useCases/FecharViagemIbc.use-case";
 import { IIbcExpedicaoRepository } from "../../../../../src/features/ibc/repositories/IIbcExpedicaoRepository";
 import { FecharViagemComando, IIbcConciliacaoRepository } from "../../../../../src/features/ibc/repositories/IbcConciliacaoRepository";
+import type { IIbcSaldoRepository } from "../../../../../src/features/ibc/repositories/IbcSaldoRepository";
 import { AbrirEntradaPatioUseCase } from "../../../../../src/features/ibc/useCases/AbrirEntradaPatio.use-case";
 import { AppError } from "../../../../../src/utils/AppError";
 import { MarcaConciliacaoSalva } from "../../../../../src/features/ibc/repositories/IbcConciliacaoRepository";
@@ -396,6 +397,65 @@ describe("FecharViagemIbcUseCase", () => {
       ).execute({ codCar: 202, actorRole: Role.LOGISTICA, actorId: "x" }),
       hasCode("IBC_VIAGEM_FORBIDDEN"),
     );
+    assert.equal(fecharViagem.mock.callCount(), 0);
+  });
+
+  it("grava a dívida do empréstimo na mesma transação e ignora venda e retorno", async () => {
+    let naTransacao = false;
+    const gravar = mock.fn(async () => {
+      assert.equal(naTransacao, true);
+    });
+    const fecharViagem = mock.fn(async (_cmd: FecharViagemComando, abrir: () => Promise<void>) => {
+      naTransacao = true;
+      await abrir();
+      naTransacao = false;
+    });
+    const conciliacoes = {
+      findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
+      listMarcas: async () => [
+        marca({ alocacaoIbcId: "venda", destino: "FICOU", numPed: "10" }),
+        marca({ alocacaoIbcId: "emp", destino: "FICOU", numPed: "20" }),
+        marca({ alocacaoIbcId: "ret", destino: "RETORNOU", numPed: null }),
+      ],
+      listPedidosFechados: async () => [{ numPed: 20, codRep: 15 }, { numPed: "10", codRep: 8 }],
+      fecharViagem,
+    } as unknown as IIbcConciliacaoRepository;
+    const saldos = { listar: async () => [], gravar, inserir: async () => undefined } as IIbcSaldoRepository;
+    await new FecharViagemIbcUseCase(
+      expedicoes(
+        [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 }), emprestimo()],
+        [alocacao("venda", "H1"), alocacao("emp", "H2"), alocacao("ret", "H3")],
+      ),
+      conciliacoes,
+      { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
+      () => NOW,
+      undefined,
+      saldos,
+    ).execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1" });
+    assert.equal(gravar.mock.callCount(), 1);
+    const rows = gravar.mock.calls[0]?.arguments[1] as Array<{ ibcId: string; codRep: number | null; tipo: string }>;
+    assert.deepEqual(rows.map((item) => [item.ibcId, item.codRep, item.tipo]), [["ibc-emp", 15, "DIVIDA"]]);
+  });
+
+  it("não relança dívida quando a viagem já foi fechada", async () => {
+    const gravar = mock.fn(async () => undefined);
+    const fecharViagem = mock.fn(async () => undefined);
+    const conciliacoes = {
+      findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: NOW, viagemFechadaPorId: "antes", chegaramAMais: 0 }),
+      fecharViagem,
+    } as unknown as IIbcConciliacaoRepository;
+    await assert.rejects(
+      () => new FecharViagemIbcUseCase(
+        expedicoes([emprestimo()], [alocacao("emp", "H2")]),
+        conciliacoes,
+        { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
+        () => NOW,
+        undefined,
+        { listar: async () => [], gravar, inserir: async () => undefined },
+      ).execute({ codCar: 202, actorRole: Role.ADMIN, actorId: "almox-1" }),
+      hasCode("IBC_VIAGEM_JA_FECHADA"),
+    );
+    assert.equal(gravar.mock.callCount(), 0);
     assert.equal(fecharViagem.mock.callCount(), 0);
   });
 });
