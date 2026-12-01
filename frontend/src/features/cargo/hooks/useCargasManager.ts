@@ -5,6 +5,7 @@ import { Carga, CargaDespachoCloseInput, CargaSituacao, Pedido, CargaComPesoDTO 
 import { cargoService } from "../services/cargoService";
 import { canMovePedido } from "../utils/permissions";
 import { cargoCapacity } from "../utils/cargoCapacity";
+import { cargasEmMontagem } from "../utils/cargasEmMontagem";
 import { UserRole } from "../types/roles.types";
 
 /**
@@ -68,11 +69,7 @@ export function useCargasManager(
     try {
       // Buscar cargas e pedidos EM PARALELO
       const [cargasDTO, todosPedidos] = await Promise.all([
-        cargoService.getCargas(
-          userRole === "VENDAS" || userRole === "LOGISTICA"
-            ? ["ABERTA", "SOLICITADA"]
-            : undefined
-        ),
+        cargoService.getCargas([...cargasEmMontagem.situacoesPara(userRole)]),
         // Buscar TODOS os pedidos para poder mostrar pedidos de outros vendedores nas cargas
         cargoService.getTodosPedidosFechados(undefined),
       ]);
@@ -260,20 +257,9 @@ export function useCargasManager(
    * Filtra cargas baseado no role e destinos selecionados
    */
   const cargasFiltradas = cargas.filter((carga) => {
-    // Filtro por role
-    let passaFiltroRole = true;
-    
-    if (userRole === "VENDAS") {
-      passaFiltroRole = (
-        carga.situacao === CargaSituacao.ABERTA ||
-        (carga.pedidos && carga.pedidos.some((p) => p.codRep === userCodRep))
-      );
-    } else if (userRole === "LOGISTICA") {
-      passaFiltroRole = (
-        carga.situacao === CargaSituacao.ABERTA ||
-        carga.situacao === CargaSituacao.SOLICITADA
-      );
-    }
+    const passaFiltroRole = cargasEmMontagem
+      .situacoesPara(userRole)
+      .includes(carga.situacao);
 
     if (!passaFiltroRole) {
       return false;
