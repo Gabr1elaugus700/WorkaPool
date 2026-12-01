@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { PrismaClient, Role } from "@prisma/client";
+import { AppError } from "../../../utils/AppError";
 import { userRepository } from "../repositories/userRepository";
 
 const prisma = new PrismaClient();
@@ -31,11 +32,21 @@ export const userService = {
     const dbUser = await prisma.user.findUnique({ where: { user: user } });
 
     if (!dbUser || !(await bcrypt.compare(password, dbUser.password))) {
-      throw new Error("Credenciais inválidas");
+      throw new AppError({
+        message: "Usuário ou senha inválidos.",
+        statusCode: 401,
+        code: "AUTH_INVALID_CREDENTIALS",
+        details: { source: "login" },
+      });
     }
 
     if (dbUser.isActive === false) {
-      throw new Error("Usuário inativo");
+      throw new AppError({
+        message: "Usuário inativo. Procure o administrador.",
+        statusCode: 403,
+        code: "AUTH_USER_INACTIVE",
+        details: { source: "login" },
+      });
     }
 
     const tokenPayload = {
@@ -58,10 +69,22 @@ export const userService = {
 
   changePasswordFirstLogin: async (user: string, newPassword: string) => {
     const dbUser = await prisma.user.findUnique({ where: { user: user } });
-    if (!dbUser) throw new Error("Usuário não encontrado");
+    if (!dbUser) {
+      throw new AppError({
+        message: "Usuário não encontrado.",
+        statusCode: 404,
+        code: "AUTH_USER_NOT_FOUND",
+        details: { source: "changePasswordFirstLogin" },
+      });
+    }
 
     if (!dbUser.mustChangePassword) {
-      throw new Error("Senha já foi alterada anteriormente");
+      throw new AppError({
+        message: "Senha já foi alterada anteriormente.",
+        statusCode: 409,
+        code: "AUTH_PASSWORD_ALREADY_CHANGED",
+        details: { source: "changePasswordFirstLogin" },
+      });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
