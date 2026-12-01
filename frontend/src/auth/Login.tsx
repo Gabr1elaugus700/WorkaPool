@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { sessionExpiry } from "./sessionExpiry";
 import { getBaseUrl } from "@/lib/apiBase";
 
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,17 @@ export default function Login() {
   const navigate = useNavigate();
 
   const { login } = useAuth();
+
+  useEffect(() => {
+    if (sessionExpiry.consumeNotice()) {
+      setError(sessionExpiry.message);
+    }
+    return sessionExpiry.subscribe(() => {
+      if (sessionExpiry.consumeNotice()) {
+        setError(sessionExpiry.message);
+      }
+    });
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

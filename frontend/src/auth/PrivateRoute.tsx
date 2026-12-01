@@ -1,20 +1,33 @@
+import { useEffect, ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import { ReactNode } from "react";
+import { readJwtLifetime } from "./readJwtLifetime";
+import { sessionExpiry } from "./sessionExpiry";
 
 type Props = {
   children: ReactNode;
   allowedRoles?: readonly string[];
 };
 
+function hasRejectedSessionToken(token: string | null): boolean {
+  if (!token) return false;
+  const lifetime = readJwtLifetime(token);
+  return lifetime.expired || lifetime.unreadable;
+}
+
 export default function PrivateRoute({ children, allowedRoles }: Props) {
-  const { isAuthenticated, loading, user } = useAuth();
+  const { isAuthenticated, loading, user, token } = useAuth();
+  const rejected = hasRejectedSessionToken(token);
+
+  useEffect(() => {
+    if (rejected) sessionExpiry.expire();
+  }, [rejected]);
 
   if (loading) {
     return null;
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || rejected) {
     return <Navigate to="/login" replace />;
   }
 
