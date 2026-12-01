@@ -1,7 +1,9 @@
+import { useState } from "react";
 import PedidoDropzone from "./PedidoDropzone";
 import PedidoCard from "./PedidoCard";
 import { Pedido } from "../types/cargo.types";
 import { UserRole } from "../types/roles.types";
+import { filterPedidosByNumPed } from "../utils/filterPedidosByNumPed";
 
 type Props = {
   pedidos: Pedido[];
@@ -19,6 +21,7 @@ export default function PedidosSection({
   userRole,
   codRepUsuarioLogado,
 }: Props) {
+  const [numeroPedido, setNumeroPedido] = useState("");
 
   if (userRole === "ALMOX") {
     return null;
@@ -32,11 +35,20 @@ export default function PedidosSection({
     );
   }
 
-  return (
-    <>
+  const pedidosFiltrados = filterPedidosByNumPed(pedidos, numeroPedido);
+  const temCriterio = numeroPedido.replace(/\D/g, "").length > 0;
 
-      <PedidoDropzone>
-        {pedidos.map((pedido) => (
+  return (
+    <PedidoDropzone
+      numeroPedido={numeroPedido}
+      onNumeroPedidoChange={setNumeroPedido}
+    >
+      {temCriterio && pedidosFiltrados.length === 0 ? (
+        <p className="col-span-full text-center text-sm text-muted-foreground">
+          Nenhum pedido com esse número.
+        </p>
+      ) : (
+        pedidosFiltrados.map((pedido) => (
           <PedidoCard
             key={pedido.id}
             pedido={pedido}
@@ -45,8 +57,8 @@ export default function PedidosSection({
             isDraggable={true}
             codRepUsuarioLogado={codRepUsuarioLogado || 999}
           />
-        ))}
-      </PedidoDropzone>
-    </>
+        ))
+      )}
+    </PedidoDropzone>
   );
 }
