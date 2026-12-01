@@ -43,8 +43,8 @@ describe("navItems.utils", () => {
     assert.deepEqual(labels("ADMIN", "admin"), ["Usuários", "Sync do Overview"]);
   });
 
-  it("shows Expedição and Gestão to ALMOX with Cargas, without Controle", () => {
-    assert.deepEqual(labels("ALMOX", "main"), ["Cargas", "Expedição IBC", "Gestão de IBC"]);
+  it("shows Expedição, Gestão and Controle to ALMOX with Cargas", () => {
+    assert.deepEqual(labels("ALMOX", "main"), ["Cargas", "Expedição IBC", "Gestão de IBC", "Controle IBC"]);
   });
 
   it("shows Gestão and Controle to LOGISTICA, without CRM or Expedição", () => {
@@ -107,6 +107,7 @@ describe("navItems.utils", () => {
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/checklists"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/conciliacao"), true);
     assert.equal(isNavPathActive("/controle-ibc", "/controle-ibc/emprestimos"), true);
+    assert.equal(isNavPathActive("/controle-ibc", "/controle-ibc/saldo"), true);
     assert.equal(isNavPathActive("/expedicao-ibc", "/expedicao-ibc/10/fechar-viagem"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/controle-ibc"), false);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibcx"), false);
@@ -122,7 +123,7 @@ describe("navItems.utils", () => {
       "Gest. IBC",
       "Ctrl. IBC",
     ]);
-    assert.deepEqual(mobileLabels("ALMOX"), ["Início", "Cargas", "Exp. IBC", "Gest. IBC"]);
+    assert.deepEqual(mobileLabels("ALMOX"), ["Início", "Cargas", "Exp. IBC", "Gest. IBC", "Ctrl. IBC"]);
     assert.deepEqual(mobileLabels("VENDAS"), ["Início", "CRM", "Cargas", "Ctrl. IBC"]);
     assert.deepEqual(mobileLabels("LOGISTICA"), ["Início", "Cargas", "Gest. IBC", "Ctrl. IBC"]);
   });
