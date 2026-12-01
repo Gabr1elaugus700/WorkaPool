@@ -1,12 +1,26 @@
 import { Request, Response } from "express";
 import { Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
+import { mapAuthFailure } from "../services/mapAuthFailure";
 import { userService } from "../services/userService";
 import { CreateUserUseCase } from "../useCases/CreateUserUseCase";
 import { UpdateUserUseCase } from "../useCases/UpdateUserUseCase";
 import { AdminResetPasswordUseCase } from "../useCases/AdminResetPasswordUseCase";
 import { SetUserActiveUseCase } from "../useCases/SetUserActiveUseCase";
 import { ListUsersUseCase } from "../useCases/ListUsersUseCase";
+
+function respondAuthFailure(
+  err: unknown,
+  res: Response,
+  source: "login" | "changePasswordFirstLogin",
+): Response {
+  const mapped = mapAuthFailure(err, source);
+  return res.status(mapped.statusCode).json({
+    error: mapped.message,
+    code: mapped.code,
+    details: mapped.details,
+  });
+}
 
 function handleAppError(err: unknown, res: Response, fallbackStatus = 500): Response {
   if (err instanceof AppError) {
@@ -33,9 +47,9 @@ export const authController = {
 
     try {
       const { token, mustChangePassword } = await userService.login(user, password);
-      res.json({ token, mustChangePassword });
-    } catch (err: any) {
-      res.status(401).json({ error: err.message });
+      return res.json({ token, mustChangePassword });
+    } catch (err: unknown) {
+      return respondAuthFailure(err, res, "login");
     }
   },
 
@@ -43,9 +57,9 @@ export const authController = {
     const { user, newPassword } = req.body;
     try {
       const result = await userService.changePasswordFirstLogin(user, newPassword);
-      res.json(result);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+      return res.json(result);
+    } catch (err: unknown) {
+      return respondAuthFailure(err, res, "changePasswordFirstLogin");
     }
   }
 };
