@@ -3,6 +3,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { AuthProvider } from "@/auth/AuthContext";
 import PrivateRoute from "@/auth/PrivateRoute";
+import { SessionExpiryRedirect } from "@/auth/SessionExpiryRedirect";
 import Home from "../pages/Home";
 import Clientes from "../pages/Clientes";
 import Pedidos from "../pages/Pedidos";
@@ -55,6 +56,7 @@ const AppRoutes = () => {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <SessionExpiryRedirect />
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route
