@@ -270,4 +270,152 @@ describe('PedidoStageWatchdogService', () => {
     assert.strictEqual(resetStage.pausedAt, null);
     assert.strictEqual(resetStage.lastObservedSitPed, 1);
   });
+
+  it('WDOG-14 restaura posição salva quando retorna confirmado com mesmo peso e sem novo pedido', async () => {
+    const carga = buildCarga();
+    const stageRepository = new InMemoryPedidoStageRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 100, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      stageRepository,
+      now: () => new Date('2026-08-20T10:00:00.000Z'),
+    });
+
+    await service.processarCarga(carga);
+    fakeSapiens.setPedidoSituacao(1001, 1);
+    await service.processarCarga(carga);
+
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[10, 2]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().pedidosCargaAtualizados, 1);
+    assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 0);
+  });
+
+  it('WDOG-15 coloca no fim quando retorna confirmado e entrou novo pedido confirmado', async () => {
+    const carga = buildCarga();
+    const stageRepository = new InMemoryPedidoStageRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 100, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      stageRepository,
+      now: () => new Date('2026-08-20T10:00:00.000Z'),
+    });
+
+    await service.processarCarga(carga);
+    fakeSapiens.addRow(buildRow({ NUM_PED: '3003', SITPED: 1, CODCAR: 10, POSCAR: 3, PESO: 70 }));
+    fakeSapiens.setPedidoSituacao(1001, 1);
+    await service.processarCarga(carga);
+
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[10, 4]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 0);
+  });
+
+  it('WDOG-16 coloca no fim e grava histórico quando retorna confirmado com peso diferente que cabe', async () => {
+    const carga = buildCarga();
+    const stageRepository = new InMemoryPedidoStageRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+        buildRow({ NUM_PED: '3003', SITPED: 1, POSCAR: 3, PESO: 70 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 100, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      stageRepository,
+      now: () => new Date('2026-08-20T10:00:00.000Z'),
+    });
+
+    await service.processarCarga(carga);
+    fakeSapiens.updateItemWeight(1001, '001', 90);
+    fakeSapiens.setPedidoSituacao(1001, 1);
+    await service.processarCarga(carga);
+
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[10, 4]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 1);
+    assert.strictEqual(fakeSapiens.getHistoricos().at(-1)?.peso, 90);
+  });
+
+  it('WDOG-17/18 remove vínculo e não grava histórico quando retorno confirmado não cabe', async () => {
+    const carga = buildCarga();
+    carga.pesoMaximo = 120;
+    const stageRepository = new InMemoryPedidoStageRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+        buildRow({ NUM_PED: '3003', SITPED: 1, POSCAR: 3, PESO: 80 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 100, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      stageRepository,
+      now: () => new Date('2026-08-20T10:00:00.000Z'),
+    });
+
+    await service.processarCarga(carga);
+    fakeSapiens.setPedidoSituacao(1001, 1);
+    const result = await service.processarCarga(carga);
+
+    assert.deepStrictEqual(result.pedidosRemovidos, [1001]);
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[0, 0]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 0);
+    assert.strictEqual(fakeSapiens.getHistoricos().at(-1)?.peso, 100);
+  });
+
+  it('WDOG-18 mantém vínculo e histórico confirmado quando peso cai durante stage', async () => {
+    const carga = buildCarga();
+    const stageRepository = new InMemoryPedidoStageRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [buildRow({ NUM_PED: '1001', SITPED: 4, PESO: 100 })],
+      historicos: [
+        new HistoricoPesoPedido(1001, 100, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      stageRepository,
+      now: () => new Date('2026-08-20T10:00:00.000Z'),
+    });
+
+    await service.processarCarga(carga);
+    fakeSapiens.updateItemWeight(1001, '001', 90);
+    const result = await service.processarCarga(carga);
+
+    assert.deepStrictEqual(result.pedidosRemovidos, []);
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[10, 2]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 0);
+    assert.strictEqual(fakeSapiens.getHistoricos().at(-1)?.peso, 100);
+  });
 });
