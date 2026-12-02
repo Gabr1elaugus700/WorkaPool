@@ -6,12 +6,14 @@ import { CargaProcessor } from "../services/CargaProcessor";
 import { PesoCargaCalculator } from "../services/PesoCargaCalculator";
 import { PedidoService } from "../../pedidos/services/PedidoService";
 import { PedidosRepository } from "../../pedidos/repositories/PedidosRepository";
+import { PedidoStageWatchdogService } from "../services/PedidoStageWatchdogService";
 
 interface CheckPesoPedidoHistoricoDependencies {
   cargoRepository?: ICargoRepository;
   pedidoService?: PedidoService;
   pesoCargaCalculator?: PesoCargaCalculator;
   cargaProcessor?: CargaProcessor;
+  pedidoStageWatchdogService?: PedidoStageWatchdogService;
 }
 
 /**
@@ -29,6 +31,7 @@ export class CheckPesoPedidoHistoricoUseCase {
   private readonly pedidoService: PedidoService;
   private readonly pesoCargaCalculator: PesoCargaCalculator;
   private readonly cargaProcessor: CargaProcessor;
+  private readonly pedidoStageWatchdogService: PedidoStageWatchdogService;
 
   constructor(dependencies: CheckPesoPedidoHistoricoDependencies = {}) {
     let defaultPedidosRepository: PedidosRepository | undefined;
@@ -53,6 +56,12 @@ export class CheckPesoPedidoHistoricoUseCase {
         this.pesoCargaCalculator,
         this.pedidoService,
       );
+    this.pedidoStageWatchdogService =
+      dependencies.pedidoStageWatchdogService ??
+      new PedidoStageWatchdogService({
+        pedidosRepository: getDefaultPedidosRepository(),
+        cargoRepository: this.cargoRepository,
+      });
   }
 
   async execute() {
@@ -70,6 +79,14 @@ export class CheckPesoPedidoHistoricoUseCase {
 
     for (const carga of openCargas) {
       console.log(`\n📦 Processando carga ${carga.codCar}...`);
+
+      const stageResultado =
+        await this.pedidoStageWatchdogService.processarCarga(carga);
+      if (stageResultado.pedidosRemovidos.length > 0) {
+        console.log(
+          `⏱️ Pedidos removidos por stage: ${stageResultado.pedidosRemovidos.join(', ')}`,
+        );
+      }
 
       const resultado = await this.cargaProcessor.processarMudancasPesoPedidos(carga);
 

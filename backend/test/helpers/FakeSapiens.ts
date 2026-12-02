@@ -13,6 +13,7 @@ import { mapRawToPedidos } from '../../src/features/pedidos/mappers/PedidoMapper
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
 import { PedidoRaw } from '../../src/features/pedidos/types/PedidoRaw';
+import { PedidoStageSnapshot } from '../../src/features/pedidos/types/PedidoStageSnapshot';
 
 interface FakeSapiensSeed {
   cargas: Carga[];
@@ -33,7 +34,7 @@ interface FakeSapiensWriteCounts {
 export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   private readonly cargas: Carga[];
   private readonly rows: PedidoRaw[];
-  private readonly situacoes: ReadonlyMap<number, number>;
+  private readonly situacoes: Map<number, number>;
   private readonly historicos: HistoricoPesoPedido[];
   private readonly users: CargoUserRef[];
   private readonly trucks: CargoTruckRef[];
@@ -76,6 +77,33 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
         (row) => this.isPedidoConfirmado(row) && row.CODCAR === codCar,
       ),
     );
+  }
+
+  async getPedidosStageByCarga(codCar: number): Promise<PedidoStageSnapshot[]> {
+    const snapshotsByPedido = new Map<number, PedidoStageSnapshot>();
+
+    for (const row of this.rows) {
+      if (row.CODCAR !== codCar) {
+        continue;
+      }
+
+      const numPed = Number(row.NUM_PED);
+      const existing = snapshotsByPedido.get(numPed);
+      if (existing) {
+        existing.peso += Number(row.PESO);
+        continue;
+      }
+
+      snapshotsByPedido.set(numPed, {
+        numPed,
+        peso: Number(row.PESO),
+        codCar: row.CODCAR,
+        posCar: row.POSCAR,
+        sitPed: this.getSitPed(row),
+      });
+    }
+
+    return Array.from(snapshotsByPedido.values());
   }
 
   async getPedidoWeight(
@@ -310,6 +338,10 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
     }
 
     row.PESO = peso;
+  }
+
+  setPedidoSituacao(numPed: number, sitPed: number): void {
+    this.situacoes.set(numPed, sitPed);
   }
 
   getHistoricos(): readonly HistoricoPesoPedido[] {

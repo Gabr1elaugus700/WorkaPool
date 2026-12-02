@@ -1,6 +1,7 @@
 import { HistoricoPesoPedido } from '../../src/features/pedidos/entities/HistoricoPesoPedido';
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
+import { PedidoStageSnapshot } from '../../src/features/pedidos/types/PedidoStageSnapshot';
 import { FakeSapiens } from './FakeSapiens';
 
 type HistoricoPesoRepository = Pick<
@@ -20,6 +21,10 @@ export class FakeSapiensPrismaRepository implements IPedidosRepository {
 
   getPedidosByCarga(codCar: number): Promise<PedidoCargo[]> {
     return this.fakeSapiens.getPedidosByCarga(codCar);
+  }
+
+  getPedidosStageByCarga(codCar: number): Promise<PedidoStageSnapshot[]> {
+    return this.fakeSapiens.getPedidosStageByCarga(codCar);
   }
 
   getPedidoWeight(
