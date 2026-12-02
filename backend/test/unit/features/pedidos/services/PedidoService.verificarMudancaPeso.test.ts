@@ -31,6 +31,7 @@ const buildService = (
   const mockRepository: IPedidosRepository = {
     getPedidos: unused,
     getPedidosByCarga: unused,
+    getPedidosStageByCarga: unused,
     getPedidoWeight: mock.fn(async (numPed: number) => ({
       numPed,
       peso: pesoAtual,

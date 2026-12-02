@@ -1,6 +1,10 @@
 import { PedidoCargo } from '../types/PedidoCargo.types';
 import { HistoricoPesoPedido } from '../entities/HistoricoPesoPedido';
 
+export type PedidoStageSnapshot = {
+  numPed: number; peso: number; codCar: number; posCar: number; sitPed: number;
+};
+
 /**
  * Contrato para operações relacionadas a pedidos.
  * Abstrai acesso ao ERP Sapiens e persistência de histórico.
@@ -18,6 +22,9 @@ export interface IPedidosRepository {
    * @param codCar - Código da carga
    */
   getPedidosByCarga(codCar: number): Promise<PedidoCargo[]>;
+
+  /** Pedidos da carga por usu_codcar, sem filtro de sitped/transportadora. */
+  getPedidosStageByCarga(codCar: number): Promise<PedidoStageSnapshot[]>;
 
   /**
    * Obtém o peso atual de um pedido no Sapiens.
