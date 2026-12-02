@@ -17,6 +17,7 @@ import { PedidoRaw } from '../../src/features/pedidos/types/PedidoRaw';
 interface FakeSapiensSeed {
   cargas: Carga[];
   rows: PedidoRaw[];
+  situacoes?: Record<number, number>;
   historicos?: HistoricoPesoPedido[];
   users?: CargoUserRef[];
   trucks?: CargoTruckRef[];
@@ -32,6 +33,7 @@ interface FakeSapiensWriteCounts {
 export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   private readonly cargas: Carga[];
   private readonly rows: PedidoRaw[];
+  private readonly situacoes: ReadonlyMap<number, number>;
   private readonly historicos: HistoricoPesoPedido[];
   private readonly users: CargoUserRef[];
   private readonly trucks: CargoTruckRef[];
@@ -45,6 +47,12 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   constructor(seed: FakeSapiensSeed) {
     this.cargas = [...seed.cargas];
     this.rows = seed.rows.map((row) => ({ ...row }));
+    this.situacoes = new Map(
+      Object.entries(seed.situacoes ?? {}).map(([numPed, sitPed]) => [
+        Number(numPed),
+        sitPed,
+      ]),
+    );
     this.historicos = [...(seed.historicos ?? [])];
     this.users = [...(seed.users ?? [])];
     this.trucks = [...(seed.trucks ?? [])];
@@ -54,6 +62,7 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   async getPedidos(codRep?: number, codCar?: number): Promise<PedidoCargo[]> {
     const rows = this.rows.filter(
       (row) =>
+        this.isPedidoConfirmado(row) &&
         (codRep == null || codRep === 999 || row.CODREP === codRep) &&
         (codCar == null || row.CODCAR === codCar),
     );
@@ -62,7 +71,11 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   }
 
   async getPedidosByCarga(codCar: number): Promise<PedidoCargo[]> {
-    return mapRawToPedidos(this.rows.filter((row) => row.CODCAR === codCar));
+    return mapRawToPedidos(
+      this.rows.filter(
+        (row) => this.isPedidoConfirmado(row) && row.CODCAR === codCar,
+      ),
+    );
   }
 
   async getPedidoWeight(
@@ -82,15 +95,15 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
   async getPedidoSituacaoSapiens(
     numPed: number,
   ): Promise<{ numPed: number; sitPed: number }> {
-    const pedidoExiste = this.rows.some(
+    const pedido = this.rows.find(
       (row) => Number(row.NUM_PED) === numPed,
     );
 
-    if (!pedidoExiste) {
+    if (!pedido) {
       throw new Error(`Pedido ${numPed} não encontrado no FakeSapiens`);
     }
 
-    return { numPed, sitPed: 1 };
+    return { numPed, sitPed: this.getSitPed(pedido) };
   }
 
   async createHistoricoPeso(
@@ -303,7 +316,21 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
     return this.historicos;
   }
 
+  getRowsForPedido(numPed: number): readonly PedidoRaw[] {
+    return this.rows
+      .filter((row) => Number(row.NUM_PED) === numPed)
+      .map((row) => ({ ...row }));
+  }
+
   getWriteCounts(): Readonly<FakeSapiensWriteCounts> {
     return { ...this.writeCounts };
+  }
+
+  private isPedidoConfirmado(row: PedidoRaw): boolean {
+    return this.getSitPed(row) === 1;
+  }
+
+  private getSitPed(row: PedidoRaw): number {
+    return this.situacoes.get(Number(row.NUM_PED)) ?? row.SITPED ?? 1;
   }
 }

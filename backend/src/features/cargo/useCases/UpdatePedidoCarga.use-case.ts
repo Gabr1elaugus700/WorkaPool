@@ -36,6 +36,7 @@ export class UpdatePedidoCargaUseCase {
     }
 
     if (codCar > 0) {
+      await this.assertPedidoConfirmadoParaCarga(numPed);
       await this.assertCapacityAllowsAllocation(numPed, codCar, role);
     }
 
@@ -65,6 +66,20 @@ export class UpdatePedidoCargaUseCase {
       } catch (error) {
         console.error("❌ [UseCase] Erro ao salvar histórico de peso:", error);
       }
+    }
+  }
+
+  private async assertPedidoConfirmadoParaCarga(numPed: number): Promise<void> {
+    const { sitPed } =
+      await this.pedidosRepository.getPedidoSituacaoSapiens(numPed);
+
+    if (sitPed !== 1) {
+      throw new AppError({
+        message: `Pedido ${numPed} não está confirmado para alocação em carga`,
+        statusCode: 409,
+        code: "CARGO_PEDIDO_NAO_CONFIRMADO",
+        details: { numPed, sitPed },
+      });
     }
   }
 

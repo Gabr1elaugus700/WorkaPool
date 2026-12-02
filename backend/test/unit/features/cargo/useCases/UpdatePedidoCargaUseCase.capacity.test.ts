@@ -5,6 +5,7 @@ import {
   Carga,
   SituacaoCarga,
 } from "../../../../../src/features/cargo/entities/Carga";
+import { cargoCapacityWeight } from "../../../../../src/features/cargo/services/cargoCapacityWeight";
 import { UpdatePedidoCargaUseCase } from "../../../../../src/features/cargo/useCases/UpdatePedidoCarga.use-case";
 import { AppError } from "../../../../../src/utils/AppError";
 import { PedidoRaw } from "../../../../../src/features/pedidos/types/PedidoRaw";
@@ -105,6 +106,52 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
     );
   });
 
+  it("rejects allocation when Pedido is not confirmed in Sapiens", async () => {
+    const carga = new Carga({
+      id: "carga-15",
+      codCar: 15,
+      destino: "Blumenau",
+      pesoMaximo: 1000,
+      previsaoSaida: new Date("2026-08-20T10:00:00.000Z"),
+      situacao: SituacaoCarga.ABERTA,
+    });
+
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({
+          NUM_PED: "3003",
+          DERIVACAO: "001",
+          PESO: 100,
+          CODCAR: 7,
+          POSCAR: 3,
+        }),
+      ],
+      situacoes: { 3003: 4 },
+    });
+
+    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+
+    await assert.rejects(
+      () => useCase.execute(3003, 15, 2, Role.LOGISTICA),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.strictEqual(error.code, "CARGO_PEDIDO_NAO_CONFIRMADO");
+        assert.strictEqual(error.statusCode, 409);
+        assert.deepStrictEqual(error.details, { numPed: 3003, sitPed: 4 });
+        return true;
+      },
+    );
+
+    const [pedidoRaw] = fakeSapiens.getRowsForPedido(3003);
+    assert.strictEqual(pedidoRaw?.CODCAR, 7);
+    assert.strictEqual(pedidoRaw?.POSCAR, 3);
+    assert.strictEqual(
+      fakeSapiens.getWriteCounts().pedidosCargaAtualizados,
+      0,
+    );
+  });
+
   it("allows VENDAS when full-sum weight fits exactly", async () => {
     const carga = new Carga({
       id: "carga-11",
@@ -149,6 +196,7 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
           POSCAR: 0,
         }),
       ],
+      situacoes: { 3003: 1 },
     });
 
     const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
@@ -159,6 +207,55 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
     assert.equal(
       pedidosNaCarga.some((pedido) => pedido.numPed === "3003"),
       true,
+    );
+  });
+
+  it("excludes stage Pedido from mesa listing and occupied weight", async () => {
+    const carga = new Carga({
+      id: "carga-16",
+      codCar: 16,
+      destino: "Blumenau",
+      pesoMaximo: 1000,
+      previsaoSaida: new Date("2026-08-20T10:00:00.000Z"),
+      situacao: SituacaoCarga.ABERTA,
+    });
+
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({
+          NUM_PED: "2002",
+          DERIVACAO: "001",
+          PESO: 400,
+          CODCAR: 16,
+          POSCAR: 1,
+          SITPED: 1,
+        }),
+        buildRow({
+          NUM_PED: "3003",
+          DERIVACAO: "001",
+          PESO: 150,
+          CODCAR: 16,
+          POSCAR: 2,
+          SITPED: 4,
+        }),
+      ],
+    });
+
+    const pedidosNaCarga = await fakeSapiens.getPedidosByCarga(16);
+    const pedidosMesa = await fakeSapiens.getPedidos(999);
+
+    assert.deepStrictEqual(
+      pedidosNaCarga.map((pedido) => pedido.numPed),
+      ["2002"],
+    );
+    assert.equal(
+      pedidosMesa.some((pedido) => pedido.numPed === "3003"),
+      false,
+    );
+    assert.strictEqual(
+      cargoCapacityWeight.occupiedFromPedidos(pedidosNaCarga),
+      400,
     );
   });
 
