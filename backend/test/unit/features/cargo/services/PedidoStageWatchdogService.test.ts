@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Carga, SituacaoCarga } from '../../../../../src/features/cargo/entities/Carga';
 import {
+  IPedidoStageRepository,
   PedidoStageRecord,
   PedidoStageSaveInput,
-} from '../../../../../src/features/cargo/entities/PedidoStageRecord';
-import { IPedidoStageRepository } from '../../../../../src/features/cargo/repositories/IPedidoStageRepository';
+} from '../../../../../src/features/cargo/repositories/PedidoStageRepository';
 import { PedidoStageWatchdogService } from '../../../../../src/features/cargo/services/PedidoStageWatchdogService';
 import { HistoricoPesoPedido } from '../../../../../src/features/pedidos/entities/HistoricoPesoPedido';
 import { PedidoRaw } from '../../../../../src/features/pedidos/types/PedidoRaw';
@@ -61,15 +61,22 @@ class InMemoryPedidoStageRepository implements IPedidoStageRepository {
     const existing = await this.findActiveByPedidoCarga(input.numPed, input.codCar);
     if (!existing) {
       this.createCount += 1;
-      const created = new PedidoStageRecord({
+      const createdAt = new Date();
+      const created: PedidoStageRecord = {
         id: `stage-${this.records.length + 1}`,
         ...input,
-      });
+        confirmedNumPedsSnapshot: [...input.confirmedNumPedsSnapshot],
+        createdAt,
+        updatedAt: createdAt,
+      };
       this.records.push(created);
       return created;
     }
 
-    existing.apply(input);
+    Object.assign(existing, input, {
+      confirmedNumPedsSnapshot: [...input.confirmedNumPedsSnapshot],
+      updatedAt: new Date(),
+    });
     return existing;
   }
 

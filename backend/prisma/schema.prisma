@@ -89,21 +89,20 @@ model HistoricoPesoPedidos {
 }
 
 model PedidoStagePedido {
-  id                       String   @id @default(uuid())
-  cargaId                  String
-  carga                    Cargas   @relation(fields: [cargaId], references: [id])
-  numPed                   Int
-  codCar                   Int
-  stageStartedAt           DateTime?
-  openAccumulatedMs        Int      @default(0)
-  observedPeso             Decimal  @db.Decimal(18, 6)
-  savedPosCar              Int
+  id String @id @default(uuid())
+  cargaId String
+  carga Cargas @relation(fields: [cargaId], references: [id])
+  numPed Int
+  codCar Int
+  stageStartedAt DateTime?
+  openAccumulatedMs Int @default(0)
+  observedPeso Decimal @db.Decimal(18, 6)
+  savedPosCar Int
   confirmedNumPedsSnapshot Json
-  lastObservedSitPed       Int
-  pausedAt                 DateTime?
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
-
+  lastObservedSitPed Int
+  pausedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@unique([numPed, codCar])
   @@index([codCar])
   @@map("pedido_stage_pedidos")

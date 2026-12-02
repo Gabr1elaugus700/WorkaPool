@@ -2,10 +2,12 @@ import { PrismaClient } from '@prisma/client';
 import { sqlPool, sqlPoolConnect } from '../../../database/sqlServer';
 import { PedidoRaw } from '../types/PedidoRaw';
 import { PedidoCargo } from '../types/PedidoCargo.types';
-import { PedidoStageSnapshot } from '../types/PedidoStageSnapshot';
 import { mapRawToPedidos } from '../mappers/PedidoMapper';
 import { HistoricoPesoPedido } from '../entities/HistoricoPesoPedido';
-import { IPedidosRepository } from './IPedidosRepository';
+import {
+  IPedidosRepository,
+  PedidoStageSnapshot,
+} from './IPedidosRepository';
 import { AppError } from '../../../utils/AppError';
 import {
   QUERY_GET_PEDIDOS_BY_REP,
@@ -51,18 +53,12 @@ export class PedidosRepository implements IPedidosRepository {
 
   async getPedidosStageByCarga(codCar: number): Promise<PedidoStageSnapshot[]> {
     await sqlPoolConnect;
-
     const result = await sqlPool
       .request()
       .input('codCar', codCar)
-      .query<{
-        NUM_PED: number;
-        PESO: number;
-        CODCAR: number;
-        POSCAR: number;
-        SITPED: number;
-      }>(QUERY_GET_PEDIDOS_STAGE_BY_CARGA);
-
+      .query<{ NUM_PED: number; PESO: number; CODCAR: number; POSCAR: number; SITPED: number }>(
+        QUERY_GET_PEDIDOS_STAGE_BY_CARGA,
+      );
     return result.recordset.map((row) => ({
       numPed: Number(row.NUM_PED),
       peso: Number(row.PESO),

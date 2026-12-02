@@ -80,14 +80,7 @@ export class CheckPesoPedidoHistoricoUseCase {
     for (const carga of openCargas) {
       console.log(`\n📦 Processando carga ${carga.codCar}...`);
 
-      const stageResultado =
-        await this.pedidoStageWatchdogService.processarCarga(carga);
-      if (stageResultado.pedidosRemovidos.length > 0) {
-        console.log(
-          `⏱️ Pedidos removidos por stage: ${stageResultado.pedidosRemovidos.join(', ')}`,
-        );
-      }
-
+      await this.pedidoStageWatchdogService.processarCarga(carga);
       const resultado = await this.cargaProcessor.processarMudancasPesoPedidos(carga);
 
       totalRemovidos += resultado.pedidosRemovidos.length;

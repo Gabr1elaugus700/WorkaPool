@@ -103,24 +103,14 @@ export const QUERY_GET_PEDIDOS_BY_CARGA = `
            grp.desgrp, ped.usu_codcar, ped.usu_poscar, ped.usu_sitcar, ped.qtdori
 `;
 
-/**
- * Query do watchdog de stage: lê por vínculo customizado da carga,
- * sem filtrar sitped nem transportadora.
- */
+/** Stage watchdog: pedidos por usu_codcar, sem filtro sitped/transportadora. */
 export const QUERY_GET_PEDIDOS_STAGE_BY_CARGA = `
-  SELECT
-       ped.numped          AS [NUM_PED]
-      ,sum(ipd.qtdped * der.pesbru) AS [PESO]
-      ,ISNULL(CAST(ped.usu_codcar AS INT), 0) AS [CODCAR]
-      ,ISNULL(CAST(ped.usu_poscar AS INT), 0) AS [POSCAR]
-      ,ped.sitped          AS [SITPED]
+  SELECT ped.numped AS [NUM_PED], sum(ipd.qtdped * der.pesbru) AS [PESO],
+         ISNULL(CAST(ped.usu_codcar AS INT), 0) AS [CODCAR],
+         ISNULL(CAST(ped.usu_poscar AS INT), 0) AS [POSCAR], ped.sitped AS [SITPED]
   FROM e120ped ped
-  LEFT JOIN E120IPD ipd ON ipd.codemp = ped.codemp
-                       AND ipd.codfil = ped.codfil
-                       AND ipd.numped = ped.numped
-  LEFT JOIN e075der der ON der.codemp = ipd.codemp
-                       AND der.codpro = ipd.codpro
-                       AND der.codder = ipd.codder
+  LEFT JOIN E120IPD ipd ON ipd.codemp = ped.codemp AND ipd.codfil = ped.codfil AND ipd.numped = ped.numped
+  LEFT JOIN e075der der ON der.codemp = ipd.codemp AND der.codpro = ipd.codpro AND der.codder = ipd.codder
   WHERE ISNULL(CAST(ped.usu_codcar AS INT), 0) = @codCar
   GROUP BY ped.numped, ped.usu_codcar, ped.usu_poscar, ped.sitped
 `;

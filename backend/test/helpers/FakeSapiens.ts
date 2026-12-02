@@ -13,7 +13,7 @@ import { mapRawToPedidos } from '../../src/features/pedidos/mappers/PedidoMapper
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
 import { PedidoRaw } from '../../src/features/pedidos/types/PedidoRaw';
-import { PedidoStageSnapshot } from '../../src/features/pedidos/types/PedidoStageSnapshot';
+import { PedidoStageSnapshot } from '../../src/features/pedidos/repositories/IPedidosRepository';
 
 interface FakeSapiensSeed {
   cargas: Carga[];

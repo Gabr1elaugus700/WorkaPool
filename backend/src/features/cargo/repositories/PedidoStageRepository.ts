@@ -1,22 +1,31 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import prismaInstance from '../../../config/prisma';
-import {
-  PedidoStageRecord,
-  PedidoStageSaveInput,
-} from '../entities/PedidoStageRecord';
-import { IPedidoStageRepository } from './IPedidoStageRepository';
 
-function parseConfirmedSnapshot(value: Prisma.JsonValue): number[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
+export type PedidoStageSaveInput = {
+  numPed: number;
+  cargaId: string;
+  codCar: number;
+  stageStartedAt: Date | null;
+  openAccumulatedMs: number;
+  observedPeso: number;
+  savedPosCar: number;
+  confirmedNumPedsSnapshot: number[];
+  lastObservedSitPed: number;
+  pausedAt: Date | null;
+};
 
-  return value
-    .filter((item): item is number => typeof item === 'number')
-    .map((item) => Number(item));
+export type PedidoStageRecord = PedidoStageSaveInput & {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export interface IPedidoStageRepository {
+  findActiveByPedidoCarga(numPed: number, codCar: number): Promise<PedidoStageRecord | null>;
+  save(input: PedidoStageSaveInput): Promise<PedidoStageRecord>;
 }
 
-type PedidoStagePersistenceRow = {
+type Row = {
   id: string;
   numPed: number;
   cargaId: string;
@@ -32,8 +41,12 @@ type PedidoStagePersistenceRow = {
   updatedAt: Date;
 };
 
-function mapPedidoStage(row: PedidoStagePersistenceRow): PedidoStageRecord {
-  return new PedidoStageRecord({
+function mapRow(row: Row): PedidoStageRecord {
+  const createdAt = row.createdAt;
+  const snapshot = Array.isArray(row.confirmedNumPedsSnapshot)
+    ? row.confirmedNumPedsSnapshot.filter((item): item is number => typeof item === 'number')
+    : [];
+  return {
     id: row.id,
     numPed: row.numPed,
     cargaId: row.cargaId,
@@ -42,65 +55,41 @@ function mapPedidoStage(row: PedidoStagePersistenceRow): PedidoStageRecord {
     openAccumulatedMs: row.openAccumulatedMs,
     observedPeso: Number(row.observedPeso),
     savedPosCar: row.savedPosCar,
-    confirmedNumPedsSnapshot: parseConfirmedSnapshot(row.confirmedNumPedsSnapshot),
+    confirmedNumPedsSnapshot: snapshot,
     lastObservedSitPed: row.lastObservedSitPed,
     pausedAt: row.pausedAt,
-    createdAt: row.createdAt,
+    createdAt,
     updatedAt: row.updatedAt,
-  });
+  };
 }
 
 export class PedidoStageRepository implements IPedidoStageRepository {
   constructor(private readonly prisma: PrismaClient = prismaInstance) {}
 
-  async findActiveByPedidoCarga(
-    numPed: number,
-    codCar: number,
-  ): Promise<PedidoStageRecord | null> {
+  async findActiveByPedidoCarga(numPed: number, codCar: number): Promise<PedidoStageRecord | null> {
     const row = await this.prisma.pedidoStagePedido.findUnique({
-      where: {
-        numPed_codCar: {
-          numPed,
-          codCar,
-        },
-      },
+      where: { numPed_codCar: { numPed, codCar } },
     });
-
-    return row ? mapPedidoStage(row) : null;
+    return row ? mapRow(row) : null;
   }
 
   async save(input: PedidoStageSaveInput): Promise<PedidoStageRecord> {
-    const row = await this.prisma.pedidoStagePedido.upsert({
-      where: {
-        numPed_codCar: {
-          numPed: input.numPed,
-          codCar: input.codCar,
-        },
-      },
-      create: {
-        numPed: input.numPed,
-        cargaId: input.cargaId,
-        codCar: input.codCar,
-        stageStartedAt: input.stageStartedAt,
-        openAccumulatedMs: input.openAccumulatedMs,
-        observedPeso: input.observedPeso,
-        savedPosCar: input.savedPosCar,
-        confirmedNumPedsSnapshot: input.confirmedNumPedsSnapshot,
-        lastObservedSitPed: input.lastObservedSitPed,
-        pausedAt: input.pausedAt,
-      },
-      update: {
-        cargaId: input.cargaId,
-        stageStartedAt: input.stageStartedAt,
-        openAccumulatedMs: input.openAccumulatedMs,
-        observedPeso: input.observedPeso,
-        savedPosCar: input.savedPosCar,
-        confirmedNumPedsSnapshot: input.confirmedNumPedsSnapshot,
-        lastObservedSitPed: input.lastObservedSitPed,
-        pausedAt: input.pausedAt,
-      },
-    });
-
-    return mapPedidoStage(row);
+    const data = {
+      cargaId: input.cargaId,
+      stageStartedAt: input.stageStartedAt,
+      openAccumulatedMs: input.openAccumulatedMs,
+      observedPeso: input.observedPeso,
+      savedPosCar: input.savedPosCar,
+      confirmedNumPedsSnapshot: input.confirmedNumPedsSnapshot,
+      lastObservedSitPed: input.lastObservedSitPed,
+      pausedAt: input.pausedAt,
+    };
+    return mapRow(
+      await this.prisma.pedidoStagePedido.upsert({
+        where: { numPed_codCar: { numPed: input.numPed, codCar: input.codCar } },
+        create: { numPed: input.numPed, codCar: input.codCar, ...data },
+        update: data,
+      }),
+    );
   }
 }

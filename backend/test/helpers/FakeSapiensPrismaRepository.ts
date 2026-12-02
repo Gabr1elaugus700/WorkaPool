@@ -1,7 +1,7 @@
 import { HistoricoPesoPedido } from '../../src/features/pedidos/entities/HistoricoPesoPedido';
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
-import { PedidoStageSnapshot } from '../../src/features/pedidos/types/PedidoStageSnapshot';
+import { PedidoStageSnapshot } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { FakeSapiens } from './FakeSapiens';
 
 type HistoricoPesoRepository = Pick<
