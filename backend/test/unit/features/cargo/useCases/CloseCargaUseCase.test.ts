@@ -4,8 +4,11 @@ import { CloseCargaUseCase } from "../../../../../src/features/cargo/useCases/Cl
 import { Carga, SituacaoCarga } from "../../../../../src/features/cargo/entities/Carga";
 import { Pedido } from "../../../../../src/features/cargo/entities/Pedido";
 import { ICargoRepository } from "../../../../../src/features/cargo/repositories/ICargoRepository";
+import { PedidoStageWatchdogService } from "../../../../../src/features/cargo/services/PedidoStageWatchdogService";
 import { PedidoService } from "../../../../../src/features/pedidos/services/PedidoService";
 import { AppError } from "../../../../../src/utils/AppError";
+import { FakeSapiens } from "../../../../helpers/FakeSapiens";
+import { PedidoRaw } from "../../../../../src/features/pedidos/types/PedidoRaw";
 
 type CloseCargaRepositoryMock = Pick<
   ICargoRepository,
@@ -18,6 +21,15 @@ type CloseCargaRepositoryMock = Pick<
 >;
 
 const mockPedidoService = {} as PedidoService;
+const createNoopStageWatchdog = (): PedidoStageWatchdogService =>
+  ({
+    processarFechamento: mock.fn(async () => ({
+      pedidosEmStage: [],
+      pedidosRemovidos: [],
+      pedidosPausados: [],
+      pedidosResetados: [],
+    })),
+  }) as unknown as PedidoStageWatchdogService;
 
 const CAMINHAO_ID = "truck-1";
 const FECHADO_POR_ID = "logistica-1";
@@ -46,6 +58,27 @@ const buildPedido = (id: string, numPed: string): Pedido =>
     peso: 120,
     qtdOri: 1,
   });
+
+const buildRow = (overrides: Partial<PedidoRaw>): PedidoRaw => ({
+  NUM_PED: "1001",
+  COD_CLI: "C1",
+  CLIENTE: "Cliente Teste",
+  CIDADE: "Blumenau",
+  ESTADO: "SC",
+  VENDEDOR: "Vendedor Teste",
+  CODREP: 1,
+  BLOQUEADO: "N",
+  PESO: 120,
+  PRODUTOS: "Produto",
+  DERIVACAO: "001",
+  QUANTIDADE: 1,
+  CODCAR: 10,
+  POSCAR: 1,
+  SITCAR: "A",
+  SITPED: 1,
+  QTD_ORI_PED: 1,
+  ...overrides,
+});
 
 const despachoInput = (codCar: number) => ({
   codCar,
@@ -123,6 +156,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     const resultado = await useCase.execute({
@@ -156,6 +190,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(
@@ -183,6 +218,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     const resultado = await useCase.execute(despachoInput(202));
@@ -222,6 +258,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(
@@ -255,6 +292,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(
@@ -283,6 +321,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(
@@ -315,6 +354,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(
@@ -341,6 +381,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     const resultado = await useCase.execute(despachoInput(202));
@@ -350,6 +391,36 @@ describe("CloseCargaUseCase", () => {
     assert.strictEqual(resultado.pedidosSalvos, 2);
     assert.deepStrictEqual(resultado.pedidosSemCargaSapiens, []);
     assert.strictEqual(resultado.carga.codCar, 202);
+  });
+
+  it("WDOG-20/21 aplica stage antes de fechar e salva foto sem pedido ainda aberto", async () => {
+    const carga = buildCarga(10, SituacaoCarga.SOLICITADA);
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: "1001", SITPED: 4, CODCAR: 10, POSCAR: 2, PESO: 120 }),
+        buildRow({ NUM_PED: "2002", SITPED: 1, CODCAR: 10, POSCAR: 1, PESO: 80 }),
+      ],
+      trucks: [
+        { id: CAMINHAO_ID, name: "Truck 01", plate: "ABC1D23", active: true },
+      ],
+    });
+    const stageWatchdog = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+    });
+    const useCase = new CloseCargaUseCase(
+      fakeSapiens,
+      mockPedidoService,
+      stageWatchdog,
+    );
+
+    const resultado = await useCase.execute(despachoInput(10));
+
+    assert.strictEqual(resultado.carga.situacao, SituacaoCarga.FECHADA);
+    assert.strictEqual(resultado.pedidosSalvos, 1);
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[0, 0]]);
+    assert.strictEqual(fakeSapiens.getWriteCounts().pedidosCargaAtualizados, 1);
   });
 
   it("deve retornar erro quando um pedido da lista está com situação 1 no Sapiens", async () => {
@@ -365,6 +436,7 @@ describe("CloseCargaUseCase", () => {
     const useCase = new CloseCargaUseCase(
       mockRepository as ICargoRepository,
       mockPedidoService,
+      createNoopStageWatchdog(),
     );
 
     await assert.rejects(

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import { Carga, SituacaoCarga } from '../../../../../src/features/cargo/entities/Carga';
 import {
   IPedidoStageRepository,
@@ -8,6 +8,7 @@ import {
 } from '../../../../../src/features/cargo/repositories/PedidoStageRepository';
 import { PedidoStageWatchdogService } from '../../../../../src/features/cargo/services/PedidoStageWatchdogService';
 import { HistoricoPesoPedido } from '../../../../../src/features/pedidos/entities/HistoricoPesoPedido';
+import { IPedidosRepository } from '../../../../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoRaw } from '../../../../../src/features/pedidos/types/PedidoRaw';
 import { FakeSapiens } from '../../../../helpers/FakeSapiens';
 
@@ -84,6 +85,18 @@ class InMemoryPedidoStageRepository implements IPedidoStageRepository {
     return this.records;
   }
 }
+
+const buildStageOnlyPedidosRepository = (
+  snapshots: Awaited<ReturnType<IPedidosRepository['getPedidosStageByCarga']>>,
+): IPedidosRepository => ({
+  getPedidos: async () => [],
+  getPedidosByCarga: async () => [],
+  getPedidosStageByCarga: async () => snapshots,
+  getPedidoWeight: async (numPed: number) => ({ numPed, peso: 0 }),
+  getPedidoSituacaoSapiens: async (numPed: number) => ({ numPed, sitPed: 1 }),
+  createHistoricoPeso: async () => {},
+  getLastHistoricoPeso: async () => null,
+});
 
 describe('PedidoStageWatchdogService', () => {
   it('WDOG-05 registra primeira observação de stage com início, peso, posição e confirmados', async () => {
@@ -417,5 +430,67 @@ describe('PedidoStageWatchdogService', () => {
     assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[10, 2]]);
     assert.strictEqual(fakeSapiens.getWriteCounts().historicosCriados, 0);
     assert.strictEqual(fakeSapiens.getHistoricos().at(-1)?.peso, 100);
+  });
+
+  it('WDOG-21/22 no fechamento remove pedido ainda em stage para omitir da foto', async () => {
+    const carga = buildCarga();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+    });
+
+    const result = await service.processarFechamento(carga);
+
+    assert.deepStrictEqual(result.pedidosEmStage, [1001]);
+    assert.deepStrictEqual(result.pedidosRemovidos, [1001]);
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[0, 0]]);
+    assert.deepStrictEqual(fakeSapiens.getRowsForPedido(2002).map((row) => [row.CODCAR, row.POSCAR]), [[10, 1]]);
+  });
+
+  it('WDOG-23 não limpa vínculos quando a leitura do Sapiens falha', async () => {
+    const carga = buildCarga();
+    const expected = new Error('falha Sapiens');
+    const pedidosRepository = {
+      ...buildStageOnlyPedidosRepository([]),
+      getPedidosStageByCarga: async () => {
+        throw expected;
+      },
+    };
+    const updatePedidoCarga = mock.fn(async () => {});
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository,
+      cargoRepository: { updatePedidoCarga },
+    });
+
+    await assert.rejects(
+      async () => service.processarFechamento(carga),
+      expected,
+    );
+
+    assert.strictEqual(updatePedidoCarga.mock.calls.length, 0);
+  });
+
+  it('WDOG-25 não emite limpeza redundante quando usu_codcar já é zero', async () => {
+    const carga = buildCarga();
+    const updatePedidoCarga = mock.fn(async () => {});
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: buildStageOnlyPedidosRepository([
+        { numPed: 1001, peso: 100, codCar: 0, posCar: 0, sitPed: 4 },
+      ]),
+      cargoRepository: { updatePedidoCarga },
+    });
+
+    const result = await service.processarFechamento(carga);
+
+    assert.deepStrictEqual(result.pedidosEmStage, [1001]);
+    assert.deepStrictEqual(result.pedidosRemovidos, []);
+    assert.strictEqual(updatePedidoCarga.mock.calls.length, 0);
   });
 });

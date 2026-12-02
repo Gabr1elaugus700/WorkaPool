@@ -98,6 +98,23 @@ export class PedidoStageWatchdogService {
     return result;
   }
 
+  async processarFechamento(carga: Carga): Promise<Result> {
+    const snapshots = await this.pedidos.getPedidosStageByCarga(carga.codCar);
+    const result: Result = { pedidosEmStage: [], pedidosRemovidos: [], pedidosPausados: [], pedidosResetados: [] };
+
+    for (const snap of snapshots) {
+      if (snap.sitPed === CONFIRMED) continue;
+
+      result.pedidosEmStage.push(snap.numPed);
+      if (snap.codCar === 0) continue;
+
+      await this.cargo.updatePedidoCarga(snap.numPed, 0, 0);
+      result.pedidosRemovidos.push(snap.numPed);
+    }
+
+    return result;
+  }
+
   private async reconcileConfirmedReturn(
     carga: Carga,
     stage: PedidoStageRecord,
