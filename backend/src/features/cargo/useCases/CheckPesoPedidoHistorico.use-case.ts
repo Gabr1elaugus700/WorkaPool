@@ -6,12 +6,14 @@ import { CargaProcessor } from "../services/CargaProcessor";
 import { PesoCargaCalculator } from "../services/PesoCargaCalculator";
 import { PedidoService } from "../../pedidos/services/PedidoService";
 import { PedidosRepository } from "../../pedidos/repositories/PedidosRepository";
+import { PedidoStageWatchdogService } from "../services/PedidoStageWatchdogService";
 
 interface CheckPesoPedidoHistoricoDependencies {
   cargoRepository?: ICargoRepository;
   pedidoService?: PedidoService;
   pesoCargaCalculator?: PesoCargaCalculator;
   cargaProcessor?: CargaProcessor;
+  pedidoStageWatchdogService?: PedidoStageWatchdogService;
 }
 
 /**
@@ -29,6 +31,7 @@ export class CheckPesoPedidoHistoricoUseCase {
   private readonly pedidoService: PedidoService;
   private readonly pesoCargaCalculator: PesoCargaCalculator;
   private readonly cargaProcessor: CargaProcessor;
+  private readonly pedidoStageWatchdogService: PedidoStageWatchdogService;
 
   constructor(dependencies: CheckPesoPedidoHistoricoDependencies = {}) {
     let defaultPedidosRepository: PedidosRepository | undefined;
@@ -53,24 +56,37 @@ export class CheckPesoPedidoHistoricoUseCase {
         this.pesoCargaCalculator,
         this.pedidoService,
       );
+    this.pedidoStageWatchdogService =
+      dependencies.pedidoStageWatchdogService ??
+      new PedidoStageWatchdogService({
+        pedidosRepository: getDefaultPedidosRepository(),
+        cargoRepository: this.cargoRepository,
+      });
   }
 
   async execute() {
-    const openCargas = await new GetCargasBySituacaoUseCase(
+    const abertas = await new GetCargasBySituacaoUseCase(
       this.cargoRepository,
     ).execute(
       SituacaoCarga.ABERTA,
     );
+    const solicitadas = await new GetCargasBySituacaoUseCase(
+      this.cargoRepository,
+    ).execute(
+      SituacaoCarga.SOLICITADA,
+    );
+    const cargas = [...abertas, ...solicitadas];
 
-    console.log(`🔍 Verificando ${openCargas.length} carga(s) aberta(s)...`);
+    console.log(`🔍 Verificando ${cargas.length} carga(s) aberta(s)/solicitada(s)...`);
 
     let totalRemovidos = 0;
     let totalReposicionados = 0;
     let totalSemHistorico = 0;
 
-    for (const carga of openCargas) {
+    for (const carga of cargas) {
       console.log(`\n📦 Processando carga ${carga.codCar}...`);
 
+      await this.pedidoStageWatchdogService.processarCarga(carga);
       const resultado = await this.cargaProcessor.processarMudancasPesoPedidos(carga);
 
       totalRemovidos += resultado.pedidosRemovidos.length;
@@ -95,12 +111,12 @@ export class CheckPesoPedidoHistoricoUseCase {
 
     console.log(
       `\n✅ Verificação concluída:\n` +
-      `   📦 ${openCargas.length} carga(s) processada(s)\n` +
+      `   📦 ${cargas.length} carga(s) processada(s)\n` +
       `   🚫 ${totalRemovidos} pedido(s) removido(s)\n` +
       `   🔄 ${totalReposicionados} pedido(s) reposicionado(s)\n` +
       `   📝 ${totalSemHistorico} histórico(s) criado(s)`
     );
 
-    return openCargas;
+    return cargas;
   }
 }

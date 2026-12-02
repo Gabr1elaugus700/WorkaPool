@@ -3,6 +3,7 @@ import { ICargoRepository } from "../repositories/ICargoRepository";
 import { PedidoService } from "../../pedidos/services/PedidoService";
 import { PedidosRepository } from "../../pedidos/repositories/PedidosRepository";
 import { AppError } from "../../../utils/AppError";
+import { PedidoStageWatchdogService } from "../services/PedidoStageWatchdogService";
 import {
   CargaDespachoRecord,
   CloseCargaDespachoInput,
@@ -24,13 +25,17 @@ export type CloseCargaResult = {
 export class CloseCargaUseCase {
   private readonly cargoRepository: ICargoRepository;
   private readonly pedidoService: PedidoService;
+  private readonly pedidoStageWatchdogService: PedidoStageWatchdogService;
 
   constructor(
     cargoRepository?: ICargoRepository,
     pedidoService?: PedidoService,
+    pedidoStageWatchdogService?: PedidoStageWatchdogService,
   ) {
     this.cargoRepository = cargoRepository ?? this.createDefaultRepository();
     this.pedidoService = pedidoService ?? new PedidoService(new PedidosRepository());
+    this.pedidoStageWatchdogService =
+      pedidoStageWatchdogService ?? this.createDefaultStageWatchdogService();
   }
 
   private createDefaultRepository(): ICargoRepository {
@@ -40,6 +45,14 @@ export class CloseCargaUseCase {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { PedidosRepository: PedidosRepo } = require("../../pedidos/repositories/PedidosRepository");
     return new CargoRepository(new PedidosRepo());
+  }
+
+  private createDefaultStageWatchdogService(): PedidoStageWatchdogService {
+    const pedidosRepository = new PedidosRepository();
+    return new PedidoStageWatchdogService({
+      pedidosRepository,
+      cargoRepository: this.cargoRepository,
+    });
   }
 
   async execute(input: CloseCargaInput): Promise<CloseCargaResult> {
@@ -103,6 +116,27 @@ export class CloseCargaUseCase {
       });
     }
 
+    const caminhao = await this.cargoRepository.findTruckById(caminhaoId);
+    if (!caminhao) {
+      throw new AppError({
+        message: `Caminhão ${caminhaoId} não encontrado`,
+        statusCode: 404,
+        code: "CARGO_CAMINHAO_NAO_ENCONTRADO",
+        details: { caminhaoId },
+      });
+    }
+
+    if (!caminhao.active) {
+      throw new AppError({
+        message: "Caminhão inativo não pode ser usado no fechamento da carga",
+        statusCode: 400,
+        code: "CARGO_CAMINHAO_INATIVO",
+        details: { caminhaoId },
+      });
+    }
+
+    await this.pedidoStageWatchdogService.processarFechamento(carga);
+
     const pedidos = await this.cargoRepository.getPedidosPorCarga(carga.codCar);
     if (pedidos.length === 0) {
       throw new AppError({
@@ -128,25 +162,6 @@ export class CloseCargaUseCase {
         statusCode: 409,
         code: "CARGO_PEDIDOS_FORA_DO_SAPIENS",
         details: { codCar, pedidos: pedidosSemCarga },
-      });
-    }
-
-    const caminhao = await this.cargoRepository.findTruckById(caminhaoId);
-    if (!caminhao) {
-      throw new AppError({
-        message: `Caminhão ${caminhaoId} não encontrado`,
-        statusCode: 404,
-        code: "CARGO_CAMINHAO_NAO_ENCONTRADO",
-        details: { caminhaoId },
-      });
-    }
-
-    if (!caminhao.active) {
-      throw new AppError({
-        message: "Caminhão inativo não pode ser usado no fechamento da carga",
-        statusCode: 400,
-        code: "CARGO_CAMINHAO_INATIVO",
-        details: { caminhaoId },
       });
     }
 

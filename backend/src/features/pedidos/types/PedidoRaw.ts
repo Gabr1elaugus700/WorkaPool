@@ -24,6 +24,7 @@ export type PedidoRaw = {
   CODCAR: number;
   POSCAR: number | null;
   SITCAR: string;
+  SITPED?: number;
   QTD_ORI_PED: number;
   /** der.usu_codemb — 251001 = linha container IBC */
   CODIGO_EMBALAGEM?: number | string | null;
