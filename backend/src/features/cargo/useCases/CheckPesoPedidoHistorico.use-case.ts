@@ -65,19 +65,25 @@ export class CheckPesoPedidoHistoricoUseCase {
   }
 
   async execute() {
-    const openCargas = await new GetCargasBySituacaoUseCase(
+    const abertas = await new GetCargasBySituacaoUseCase(
       this.cargoRepository,
     ).execute(
       SituacaoCarga.ABERTA,
     );
+    const solicitadas = await new GetCargasBySituacaoUseCase(
+      this.cargoRepository,
+    ).execute(
+      SituacaoCarga.SOLICITADA,
+    );
+    const cargas = [...abertas, ...solicitadas];
 
-    console.log(`🔍 Verificando ${openCargas.length} carga(s) aberta(s)...`);
+    console.log(`🔍 Verificando ${cargas.length} carga(s) aberta(s)/solicitada(s)...`);
 
     let totalRemovidos = 0;
     let totalReposicionados = 0;
     let totalSemHistorico = 0;
 
-    for (const carga of openCargas) {
+    for (const carga of cargas) {
       console.log(`\n📦 Processando carga ${carga.codCar}...`);
 
       await this.pedidoStageWatchdogService.processarCarga(carga);
@@ -105,12 +111,12 @@ export class CheckPesoPedidoHistoricoUseCase {
 
     console.log(
       `\n✅ Verificação concluída:\n` +
-      `   📦 ${openCargas.length} carga(s) processada(s)\n` +
+      `   📦 ${cargas.length} carga(s) processada(s)\n` +
       `   🚫 ${totalRemovidos} pedido(s) removido(s)\n` +
       `   🔄 ${totalReposicionados} pedido(s) reposicionado(s)\n` +
       `   📝 ${totalSemHistorico} histórico(s) criado(s)`
     );
 
-    return openCargas;
+    return cargas;
   }
 }
