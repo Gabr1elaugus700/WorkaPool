@@ -18,5 +18,6 @@ export type PedidoRaw = {
   CODCAR: number;
   POSCAR: number;
   SITCAR: string;
+  SITPED?: number;
   QTD_ORI_PED: number;
 };

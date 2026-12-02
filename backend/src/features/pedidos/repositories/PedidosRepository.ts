@@ -4,12 +4,16 @@ import { PedidoRaw } from '../types/PedidoRaw';
 import { PedidoCargo } from '../types/PedidoCargo.types';
 import { mapRawToPedidos } from '../mappers/PedidoMapper';
 import { HistoricoPesoPedido } from '../entities/HistoricoPesoPedido';
-import { IPedidosRepository } from './IPedidosRepository';
+import {
+  IPedidosRepository,
+  PedidoStageSnapshot,
+} from './IPedidosRepository';
 import { AppError } from '../../../utils/AppError';
 import {
   QUERY_GET_PEDIDOS_BY_REP,
   QUERY_GET_PEDIDO_WEIGHT,
   QUERY_GET_PEDIDOS_BY_CARGA,
+  QUERY_GET_PEDIDOS_STAGE_BY_CARGA,
   QUERY_GET_PEDIDO_SITUACAO,
 } from '../queries/pedidosQueries';
 
@@ -45,6 +49,23 @@ export class PedidosRepository implements IPedidosRepository {
       .query<PedidoRaw>(QUERY_GET_PEDIDOS_BY_CARGA);
 
     return mapRawToPedidos(result.recordset);
+  }
+
+  async getPedidosStageByCarga(codCar: number): Promise<PedidoStageSnapshot[]> {
+    await sqlPoolConnect;
+    const result = await sqlPool
+      .request()
+      .input('codCar', codCar)
+      .query<{ NUM_PED: number; PESO: number; CODCAR: number; POSCAR: number; SITPED: number }>(
+        QUERY_GET_PEDIDOS_STAGE_BY_CARGA,
+      );
+    return result.recordset.map((row) => ({
+      numPed: Number(row.NUM_PED),
+      peso: Number(row.PESO),
+      codCar: Number(row.CODCAR),
+      posCar: Number(row.POSCAR),
+      sitPed: Number(row.SITPED),
+    }));
   }
 
   async getPedidoWeight(
