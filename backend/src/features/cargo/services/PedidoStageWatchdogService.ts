@@ -12,6 +12,7 @@ import {
   PedidoStageSnapshot,
 } from '../../pedidos/repositories/IPedidosRepository';
 import { PedidosRepository } from '../../pedidos/repositories/PedidosRepository';
+import { cargoCapacityWeight } from './cargoCapacityWeight';
 
 const CONFIRMED = 1;
 const TIMEOUT_MS = 4 * 60 * 60 * 1000;
@@ -55,13 +56,17 @@ export class PedidoStageWatchdogService {
 
   async processarCarga(carga: Carga): Promise<Result> {
     const snapshots = await this.pedidos.getPedidosStageByCarga(carga.codCar);
-    const confirmed = snapshots.filter((s) => s.sitPed === CONFIRMED).map((s) => s.numPed);
+    const confirmedSnapshots = snapshots.filter((s) => s.sitPed === CONFIRMED);
+    const confirmed = confirmedSnapshots.map((s) => s.numPed);
     const result: Result = { pedidosEmStage: [], pedidosRemovidos: [], pedidosPausados: [], pedidosResetados: [] };
 
     for (const snap of snapshots) {
       let stage = await this.stages.findActiveByPedidoCarga(snap.numPed, carga.codCar);
       if (snap.sitPed === CONFIRMED) {
-        if (stage) await this.pauseOrReset(stage, snap, result);
+        if (stage) {
+          await this.reconcileConfirmedReturn(carga, stage, snap, confirmedSnapshots, result);
+          await this.pauseOrReset(stage, snap, result);
+        }
         continue;
       }
 
@@ -91,6 +96,36 @@ export class PedidoStageWatchdogService {
       }
     }
     return result;
+  }
+
+  private async reconcileConfirmedReturn(
+    carga: Carga,
+    stage: PedidoStageRecord,
+    snap: PedidoStageSnapshot,
+    confirmedSnapshots: PedidoStageSnapshot[],
+    result: Result,
+  ): Promise<void> {
+    if (stage.lastObservedSitPed === CONFIRMED) return;
+
+    const otherConfirmed = confirmedSnapshots.filter((item) => item.numPed !== snap.numPed);
+    const pesoOcupado = cargoCapacityWeight.occupiedFromPedidos(otherConfirmed);
+    if (pesoOcupado + snap.peso > carga.pesoMaximo) {
+      await this.cargo.updatePedidoCarga(snap.numPed, 0, 0);
+      result.pedidosRemovidos.push(snap.numPed);
+      return;
+    }
+
+    const hist = await this.pedidos.getLastHistoricoPeso(snap.numPed);
+    const confirmedPeso = hist?.peso ?? stage.observedPeso;
+    const samePeso = snap.peso === confirmedPeso;
+    const hasNewConfirmed = otherConfirmed.some(
+      (item) => !stage.confirmedNumPedsSnapshot.includes(item.numPed),
+    );
+    const lastPos = Math.max(...otherConfirmed.map((item) => item.posCar || 0), 0) + 1;
+    const posCar = samePeso && !hasNewConfirmed ? stage.savedPosCar : lastPos;
+
+    await this.cargo.updatePedidoCarga(snap.numPed, carga.codCar, posCar);
+    if (!samePeso) await this.pedidos.createHistoricoPeso(snap.numPed, carga.id, snap.peso);
   }
 
   private async pauseOrReset(stage: PedidoStageRecord, snap: PedidoStageSnapshot, result: Result): Promise<void> {

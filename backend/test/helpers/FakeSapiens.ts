@@ -325,6 +325,10 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
     );
   }
 
+  addRow(row: PedidoRaw): void {
+    this.rows.push({ ...row });
+  }
+
   updateItemWeight(numPed: number, derivacao: string, peso: number): void {
     const row = this.rows.find(
       (item) =>
