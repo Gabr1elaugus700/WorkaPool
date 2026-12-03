@@ -166,19 +166,12 @@ export function useCargasManager(
       const novaPos = cargaDestino.pedidos.length + 1;
 
       try {
-        console.log("🔄 Movendo pedido:", {
-          numPed: Number(pedido.numPed),
-          codCar: cargaDestino.codCar,
-          novaPos,
-        });
-
         await cargoService.updatePedidoCarga(
           Number(pedido.numPed),
           cargaDestino.codCar,
           novaPos
         );
 
-        console.log("✅ Pedido movido, recarregando dados...");
         await carregar();
         toast.success("Pedido movido com sucesso");
       } catch (err) {
@@ -198,13 +191,10 @@ export function useCargasManager(
       novaSituacao: CargaSituacao,
       despacho?: CargaDespachoCloseInput,
     ) => {
-      console.log(`🔵 [useCargasManager] handleChangeSituacao chamado:`, { id, novaSituacao });
-
       try {
         // Se a situação for FECHADA, usa o fluxo especial de fechamento
         if (novaSituacao === CargaSituacao.FECHADA) {
           const cargaFechada = cargas.find((carga) => carga.id === id);
-          console.log(`🔍 [useCargasManager] Carga a fechar:`, cargaFechada);
 
           if (!cargaFechada || !cargaFechada.codCar) {
             toast.error("Carga não encontrada ou sem código válido");
@@ -216,15 +206,12 @@ export function useCargasManager(
             return;
           }
 
-          console.log(`📤 [useCargasManager] Chamando closeCarga com codCar: ${cargaFechada.codCar}`);
-
           try {
             const resultado = await cargoService.closeCarga(
               cargaFechada.codCar,
               despacho,
             );
-            console.log(`✅ [useCargasManager] Resultado:`, resultado);
-            
+
             toast.success(`Carga fechada com sucesso! ${resultado.pedidosSalvos} pedidos salvos.`);
             
             await carregar();

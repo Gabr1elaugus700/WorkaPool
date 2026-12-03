@@ -91,8 +91,6 @@ export class CargoController {
 
       const { codCar, caminhaoId } = parsed.data;
 
-      console.log(`🔵 [Controller] Recebida requisição para fechar carga ${codCar}`);
-
       const closeCargaUseCase = new CloseCargaUseCase();
       const result = await closeCargaUseCase.execute({
         codCar,
@@ -100,8 +98,6 @@ export class CargoController {
         fechadoPorId: usuario.id,
         role: usuario.role,
       });
-
-      console.log(`✅ [Controller] Carga ${codCar} fechada com sucesso. ${result.pedidosSalvos} pedidos salvos.`);
 
       return res.status(200).json({
         message: "Carga fechada com sucesso",
@@ -306,16 +302,7 @@ export class CargoController {
         const numPed = String(req.params.numPed ?? "");
         const { codCar, posCar } = req.body;
 
-        console.log("🔵 [Controller] updatePedidoCarga recebeu:", {
-          numPed,
-          codCar,
-          posCar,
-          params: req.params,
-          body: req.body,
-        });
-
         if (!numPed || codCar == null || posCar == null) {
-          console.log("❌ [Controller] Dados obrigatórios ausentes");
           return res.status(400).json({
             error: "Dados obrigatórios ausentes para atualização de carga.",
           });
@@ -338,7 +325,6 @@ export class CargoController {
           { usuarioId, role },
         );
 
-        console.log("✅ [Controller] Pedido atualizado com sucesso");
         return res
           .status(200)
           .json({ message: "Pedido atualizado com sucesso." });
@@ -409,12 +395,8 @@ export class CargoController {
     res: Response,
   ): Promise<Response> {
     try {
-      console.log(`🔵 [Controller] Buscando cargas fechadas`);
-
       const getCargasFechadasUseCase = new GetCargasFechadasUseCase();
       const cargasFechadas = await getCargasFechadasUseCase.execute();
-
-      console.log(`✅ [Controller] Retornando ${cargasFechadas.length} cargas fechadas`);
 
       return res.json(cargasFechadas);
     } catch (err: unknown) {

@@ -44,9 +44,6 @@ export class CargaProcessor {
 
         // Sem histórico: cria inicial
         if (mudanca.pesoAnterior === null) {
-          console.log(
-            `📝 Pedido ${pedido.numPed} sem histórico. Criando registro inicial com peso: ${mudanca.pesoAtual}`,
-          );
           await this.pedidoService.salvarHistoricoPeso(
             pedido,
             carga.id,
@@ -58,16 +55,11 @@ export class CargaProcessor {
 
         // Sem mudança: pula
         if (!mudanca.mudou) {
-          console.log(`✅ Pedido ${pedido.numPed} manteve o peso: ${mudanca.pesoAtual}`);
           continue;
         }
 
         // Peso aumentou: verifica se ainda cabe
         if (mudanca.aumentou) {
-          console.log(
-            `🔺 Pedido ${pedido.numPed}: peso aumentou ${mudanca.pesoAnterior} → ${mudanca.pesoAtual}`,
-          );
-
           const simulacao = await this.pesoCargaCalculator.simularNovoPeso(
             carga,
             pedidos,
@@ -78,18 +70,10 @@ export class CargaProcessor {
           let posCarAgora = 0;
 
           if (!simulacao.cabeNaCarga) {
-            console.log(
-              `🚫 Removendo pedido ${pedido.numPed} da carga ${carga.codCar}\n` +
-                `   Excede em: ${simulacao.excesso}kg`,
-            );
             await this.removerPedidoDaCarga(pedido);
             pedidosRemovidos.push(Number(pedido.numPed));
             motivo = MotivoLogMovimentacaoCarga.SAIU_POR_CAPACIDADE;
           } else {
-            console.log(
-              `✅ Pedido ${pedido.numPed} ainda cabe na carga\n` +
-                `   🔄 Movendo para última posição da carga...`,
-            );
             const novaPosCar = await this.moverPedidoParaFinal(carga, pedido);
             if (novaPosCar !== null) {
               pedidosReposicionados.push(Number(pedido.numPed));
@@ -118,9 +102,6 @@ export class CargaProcessor {
 
         // Peso reduziu: só atualiza histórico
         if (mudanca.reducao && mudanca.pesoAnterior !== null) {
-          console.log(
-            `🔻 Pedido ${pedido.numPed}: peso reduziu ${mudanca.pesoAnterior} → ${mudanca.pesoAtual}`,
-          );
           await this.pedidoService.salvarHistoricoPeso(
             pedido,
             carga.id,
@@ -203,7 +184,6 @@ export class CargaProcessor {
       novaPosCar,
     );
 
-    console.log(`✅ Pedido reposicionado para posição: ${novaPosCar}`);
     return novaPosCar;
   }
 
