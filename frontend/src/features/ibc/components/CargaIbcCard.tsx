@@ -101,7 +101,12 @@ function Avancar({ to, label }: { to: string; label: string }) {
 
 function Voltar({ to, label }: { to: string; label: string }) {
   return (
-    <Button asChild variant="outline" size="icon" className={HEADER_ICON_BUTTON}>
+    <Button
+      asChild
+      variant="outline"
+      size="icon"
+      className={`${HEADER_ICON_BUTTON} border-amber-700 bg-amber-500/10 text-amber-700 hover:bg-amber-700 hover:text-amber-50`}
+    >
       <Link to={to} aria-label={label}>
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </Link>
@@ -139,17 +144,17 @@ export default function CargaIbcCard(props: Props) {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {props.variant === "em-viagem" ? (
+            <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
+          ) : null}
+          {props.variant === "entrada" ? (
+            <Voltar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Voltar para a viagem" />
+          ) : null}
+          {props.variant === "em-viagem" ? (
             <ExportarRelatorioViagemButton
               codCar={item.codCar}
               rotulo="Reimprimir relatório de viagem"
               aparencia="pdf"
             />
-          ) : null}
-          {props.variant === "em-viagem" ? (
-            <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
-          ) : null}
-          {props.variant === "entrada" ? (
-            <Voltar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Voltar para a viagem" />
           ) : null}
           {avancar}
         </div>

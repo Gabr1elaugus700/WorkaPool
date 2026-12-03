@@ -80,8 +80,13 @@ describe("CargaIbcCard", () => {
 
     assert.match(markup, />Teste IBC</);
     assert.match(markup, /Saiu /);
+    assert.match(markup, /aria-label="Voltar para preparação"/);
     assert.match(markup, /aria-label="Entrada no pátio"/);
     assert.match(markup, /aria-label="Reimprimir relatório de viagem"/);
+    assert.match(
+      markup,
+      /aria-label="Voltar para preparação"[\s\S]*aria-label="Reimprimir relatório de viagem"[\s\S]*aria-label="Entrada no pátio"/,
+    );
     assert.match(markup, /#1021/);
     assert.match(markup, /Cliente A/);
     assert.doesNotMatch(markup, /Ver detalhe/);
