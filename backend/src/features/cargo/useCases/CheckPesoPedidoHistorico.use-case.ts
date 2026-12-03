@@ -79,45 +79,10 @@ export class CheckPesoPedidoHistoricoUseCase {
     );
     const cargas = [...abertas, ...solicitadas];
 
-    console.log(`🔍 Verificando ${cargas.length} carga(s) aberta(s)/solicitada(s)...`);
-
-    let totalRemovidos = 0;
-    let totalReposicionados = 0;
-    let totalSemHistorico = 0;
-
     for (const carga of cargas) {
-      console.log(`\n📦 Processando carga ${carga.codCar}...`);
-
       await this.pedidoStageWatchdogService.processarCarga(carga);
-      const resultado = await this.cargaProcessor.processarMudancasPesoPedidos(carga);
-
-      totalRemovidos += resultado.pedidosRemovidos.length;
-      totalReposicionados += resultado.pedidosReposicionados.length;
-      totalSemHistorico += resultado.pedidosSemHistorico.length;
-
-      if (resultado.pedidosRemovidos.length > 0) {
-        console.log(`🚫 Pedidos removidos: ${resultado.pedidosRemovidos.join(', ')}`);
-      }
-
-      if (resultado.pedidosReposicionados.length > 0) {
-        console.log(`🔄 Pedidos reposicionados: ${resultado.pedidosReposicionados.join(', ')}`);
-      }
-
-      if (resultado.pedidosSemHistorico.length > 0) {
-        console.log(`📝 Históricos criados: ${resultado.pedidosSemHistorico.join(', ')}`);
-      }
-
-      const pesoDisponivel = await this.pesoCargaCalculator.calculaPesoDisponivel(carga);
-      console.log(`✅ Carga ${carga.codCar} - Peso disponível: ${pesoDisponivel}kg`);
+      await this.cargaProcessor.processarMudancasPesoPedidos(carga);
     }
-
-    console.log(
-      `\n✅ Verificação concluída:\n` +
-      `   📦 ${cargas.length} carga(s) processada(s)\n` +
-      `   🚫 ${totalRemovidos} pedido(s) removido(s)\n` +
-      `   🔄 ${totalReposicionados} pedido(s) reposicionado(s)\n` +
-      `   📝 ${totalSemHistorico} histórico(s) criado(s)`
-    );
 
     return cargas;
   }

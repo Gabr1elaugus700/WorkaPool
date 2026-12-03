@@ -81,7 +81,6 @@ export class UpdatePedidoCargaUseCase {
 
     try {
       const { peso } = await this.pedidosRepository.getPedidoWeight(numPed);
-      console.log("⚖️ [UseCase] Peso do pedido obtido:", peso);
 
       const carga = await this.cargoRepository.getCargaByCodCar(codCar);
       if (!carga) {

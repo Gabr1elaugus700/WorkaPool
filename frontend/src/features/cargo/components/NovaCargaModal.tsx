@@ -44,7 +44,6 @@ export function NovaCargaModal({ onCreated }: Props) {
   };
 
   const criarCarga = async () => {
-    console.log("Criando carga com dados:", form);
     const nova = await cargoService.createCarga(form);
     onCreated(nova);
     setForm({

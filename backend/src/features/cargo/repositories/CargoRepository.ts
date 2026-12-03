@@ -90,7 +90,6 @@ export class CargoRepository implements ICargoRepository {
     input: CloseCargaDespachoInput,
   ): Promise<{ carga: Carga; pedidosSalvos: number; despacho: CargaDespachoRecord }> {
     const { codCar, caminhaoId, fechadoPorId } = input;
-    console.log(`🔵 [Repository] Iniciando fechamento da carga ${codCar}`);
 
     const carga = await this.getCargaByCodCar(codCar);
     if (!carga) {
@@ -131,10 +130,6 @@ export class CargoRepository implements ICargoRepository {
         details: { codCar },
       });
     }
-
-    console.log(
-      `📦 [Repository] Encontrados ${pedidosReais.length} pedidos na carga`,
-    );
 
     const closedAt = new Date();
     const pedidosJson = pedidosReais.map((pedido) => ({
@@ -191,8 +186,6 @@ export class CargoRepository implements ICargoRepository {
 
       return createdDespacho;
     });
-
-    console.log(`🎉 [Repository] Carga ${codCar} fechada com sucesso`);
 
     return {
       carga: {
@@ -280,8 +273,6 @@ export class CargoRepository implements ICargoRepository {
   }
 
   async getPedidosPorCarga(codCar: number): Promise<Pedido[]> {
-    // Delega para o repositório de pedidos
-    console.log(`🔵 [Repository] Buscando pedidos para carga ${codCar}`);
     if (!this.pedidosRepository) {
       throw new AppError({
         message: "Repositório de pedidos não inicializado",
@@ -326,12 +317,6 @@ export class CargoRepository implements ICargoRepository {
     codCar: number,
     posCar: number,
   ): Promise<void> {
-    console.log("🔵 [Repository] updatePedidoCarga recebeu:", {
-      numPed,
-      codCar,
-      posCar,
-    });
-
     await sqlPoolConnect;
     const result = await sqlPool
       .request()
@@ -344,13 +329,6 @@ export class CargoRepository implements ICargoRepository {
             WHERE numped =@numPed
         `);
 
-    console.log("🔵 [Repository] Resultado da query:", {
-      rowsAffected: result.rowsAffected[0],
-      numPed,
-      codCar,
-      posCar,
-    });
-
     if (result.rowsAffected[0] === 0) {
       throw new AppError({
         message: `Pedido ${numPed} não encontrado ou não pôde ser atualizado.`,
@@ -358,10 +336,6 @@ export class CargoRepository implements ICargoRepository {
         code: "CARGO_PEDIDO_NOT_FOUND_OR_NOT_UPDATED",
         details: { numPed, codCar, posCar },
       });
-    } else {
-      console.log(
-        `✅ [Repository] Pedido ${numPed} atualizado com sucesso para carga ${codCar} na posição ${posCar}.`,
-      );
     }
   }
 
@@ -422,8 +396,6 @@ export class CargoRepository implements ICargoRepository {
       pedidos: unknown;
     }>
   > {
-    console.log(`🔵 [Repository] Buscando cargas fechadas`);
-
     const cargasFechadas = await this.prisma.cargasFechadas.findMany({
       include: {
         carga: true,
@@ -432,10 +404,6 @@ export class CargoRepository implements ICargoRepository {
         createdAt: "desc",
       },
     });
-
-    console.log(
-      `📦 [Repository] Encontradas ${cargasFechadas.length} cargas fechadas`,
-    );
 
     return cargasFechadas.map((cf) => ({
       id: cf.id,
