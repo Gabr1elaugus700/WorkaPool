@@ -1,8 +1,15 @@
+import {
+  MotivoLogMovimentacaoCarga,
+  OrigemLogMovimentacaoCarga,
+} from "@prisma/client";
 import { ICargoRepository } from "../repositories/ICargoRepository";
+import { ILogMovimentacaoCargaRepository } from "../repositories/LogMovimentacaoCargaRepository";
 import { Carga } from "../entities/Carga";
 import { Pedido } from "../entities/Pedido";
 import { PesoCargaCalculator } from "./PesoCargaCalculator";
 import { PedidoService } from "../../pedidos/services/PedidoService";
+
+const SITPED_CONFIRMADO = 1;
 
 /**
  * Orquestrador de operações complexas sobre cargas.
@@ -13,6 +20,7 @@ export class CargaProcessor {
     private readonly cargoRepository: ICargoRepository,
     private readonly pesoCargaCalculator: PesoCargaCalculator,
     private readonly pedidoService: PedidoService,
+    private readonly logMovimentacaoCargaRepository: ILogMovimentacaoCargaRepository,
   ) {}
 
   /**
@@ -66,6 +74,9 @@ export class CargaProcessor {
             pedido,
           );
 
+          let motivo: MotivoLogMovimentacaoCarga | null = null;
+          let posCarAgora = 0;
+
           if (!simulacao.cabeNaCarga) {
             console.log(
               `🚫 Removendo pedido ${pedido.numPed} da carga ${carga.codCar}\n` +
@@ -73,14 +84,17 @@ export class CargaProcessor {
             );
             await this.removerPedidoDaCarga(pedido);
             pedidosRemovidos.push(Number(pedido.numPed));
+            motivo = MotivoLogMovimentacaoCarga.SAIU_POR_CAPACIDADE;
           } else {
             console.log(
               `✅ Pedido ${pedido.numPed} ainda cabe na carga\n` +
                 `   🔄 Movendo para última posição da carga...`,
             );
-            const reposicionado = await this.moverPedidoParaFinal(carga, pedido);
-            if (reposicionado) {
+            const novaPosCar = await this.moverPedidoParaFinal(carga, pedido);
+            if (novaPosCar !== null) {
               pedidosReposicionados.push(Number(pedido.numPed));
+              motivo = MotivoLogMovimentacaoCarga.FOI_PARA_O_FIM;
+              posCarAgora = novaPosCar;
             }
           }
 
@@ -89,10 +103,21 @@ export class CargaProcessor {
             carga.id,
             mudanca.pesoAtual,
           );
+
+          if (motivo !== null && mudanca.pesoAnterior !== null) {
+            await this.registrarDecisaoWatchdog({
+              carga,
+              pedido,
+              motivo,
+              pesoConfirmado: mudanca.pesoAnterior,
+              pesoObservado: mudanca.pesoAtual,
+              posCarAgora,
+            });
+          }
         }
 
         // Peso reduziu: só atualiza histórico
-        if (mudanca.reducao) {
+        if (mudanca.reducao && mudanca.pesoAnterior !== null) {
           console.log(
             `🔻 Pedido ${pedido.numPed}: peso reduziu ${mudanca.pesoAnterior} → ${mudanca.pesoAtual}`,
           );
@@ -101,6 +126,14 @@ export class CargaProcessor {
             carga.id,
             mudanca.pesoAtual,
           );
+          await this.registrarDecisaoWatchdog({
+            carga,
+            pedido,
+            motivo: MotivoLogMovimentacaoCarga.PESO_CONFIRMADO_CAIU,
+            pesoConfirmado: mudanca.pesoAnterior,
+            pesoObservado: mudanca.pesoAtual,
+            posCarAgora: pedido.poscar ?? 0,
+          });
         }
       } catch (error) {
         console.error(`❌ Erro ao processar pedido ${pedido.numPed}:`, error);
@@ -112,6 +145,32 @@ export class CargaProcessor {
       pedidosReposicionados,
       pedidosSemHistorico,
     };
+  }
+
+  private async registrarDecisaoWatchdog(input: {
+    carga: Carga;
+    pedido: Pedido;
+    motivo: MotivoLogMovimentacaoCarga;
+    pesoConfirmado: number;
+    pesoObservado: number;
+    posCarAgora: number;
+  }): Promise<void> {
+    await this.logMovimentacaoCargaRepository.append({
+      codCar: input.carga.codCar,
+      numPed: Number(input.pedido.numPed),
+      ocorridoEm: new Date(),
+      origem: OrigemLogMovimentacaoCarga.WATCHDOG,
+      usuarioId: null,
+      role: null,
+      motivo: input.motivo,
+      sitpedAntes: SITPED_CONFIRMADO,
+      sitpedAgora: SITPED_CONFIRMADO,
+      pesoConfirmado: input.pesoConfirmado,
+      pesoObservado: input.pesoObservado,
+      posCarAntes: input.pedido.poscar ?? 0,
+      posCarAgora: input.posCarAgora,
+      codCarDestino: null,
+    });
   }
 
   /**
@@ -127,13 +186,13 @@ export class CargaProcessor {
   private async moverPedidoParaFinal(
     carga: Carga,
     pedido: Pedido,
-  ): Promise<boolean> {
+  ): Promise<number | null> {
     const pedidosList = await this.cargoRepository.getPedidosPorCarga(carga.codCar);
     const maxPosCar = Math.max(...pedidosList.map((p) => p.poscar || 0), 0);
     const posCarAtual = pedido.poscar ?? 0;
 
     if (posCarAtual > 0 && posCarAtual === maxPosCar) {
-      return false;
+      return null;
     }
 
     const novaPosCar = maxPosCar + 1;
@@ -145,7 +204,7 @@ export class CargaProcessor {
     );
 
     console.log(`✅ Pedido reposicionado para posição: ${novaPosCar}`);
-    return true;
+    return novaPosCar;
   }
 
   /**

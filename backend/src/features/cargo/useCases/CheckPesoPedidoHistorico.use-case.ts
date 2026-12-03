@@ -7,6 +7,7 @@ import { PesoCargaCalculator } from "../services/PesoCargaCalculator";
 import { PedidoService } from "../../pedidos/services/PedidoService";
 import { PedidosRepository } from "../../pedidos/repositories/PedidosRepository";
 import { PedidoStageWatchdogService } from "../services/PedidoStageWatchdogService";
+import { LogMovimentacaoCargaRepository } from "../repositories/LogMovimentacaoCargaRepository";
 
 interface CheckPesoPedidoHistoricoDependencies {
   cargoRepository?: ICargoRepository;
@@ -55,6 +56,7 @@ export class CheckPesoPedidoHistoricoUseCase {
         this.cargoRepository,
         this.pesoCargaCalculator,
         this.pedidoService,
+        new LogMovimentacaoCargaRepository(),
       );
     this.pedidoStageWatchdogService =
       dependencies.pedidoStageWatchdogService ??

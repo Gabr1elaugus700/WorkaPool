@@ -321,8 +321,9 @@ export class CargoController {
           });
         }
 
+        const usuarioId = req.user?.id;
         const role = req.user?.role;
-        if (!role) {
+        if (!usuarioId || !role) {
           return res.status(401).json({
             error: "Usuário não autenticado",
             code: "UNAUTHORIZED",
@@ -334,7 +335,7 @@ export class CargoController {
           Number(numPed),
           Number(codCar),
           Number(posCar),
-          role,
+          { usuarioId, role },
         );
 
         console.log("✅ [Controller] Pedido atualizado com sucesso");

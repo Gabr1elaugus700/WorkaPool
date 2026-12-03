@@ -5,6 +5,7 @@ import {
   SituacaoCarga,
 } from '../../../../../src/features/cargo/entities/Carga';
 import { CargaProcessor } from '../../../../../src/features/cargo/services/CargaProcessor';
+import { MemoryLogMovimentacaoCarga } from '../../../../helpers/MemoryLogMovimentacaoCarga';
 import { PesoCargaCalculator } from '../../../../../src/features/cargo/services/PesoCargaCalculator';
 import { HistoricoPesoPedido } from '../../../../../src/features/pedidos/entities/HistoricoPesoPedido';
 import { PedidoService } from '../../../../../src/features/pedidos/services/PedidoService';
@@ -73,6 +74,7 @@ describe('CargaProcessor idempotência de posição', () => {
       fakeSapiens,
       new PesoCargaCalculator(fakeSapiens, pedidoService),
       pedidoService,
+      new MemoryLogMovimentacaoCarga(),
     );
 
     const resultado = await processor.processarMudancasPesoPedidos(carga);
