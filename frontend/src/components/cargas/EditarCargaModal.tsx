@@ -72,7 +72,6 @@ export function EditarCargaModal({ carga, onUpdated, onChangeSituacao }: Props) 
 
       // Se a situação mudou para FECHADA e existe o callback onChangeSituacao, chamá-lo
       if (situacaoMudou && novaSituacao === "FECHADA" && onChangeSituacao) {
-        console.log("Situação alterada para FECHADA - chamando onChangeSituacao");
         onChangeSituacao(carga.id, novaSituacao);
       }
     } catch (error) {
