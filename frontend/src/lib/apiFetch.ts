@@ -1,3 +1,5 @@
+import { isSessionExpiryUnauthorized } from "@/auth/isSessionExpiryUnauthorized";
+import { sessionExpiry } from "@/auth/sessionExpiry";
 import { getBaseUrl } from "@/lib/apiBase";
 import { fallbackApiErrorMessage, parseApiErrorBody } from "@/lib/apiFetchErrorMessage";
 import { getAuthHeaders } from "@/lib/authHeaders";
@@ -56,7 +58,20 @@ export async function apiFetch(
     new Headers(extra).forEach((value, key) => headers.set(key, value));
   }
 
-  return fetch(url, { ...init, headers });
+  const authorization = headers.get("Authorization");
+  const res = await fetch(url, { ...init, headers });
+
+  if (
+    isSessionExpiryUnauthorized({
+      status: res.status,
+      url,
+      sentAuthorization: authorization !== null && authorization.trim().length > 0,
+    })
+  ) {
+    sessionExpiry.expireIfCurrent(authorization);
+  }
+
+  return res;
 }
 
 /**

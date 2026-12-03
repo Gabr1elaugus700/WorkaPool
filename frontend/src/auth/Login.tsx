@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast, Toaster } from "sonner";
 import { useAuth } from "./AuthContext";
 import { mapLoginFailure } from "./mapLoginFailure";
+import { sessionExpiry } from "./sessionExpiry";
 import { getBaseUrl } from "@/lib/apiBase";
 
 import { Input } from "@/components/ui/input";
@@ -49,6 +50,17 @@ export default function Login() {
     setError(message);
     toast.error(message);
   };
+
+  useEffect(() => {
+    if (sessionExpiry.consumeNotice()) {
+      setError(sessionExpiry.message);
+    }
+    return sessionExpiry.subscribe(() => {
+      if (sessionExpiry.consumeNotice()) {
+        setError(sessionExpiry.message);
+      }
+    });
+  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
