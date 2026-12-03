@@ -40,14 +40,18 @@ export default function ExportarRelatorioViagemButton({
       type="button"
       variant={variant}
       size={pdf ? "icon" : "sm"}
-      className={pdf ? "border-destructive bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive" : undefined}
+      className={
+        pdf
+          ? "h-8 w-8 shrink-0 border-2 border-destructive bg-destructive/10 text-destructive shadow-none hover:bg-destructive hover:text-destructive-foreground"
+          : undefined
+      }
       disabled={gerando}
       aria-label={pdf ? (gerando ? "Gerando…" : rotulo) : undefined}
       onClick={() => {
         void exportar();
       }}
     >
-      {pdf ? <Printer aria-hidden /> : gerando ? "Gerando…" : rotulo}
+      {pdf ? <Printer className="h-4 w-4" aria-hidden /> : gerando ? "Gerando…" : rotulo}
     </Button>
   );
 }

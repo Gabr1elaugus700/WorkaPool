@@ -1,7 +1,7 @@
 import {
   Calendar,
+  Check,
   ChevronLeft,
-  ChevronRight,
   ClipboardList,
   FileText,
   Package,
@@ -24,6 +24,9 @@ type Props =
   | { variant: "aguardando"; item: CargaExpedicaoListItemDTO }
   | { variant: "em-viagem"; item: CargaEmViagemListItemDTO }
   | { variant: "entrada"; item: CargaAguardandoEntradaListItemDTO };
+
+const HEADER_ICON_BUTTON =
+  "h-8 w-8 shrink-0 border-2 bg-transparent shadow-none";
 
 function MetaBadge({
   icon: Icon,
@@ -83,10 +86,14 @@ function LinhasPedido({ linhas }: { linhas: readonly CargaKanbanLinhaDTO[] }) {
 
 function Avancar({ to, label }: { to: string; label: string }) {
   return (
-    <Button asChild size="sm" className="h-8 shrink-0 px-2.5 text-xs">
-      <Link to={to}>
-        {label}
-        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+    <Button
+      asChild
+      variant="outline"
+      size="icon"
+      className={`${HEADER_ICON_BUTTON} border-primary bg-primary/10 text-primary hover:bg-primary hover:text-primary-foreground`}
+    >
+      <Link to={to} aria-label={label}>
+        <Check className="h-4 w-4" aria-hidden />
       </Link>
     </Button>
   );
@@ -94,7 +101,7 @@ function Avancar({ to, label }: { to: string; label: string }) {
 
 function Voltar({ to, label }: { to: string; label: string }) {
   return (
-    <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
+    <Button asChild variant="outline" size="icon" className={HEADER_ICON_BUTTON}>
       <Link to={to} aria-label={label}>
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </Link>
