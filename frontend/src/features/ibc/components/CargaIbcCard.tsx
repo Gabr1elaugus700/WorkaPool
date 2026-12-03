@@ -1,10 +1,18 @@
-import { Calendar, ChevronLeft, ChevronRight, ClipboardList, Package, User } from "lucide-react";
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  Package,
+  User,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { formatCount } from "@/utils/formatCount";
 import { formatIsoDateLabel, formatIsoDayMonthTimeLabel } from "@/utils/formatDate";
+import ExportarRelatorioViagemButton from "./ExportarRelatorioViagemButton";
 import type {
   CargaAguardandoEntradaListItemDTO,
   CargaEmViagemListItemDTO,
@@ -46,10 +54,13 @@ function LinhasPedido({ linhas }: { linhas: readonly CargaKanbanLinhaDTO[] }) {
           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
         >
           <div className="min-w-0 space-y-1.5">
-            <p className="truncate text-sm font-medium text-foreground">
-              <span className="text-muted-foreground">#{linha.numPed}</span>
-              <span className="mx-1.5 text-muted-foreground">·</span>
-              {linha.cliente}
+            <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="truncate">
+                <span className="text-muted-foreground">#{linha.numPed}</span>
+                <span className="mx-1.5 text-muted-foreground">·</span>
+                {linha.cliente}
+              </span>
             </p>
             {linha.vendedor ? (
               <Badge
@@ -70,12 +81,12 @@ function LinhasPedido({ linhas }: { linhas: readonly CargaKanbanLinhaDTO[] }) {
   );
 }
 
-function Avancar({ to, label, wide }: { to: string; label: string; wide: boolean }) {
+function Avancar({ to, label }: { to: string; label: string }) {
   return (
-    <Button asChild size="sm" className={cn(wide && "min-w-0 flex-1")}>
+    <Button asChild size="sm" className="h-8 shrink-0 px-2.5 text-xs">
       <Link to={to}>
         {label}
-        <ChevronRight className="h-4 w-4" aria-hidden />
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden />
       </Link>
     </Button>
   );
@@ -83,7 +94,7 @@ function Avancar({ to, label, wide }: { to: string; label: string; wide: boolean
 
 function Voltar({ to, label }: { to: string; label: string }) {
   return (
-    <Button asChild variant="outline" size="icon" className="h-9 w-9 shrink-0">
+    <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
       <Link to={to} aria-label={label}>
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </Link>
@@ -101,13 +112,40 @@ export default function CargaIbcCard(props: Props) {
       ? `Saiu ${formatIsoDayMonthTimeLabel(props.item.fechadoEm)}`
       : formatIsoDateLabel(props.item.previsaoSaida.slice(0, 10));
 
+  const avancar =
+    props.variant === "aguardando" ? (
+      <Avancar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Em viagem" />
+    ) : props.variant === "em-viagem" ? (
+      <Avancar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Entrada no pátio" />
+    ) : (
+      <Avancar to={`/expedicao-ibc/${item.codCar}/entrada`} label="Dar entrada" />
+    );
+
   return (
     <article className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-sm">
-      <header className="space-y-1">
-        <h3 className="text-base font-semibold leading-snug tracking-tight text-foreground">
-          {destino}
-        </h3>
-        <p className="text-sm text-muted-foreground">Carga {item.codCar}</p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <h3 className="text-base font-semibold leading-snug tracking-tight text-foreground">
+            {destino}
+          </h3>
+          <p className="text-sm text-muted-foreground">Carga {item.codCar}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {props.variant === "em-viagem" ? (
+            <ExportarRelatorioViagemButton
+              codCar={item.codCar}
+              rotulo="Reimprimir relatório de viagem"
+              aparencia="pdf"
+            />
+          ) : null}
+          {props.variant === "em-viagem" ? (
+            <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
+          ) : null}
+          {props.variant === "entrada" ? (
+            <Voltar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Voltar para a viagem" />
+          ) : null}
+          {avancar}
+        </div>
       </header>
 
       <div className="flex flex-wrap gap-2">
@@ -119,29 +157,6 @@ export default function CargaIbcCard(props: Props) {
       </div>
 
       <LinhasPedido linhas={item.linhas} />
-
-      <footer
-        className={cn(
-          "flex items-center gap-2 border-t border-border pt-3",
-          props.variant === "aguardando" && "justify-end",
-        )}
-      >
-        {props.variant === "em-viagem" ? (
-          <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
-        ) : null}
-        {props.variant === "entrada" ? (
-          <Voltar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Voltar para a viagem" />
-        ) : null}
-        {props.variant === "aguardando" ? (
-          <Avancar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Em viagem" wide={false} />
-        ) : null}
-        {props.variant === "em-viagem" ? (
-          <Avancar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Entrada no pátio" wide />
-        ) : null}
-        {props.variant === "entrada" ? (
-          <Avancar to={`/expedicao-ibc/${item.codCar}/entrada`} label="Dar entrada" wide />
-        ) : null}
-      </footer>
     </article>
   );
 }

@@ -73,7 +73,7 @@ describe("CargaIbcCard", () => {
     assert.doesNotMatch(markup, /08:00/);
   });
 
-  it("shows saída badge and next-step action for em-viagem", () => {
+  it("shows compact next-step, print report and paper icon for em-viagem", () => {
     const markup = renderCard(
       React.createElement(CargaIbcCard, { variant: "em-viagem", item: itemEmViagem() }),
     );
@@ -81,6 +81,7 @@ describe("CargaIbcCard", () => {
     assert.match(markup, />Teste IBC</);
     assert.match(markup, /Saiu /);
     assert.match(markup, /Entrada no pátio/);
+    assert.match(markup, /Reimprimir relatório de viagem/);
     assert.match(markup, /#1021/);
     assert.match(markup, /Cliente A/);
     assert.doesNotMatch(markup, /Ver detalhe/);
