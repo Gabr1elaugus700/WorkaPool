@@ -7,12 +7,9 @@ import {
   PedidoStageSaveInput,
 } from '../../../../../src/features/cargo/repositories/PedidoStageRepository';
 import { PedidoStageWatchdogService } from '../../../../../src/features/cargo/services/PedidoStageWatchdogService';
-import {
-  type AppendLogMovimentacaoCargaInput,
-  type ILogMovimentacaoCargaRepository,
-  type LogMovimentacaoCargaRecord,
-} from '../../../../../src/features/cargo/repositories/LogMovimentacaoCargaRepository';
+import { type LogMovimentacaoCargaRecord } from '../../../../../src/features/cargo/repositories/LogMovimentacaoCargaRepository';
 import { HistoricoPesoPedido } from '../../../../../src/features/pedidos/entities/HistoricoPesoPedido';
+import { InMemoryLogMovimentacaoCargaRepository } from '../../../../helpers/InMemoryLogMovimentacaoCargaRepository';
 import { IPedidosRepository } from '../../../../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoRaw } from '../../../../../src/features/pedidos/types/PedidoRaw';
 import { FakeSapiens } from '../../../../helpers/FakeSapiens';
@@ -88,35 +85,6 @@ class InMemoryPedidoStageRepository implements IPedidoStageRepository {
 
   all(): readonly PedidoStageRecord[] {
     return this.records;
-  }
-}
-
-class InMemoryLogMovimentacaoCargaRepository implements ILogMovimentacaoCargaRepository {
-  private readonly records: LogMovimentacaoCargaRecord[] = [];
-
-  async append(input: AppendLogMovimentacaoCargaInput): Promise<LogMovimentacaoCargaRecord> {
-    const record: LogMovimentacaoCargaRecord = {
-      id: `mov-${this.records.length + 1}`,
-      ...input,
-    };
-    this.records.push(record);
-    return record;
-  }
-
-  async listByCarga(codCar: number): Promise<LogMovimentacaoCargaRecord[]> {
-    return this.listar((record) => record.codCar === codCar);
-  }
-
-  async listByPedido(numPed: number): Promise<LogMovimentacaoCargaRecord[]> {
-    return this.listar((record) => record.numPed === numPed);
-  }
-
-  private listar(
-    match: (record: LogMovimentacaoCargaRecord) => boolean,
-  ): LogMovimentacaoCargaRecord[] {
-    return this.records
-      .filter(match)
-      .sort((left, right) => right.ocorridoEm.getTime() - left.ocorridoEm.getTime());
   }
 }
 
@@ -508,6 +476,7 @@ describe('PedidoStageWatchdogService', () => {
     const service = new PedidoStageWatchdogService({
       pedidosRepository: fakeSapiens,
       cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: new InMemoryLogMovimentacaoCargaRepository(),
     });
 
     const result = await service.processarFechamento(carga);
@@ -1133,7 +1102,214 @@ describe('PedidoStageWatchdogService', () => {
 
     await service.processarFechamento(carga);
 
+    const trilha = await log.listByPedido(1001);
+    assert.deepStrictEqual(
+      trilha.map((linha) => linha.motivo),
+      ['SAIU_NO_FECHAMENTO'],
+    );
+  });
+
+  it('grava SAIU_NO_FECHAMENTO para o pedido tirado no fechamento com quem fechou', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const agora = new Date('2026-08-20T12:00:00.000Z');
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 80, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: log,
+      now: () => agora,
+    });
+
+    const result = await service.processarFechamento(carga, {
+      usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+      role: 'LOGISTICA',
+    });
+
+    assert.deepStrictEqual(result.pedidosRemovidos, [1001]);
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]),
+      [[0, 0]],
+    );
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(2002).map((row) => [row.CODCAR, row.POSCAR]),
+      [[10, 1]],
+    );
+    const trilha = await log.listByCarga(carga.codCar);
+    assert.deepStrictEqual(trilha.map(decisaoSemId), [
+      {
+        codCar: 10,
+        numPed: 1001,
+        ocorridoEm: agora,
+        origem: 'WATCHDOG',
+        usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+        role: 'LOGISTICA',
+        motivo: 'SAIU_NO_FECHAMENTO',
+        sitpedAntes: 4,
+        sitpedAgora: 4,
+        pesoConfirmado: 80,
+        pesoObservado: 100,
+        posCarAntes: 2,
+        posCarAgora: 0,
+        codCarDestino: null,
+      },
+    ]);
+  });
+
+  it('grava uma linha SAIU_NO_FECHAMENTO por pedido desvinculado e nenhuma para sitped 1', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: '1001', SITPED: 4, POSCAR: 2, PESO: 100 }),
+        buildRow({ NUM_PED: '3003', SITPED: 5, POSCAR: 3, PESO: 40 }),
+        buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 80, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+        new HistoricoPesoPedido(3003, 40, carga.codCar, new Date('2026-08-20T08:00:00.000Z')),
+      ],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: log,
+    });
+
+    await service.processarFechamento(carga, {
+      usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+      role: 'ADMIN',
+    });
+
+    const trilha = await log.listByCarga(carga.codCar);
+    assert.deepStrictEqual(
+      trilha
+        .map((linha) => [linha.numPed, linha.motivo, linha.posCarAgora, linha.usuarioId])
+        .sort((left, right) => Number(left[0]) - Number(right[0])),
+      [
+        [1001, 'SAIU_NO_FECHAMENTO', 0, '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f'],
+        [3003, 'SAIU_NO_FECHAMENTO', 0, '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f'],
+      ],
+    );
+    assert.deepStrictEqual(await log.listByPedido(2002), []);
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]),
+      [[0, 0]],
+    );
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(3003).map((row) => [row.CODCAR, row.POSCAR]),
+      [[0, 0]],
+    );
+  });
+
+  it('não grava SAIU_NO_FECHAMENTO quando a carga só tem pedido com sitped 1', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [buildRow({ NUM_PED: '2002', SITPED: 1, POSCAR: 1, PESO: 50 })],
+    });
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: log,
+    });
+
+    const result = await service.processarFechamento(carga, {
+      usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+      role: 'LOGISTICA',
+    });
+
+    assert.deepStrictEqual(result.pedidosRemovidos, []);
     assert.deepStrictEqual(await log.listByCarga(carga.codCar), []);
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(2002).map((row) => [row.CODCAR, row.POSCAR]),
+      [[10, 1]],
+    );
+  });
+
+  it('não grava SAIU_NO_FECHAMENTO quando o pedido já está com codCar zero', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: buildStageOnlyPedidosRepository([
+        { numPed: 1001, peso: 100, codCar: 0, posCar: 0, sitPed: 4 },
+      ]),
+      cargoRepository: { updatePedidoCarga: async () => {} },
+      logMovimentacaoRepository: log,
+    });
+
+    await service.processarFechamento(carga, {
+      usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+      role: 'LOGISTICA',
+    });
+
     assert.deepStrictEqual(await log.listByPedido(1001), []);
+  });
+
+  it('não grava SAIU_NO_FECHAMENTO quando o ERP recusa zerar o vínculo', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: buildStageOnlyPedidosRepository([
+        { numPed: 1001, peso: 100, codCar: 10, posCar: 2, sitPed: 4 },
+      ]),
+      cargoRepository: {
+        updatePedidoCarga: async () => {
+          throw new Error('erp indisponível');
+        },
+      },
+      logMovimentacaoRepository: log,
+    });
+
+    await assert.rejects(
+      () => service.processarFechamento(carga, {
+        usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+        role: 'LOGISTICA',
+      }),
+      /erp indisponível/,
+    );
+
+    assert.deepStrictEqual(await log.listByPedido(1001), []);
+  });
+
+  it('grava a saída do fechamento sem usuário quando o fechamento não traz o papel', async () => {
+    const carga = buildCarga();
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const agora = new Date('2026-08-20T12:00:00.000Z');
+    const service = new PedidoStageWatchdogService({
+      pedidosRepository: buildStageOnlyPedidosRepository([
+        { numPed: 1001, peso: 100, codCar: 10, posCar: 2, sitPed: 4 },
+      ]),
+      cargoRepository: { updatePedidoCarga: async () => {} },
+      logMovimentacaoRepository: log,
+      now: () => agora,
+    });
+
+    await service.processarFechamento(carga, {
+      usuarioId: '6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f',
+      role: null,
+    });
+
+    const trilha = await log.listByPedido(1001);
+    assert.strictEqual(trilha.length, 1);
+    assert.strictEqual(trilha[0]?.motivo, 'SAIU_NO_FECHAMENTO');
+    assert.strictEqual(trilha[0]?.origem, 'WATCHDOG');
+    assert.strictEqual(trilha[0]?.usuarioId, null);
+    assert.strictEqual(trilha[0]?.role, null);
+    assert.strictEqual(trilha[0]?.pesoConfirmado, null);
+    assert.strictEqual(trilha[0]?.pesoObservado, 100);
+    assert.strictEqual(trilha[0]?.sitpedAgora, 4);
+    assert.strictEqual(trilha[0]?.posCarAgora, 0);
   });
 });
