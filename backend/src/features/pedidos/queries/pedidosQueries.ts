@@ -66,6 +66,9 @@ export const QUERY_GET_PEDIDO_WEIGHT = `
 
 /**
  * Query para buscar pedidos por carga específica.
+ * Expõe campos Sapiens de embalagem IBC para cálculo no backend (#58):
+ * CODIGO_EMBALAGEM, VOLUME_EMBALAGEM, QUANTIDADE (QUANTIDADE_PEDIDO), INCLUSO.
+ * Não enriquecer QUERY_GET_PEDIDOS_BASE / BY_REP nesta fatia.
  */
 export const QUERY_GET_PEDIDOS_BY_CARGA = `
   SELECT
@@ -79,10 +82,14 @@ export const QUERY_GET_PEDIDOS_BY_CARGA = `
       ,ped.pedblo          AS [BLOQUEADO]
       ,sum(ipd.qtdped * der.pesbru) AS [PESO]
       ,ISNULL(grp.desgrp,'OUTROS PRODUTOS') AS [PRODUTOS]
+      ,grp.codgrp          AS [COD_GRP]
       ,ipd.codder          AS [DERIVACAO]
       ,ipd.qtdped          AS [QUANTIDADE]
+      ,der.usu_codemb      AS [CODIGO_EMBALAGEM]
+      ,der.usu_qtdmve      AS [VOLUME_EMBALAGEM]
+      ,ipd.usu_embinc      AS [INCLUSO]
       ,ped.usu_codcar      AS [CODCAR]
-      ,ped.usu_poscar      AS [POSCAR]
+      ,CAST(ped.usu_poscar AS INT) AS [POSCAR]
       ,ped.usu_sitcar      AS [SITCAR]
       ,ped.qtdori AS [QTD_ORI_PED]
   FROM e120ped ped
@@ -100,7 +107,25 @@ export const QUERY_GET_PEDIDOS_BY_CARGA = `
     AND ped.usu_codcar = @codCar
   GROUP BY ped.numped, ped.codcli, cli.nomcli, cli.cidcli, cli.sigufs,
            rep.aperep, rep.codrep, ped.pedblo, ipd.codder, ipd.qtdped,
-           grp.desgrp, ped.usu_codcar, ped.usu_poscar, ped.usu_sitcar, ped.qtdori
+           der.usu_codemb, der.usu_qtdmve, ipd.usu_embinc,
+           grp.desgrp, grp.codgrp, ped.usu_codcar, ped.usu_poscar, ped.usu_sitcar, ped.qtdori
+`;
+
+/**
+ * Itens do pedido no Sapiens, sem filtro de sitped.
+ * O backfill da foto IBC lê pedidos que já podem ter sido faturados (#419).
+ */
+export const QUERY_ITENS_PEDIDO_POR_NUMERO = (placeholders: string): string => `
+  SELECT
+       ipd.numped        AS [NUM_PED]
+      ,RTRIM(ipd.codpro) AS [COD_PRO]
+      ,der.usu_codemb    AS [CODIGO_EMBALAGEM]
+  FROM E120IPD ipd
+  LEFT JOIN e075der der ON der.codemp = ipd.codemp
+                       AND der.codpro = ipd.codpro
+                       AND der.codder = ipd.codder
+  WHERE ipd.numped IN (${placeholders})
+  ORDER BY ipd.numped, ipd.seqipd
 `;
 
 /** Stage watchdog: pedidos por usu_codcar, sem filtro sitped/transportadora. */

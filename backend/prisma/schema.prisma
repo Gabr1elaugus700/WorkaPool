@@ -31,7 +31,17 @@ model User {
   orders               Order[]
   overviewCustomerObservations OverviewCustomerObservation[]
   cargasDespachoFechadasPor   CargaDespacho[] @relation("CargaDespachoFechadoPor")
-
+  alocacoesIbc                AlocacaoIbc[]   @relation("AlocacaoIbcAlocadoPor")
+  expedicoesIbcFechadasPor    ExpedicaoIbc[]  @relation("ExpedicaoIbcFechadoPor")
+  ibcChecklistVinculos        IbcChecklistVinculo[] @relation("IbcChecklistVinculoVinculadoPor")
+  ibcChecklistPadroes         IbcChecklistPadrao[]  @relation("IbcChecklistPadraoVinculadoPor")
+  ibcInspecoes                IbcInspecao[]         @relation("IbcInspecaoInspetor")
+  entradasPatioAbertas        EntradaPatioIbc[]     @relation("EntradaPatioAbertaPor")
+  entradasPatioConcluidas     EntradaPatioIbc[]     @relation("EntradaPatioConcluidaPor")
+  viagensIbcFechadasPor       ExpedicaoIbc[]        @relation("ExpedicaoIbcViagemFechadaPor")
+  ibcSaldosLancados           IbcSaldoLancamento[]  @relation("IbcSaldoLancamentoActor")
+  conciliacoesViagemIbc       ConciliacaoViagemIbc[] @relation("ConciliacaoViagemLancadaPor")
+  retornosSemIdIbc            ConciliacaoRetornoSemId[] @relation("ConciliacaoRetornoSemIdLancadoPor")
   @@index([role])
 }
 
@@ -62,6 +72,37 @@ model Cargas {
   historicoPesoPedidos HistoricoPesoPedidos[]
   pedidoStagePedidos   PedidoStagePedido[]
   despacho             CargaDespacho?
+  alocacoesIbc         AlocacaoIbc[]
+  expedicaoIbc         ExpedicaoIbc?
+  pedidosIbc           CargaPedidoIbc[]
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  eventType     String
+  aggregateType String
+  aggregateId   String
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  publishedAt   DateTime?
+  attempts      Int       @default(0)
+  lastError     String?   @db.Text
+  lockedAt      DateTime?
+
+  @@index([publishedAt])
+  @@index([eventType])
+  @@index([aggregateType, aggregateId])
+}
+
+model ProcessedEvent {
+  id            String   @id @default(uuid())
+  consumerName  String
+  eventId       String
+  processedAt   DateTime @default(now())
+
+  @@unique([consumerName, eventId])
+  @@index([eventId])
 }
 
 model CargaDespacho {
@@ -74,6 +115,299 @@ model CargaDespacho {
   carga      Cargas @relation(fields: [cargaId], references: [id])
   caminhao   Trucks @relation(fields: [caminhaoId], references: [id])
   fechadoPor User   @relation("CargaDespachoFechadoPor", fields: [fechadoPorId], references: [id])
+}
+
+enum IbcAptidao {
+  APTO
+  INAPTO
+}
+
+enum IbcCustodia {
+  PATIO
+  EM_VIAGEM
+  ENTRADA
+  CLIENTE
+}
+
+enum IbcMotivoBaixa {
+  VENDA
+  TROCA
+}
+
+enum ConciliacaoDestinoIbc {
+  FICOU
+  RETORNOU
+  TROCA
+}
+
+enum IbcSaldoTipo {
+  DIVIDA
+  CREDITO_RETORNO
+  ABATIMENTO
+  AJUSTE
+}
+
+enum ConciliacaoModalidadeIbc {
+  VENDA
+  EMPRESTIMO
+}
+
+enum IbcTipoCadastro {
+  NOVO
+  TROCA
+}
+
+enum IbcAquisicao {
+  COMPRA
+  TROCA
+}
+
+enum IbcMotivoInaptidao {
+  AGUARDANDO_INSPECAO
+  DATA_LIMITE
+  INSPECAO_REPROVADA
+}
+
+enum IbcInspecaoResultado {
+  APROVADA
+  REPROVADA
+}
+
+model IbcLote {
+  id         String   @id @default(uuid())
+  numeroNf   String?
+  dataLimite DateTime
+  createdAt  DateTime @default(now())
+  ibcs       Ibc[]
+}
+
+model Ibc {
+  id               String              @id @default(uuid())
+  identificador    String              @unique
+  prefixo          String?
+  sequencial       Int?
+  aptidao          IbcAptidao
+  custodia         IbcCustodia         @default(PATIO)
+  tipoCadastro     IbcTipoCadastro     @default(NOVO)
+  aquisicao        IbcAquisicao        @default(COMPRA)
+  motivoInaptidao  IbcMotivoInaptidao?
+  dataLimite       DateTime?
+  primeiraInspecaoEm DateTime?
+  baixadoEm        DateTime?
+  motivoBaixa      IbcMotivoBaixa?
+  baixaViagemEm    DateTime?
+  trocaEntradaId   String?             @unique
+  createdAt        DateTime            @default(now())
+  loteId           String?
+  produtoId        String?
+  lote             IbcLote?            @relation(fields: [loteId], references: [id])
+  produto          IbcProduto?         @relation(fields: [produtoId], references: [id])
+  alocacoes        AlocacaoIbc[]
+  trocaEntrada     Ibc?                @relation("TrocaIbcVinculo", fields: [trocaEntradaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  trocaSaida       Ibc?                @relation("TrocaIbcVinculo")
+  conciliacaoEntrada ConciliacaoViagemIbc? @relation("ConciliacaoIbcEntrada")
+  conciliacaoTrocaStagesSaida ConciliacaoTrocaStage[]
+
+  convertedToContainerId String?
+  convertedToContainer   Ibc?                   @relation("IbcConversionLink", fields: [convertedToContainerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  convertedFrom          Ibc[]                  @relation("IbcConversionLink")
+  conversionHistoryFrom  IbcConversionHistory[] @relation("IbcConversionFrom")
+  conversionHistoryTo    IbcConversionHistory[] @relation("IbcConversionTo")
+  checklistVinculos      IbcChecklistVinculo[]
+  inspecoes              IbcInspecao[]
+  entradasPatio          EntradaPatioIbc[]
+
+  @@unique([prefixo, sequencial])
+  @@index([loteId])
+  @@index([produtoId])
+  @@index([convertedToContainerId])
+}
+
+model IbcProduto {
+  id          String   @id @default(uuid())
+  grupoCodigo String?  @unique @map("grupo_codigo") @db.VarChar(10)
+  sigla       String?  @unique @db.VarChar(2)
+  corHex      String   @unique @map("cor_hex") @db.VarChar(7)
+  universal   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  ibcs            Ibc[]
+  checklistPadroes IbcChecklistPadrao[]
+}
+
+model IbcConversionHistory {
+  id              String   @id @default(uuid())
+  fromContainerId String
+  toContainerId   String
+  changeType      String
+  observation     String?
+  actorId         String
+  identificadorAnterior String?
+  corAnterior           String?
+  identificadorNovo     String?
+  corNova               String?
+  createdAt       DateTime @default(now())
+
+  fromContainer Ibc @relation("IbcConversionFrom", fields: [fromContainerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  toContainer   Ibc @relation("IbcConversionTo", fields: [toContainerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([fromContainerId])
+  @@index([toContainerId])
+}
+
+model AlocacaoIbc {
+  id                    String    @id @default(uuid())
+  ibcId                 String
+  cargaId               String
+  numPed                String?
+  alocadoPorId          String
+  alocadoEm             DateTime  @default(now())
+  expedicaoIbcId        String?
+  encerradaEm           DateTime?
+  emprestimoIniciadoEm  DateTime?
+  emprestimoVenceEm     DateTime?
+
+  ibc          Ibc           @relation(fields: [ibcId], references: [id])
+  carga        Cargas        @relation(fields: [cargaId], references: [id])
+  alocadoPor   User          @relation("AlocacaoIbcAlocadoPor", fields: [alocadoPorId], references: [id])
+  expedicaoIbc ExpedicaoIbc? @relation(fields: [expedicaoIbcId], references: [id])
+  conciliacao       ConciliacaoViagemIbc?
+  conciliacaoTrocaStage ConciliacaoTrocaStage?
+
+  @@index([cargaId, numPed])
+  @@index([ibcId])
+}
+
+model ExpedicaoIbc {
+  id                 String    @id @default(uuid())
+  cargaId            String    @unique
+  fechadoPorId       String
+  fechadoEm          DateTime  @default(now())
+  viagemFechadaPorId String?
+  viagemFechadaEm    DateTime?
+  chegaramAMais      Int           @default(0)
+
+  carga            Cargas        @relation(fields: [cargaId], references: [id])
+  fechadoPor       User          @relation("ExpedicaoIbcFechadoPor", fields: [fechadoPorId], references: [id])
+  viagemFechadaPor User?         @relation("ExpedicaoIbcViagemFechadaPor", fields: [viagemFechadaPorId], references: [id])
+  alocacoes        AlocacaoIbc[]
+  conciliacoes     ConciliacaoViagemIbc[]
+  retornosSemId    ConciliacaoRetornoSemId[]
+  trocaStages      ConciliacaoTrocaStage[]
+  avisosRepresentante AvisoRepresentanteIbc[]
+  saldoLancamentos    IbcSaldoLancamento[]
+}
+
+/// Marca do checklist por IBC outbound, salva antes do Fechar Viagem.
+model ConciliacaoViagemIbc {
+  id             String                    @id @default(uuid())
+  expedicaoIbcId String
+  alocacaoIbcId  String                    @unique
+  destino        ConciliacaoDestinoIbc
+  modalidade     ConciliacaoModalidadeIbc?
+  numPed         String?
+  ibcEntradaId   String?                   @unique
+  lancadoPorId   String
+  atualizadoEm   DateTime                  @updatedAt
+  expedicao      ExpedicaoIbc              @relation(fields: [expedicaoIbcId], references: [id])
+  alocacao       AlocacaoIbc               @relation(fields: [alocacaoIbcId], references: [id])
+  ibcEntrada     Ibc?                      @relation("ConciliacaoIbcEntrada", fields: [ibcEntradaId], references: [id])
+  lancadoPor     User                      @relation("ConciliacaoViagemLancadaPor", fields: [lancadoPorId], references: [id])
+
+  @@index([expedicaoIbcId])
+}
+
+/// Quantidade de "Retornos sem identificação" lida no papel, por cliente da viagem.
+model ConciliacaoRetornoSemId {
+  id                   String       @id @default(uuid())
+  expedicaoIbcId       String
+  chaveCliente         String
+  quantidadePapel      Int
+  confirmouDivergencia Boolean      @default(false)
+  lancadoPorId         String
+  atualizadoEm         DateTime     @updatedAt
+  expedicao            ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
+  lancadoPor           User         @relation("ConciliacaoRetornoSemIdLancadoPor", fields: [lancadoPorId], references: [id])
+
+  @@unique([expedicaoIbcId, chaveCliente])
+}
+
+/// Stage de troca criada na transação do Fechar Viagem (container que saiu ainda sem entrada).
+model ConciliacaoTrocaStage {
+  id             String @id @default(uuid())
+  expedicaoIbcId String
+  alocacaoIbcId  String @unique
+  ibcId          String
+  numPed         String
+  criadoEm       DateTime @default(now())
+
+  expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
+  alocacao  AlocacaoIbc  @relation(fields: [alocacaoIbcId], references: [id])
+  ibc       Ibc          @relation(fields: [ibcId], references: [id])
+
+  @@index([expedicaoIbcId])
+}
+
+model AvisoRepresentanteIbc {
+  id             String    @id @default(uuid())
+  expedicaoIbcId String
+  codCar         Int
+  numPed         String
+  codCli         String?
+  cliente        String
+  codRep         Int
+  itens          Json
+  lidoEm         DateTime?
+  createdAt      DateTime  @default(now())
+
+  expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
+
+  @@unique([expedicaoIbcId, numPed])
+  @@index([codRep, createdAt])
+}
+
+/// Quantidade de IBC por vendedor. Nasce no Fechar Viagem; crédito de retorno não nasce na entrada.
+model IbcSaldoLancamento {
+  id             String       @id @default(uuid())
+  tipo           IbcSaldoTipo
+  quantidade     Int
+  codRep         Int?
+  codCli         String?
+  cliente        String?
+  numPed         String?
+  ibcId          String?
+  identificador  String?
+  expedicaoIbcId String?
+  codCar         Int?
+  motivo         String?
+  actorId        String
+  createdAt      DateTime     @default(now())
+
+  expedicao ExpedicaoIbc? @relation(fields: [expedicaoIbcId], references: [id])
+  actor     User          @relation("IbcSaldoLancamentoActor", fields: [actorId], references: [id])
+
+  @@unique([expedicaoIbcId, ibcId, tipo])
+  @@index([codRep, codCli])
+}
+
+model CargaPedidoIbc {
+  id                           String   @id @default(uuid())
+  cargaId                      String
+  numPed                       String
+  codCli                       String?
+  cliente                      String
+  quantidadeEsperadaTotal      Int
+  quantidadeEsperadaVenda      Int
+  quantidadeEsperadaEmprestimo Int
+  ibcInvalido                  Boolean  @default(false)
+  posCar                       Int?
+  gruposCodigo                 String[] @default([])
+  createdAt                    DateTime @default(now())
+
+  carga Cargas @relation(fields: [cargaId], references: [id])
+
+  @@unique([cargaId, numPed])
+  @@index([cargaId])
 }
 
 model HistoricoPesoPedidos {
@@ -313,12 +647,18 @@ model ItemChecklist {
 }
 
 model ChecklistItem {
-  id                   String                @id @default(uuid())
+  id                   String                        @id @default(uuid())
   descricao            String
+  tipo                 ChecklistItemTipo             @default(NUMERICO)
+  critico              Boolean                       @default(false)
+  respostaEsperada     ChecklistItemRespostaEsperada?
+  bloqueante           Boolean?
+  ativo                Boolean                       @default(true)
   checklistInspections ChecklistInspection[]
   checklistModelItems  ChecklistModelItem[]
   modelos              ChecklistModeloItem[]
   ChecklistVistoria    ChecklistVistoria[]
+  ibcInspecaoRespostas IbcInspecaoResposta[]
 }
 
 model ChecklistModel {
@@ -331,15 +671,145 @@ model ChecklistModel {
   items                ChecklistModelItem[]
 }
 
+enum ChecklistTipo {
+  VISTORIA
+  IBC
+}
+
+enum ChecklistItemTipo {
+  NUMERICO
+  SIM_NAO
+}
+
+enum ChecklistItemRespostaEsperada {
+  SIM
+  NAO
+}
+
+enum IbcChecklistSituacao {
+  ENTRADA_PATIO
+}
+
 model ChecklistModelo {
   id                   String                @id @default(uuid())
   nome                 String
   createdAt            DateTime              @default(now())
   departamento_id      String?
+  tipo                 ChecklistTipo         @default(VISTORIA)
+  notaMinimaCritico    Float?
+  mediaMinima          Float?
+  ativo                Boolean               @default(true)
   checklistInspections ChecklistInspection[]
   departamento         Departamento?         @relation(fields: [departamento_id], references: [id])
   itens                ChecklistModeloItem[]
   vistorias            ChecklistVistoria[]
+  ibcVinculos          IbcChecklistVinculo[]
+  ibcPadroes           IbcChecklistPadrao[]
+  ibcInspecoes         IbcInspecao[]
+
+  @@index([tipo])
+}
+
+model IbcChecklistVinculo {
+  id                String               @id @default(uuid())
+  ibcId             String
+  checklistModeloId String
+  situacao          IbcChecklistSituacao @default(ENTRADA_PATIO)
+  vinculadoPorId    String
+  vinculadoEm       DateTime             @default(now())
+  ibc               Ibc                  @relation(fields: [ibcId], references: [id])
+  checklistModelo   ChecklistModelo      @relation(fields: [checklistModeloId], references: [id])
+  vinculadoPor      User                 @relation("IbcChecklistVinculoVinculadoPor", fields: [vinculadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([ibcId, checklistModeloId])
+  @@index([checklistModeloId])
+}
+
+model IbcChecklistPadrao {
+  id                String               @id @default(uuid())
+  produtoId         String
+  checklistModeloId String
+  situacao          IbcChecklistSituacao @default(ENTRADA_PATIO)
+  vinculadoPorId    String
+  vinculadoEm       DateTime             @default(now())
+  produto           IbcProduto           @relation(fields: [produtoId], references: [id])
+  checklistModelo   ChecklistModelo      @relation(fields: [checklistModeloId], references: [id])
+  vinculadoPor      User                 @relation("IbcChecklistPadraoVinculadoPor", fields: [vinculadoPorId], references: [id], onDelete: Restrict)
+
+  @@unique([produtoId, checklistModeloId, situacao])
+  @@index([checklistModeloId])
+}
+
+model IbcInspecao {
+  id                String                @id @default(uuid())
+  ibcId             String
+  checklistModeloId String
+  resultado         IbcInspecaoResultado
+  mediaObtida       Float?
+  notaMinimaCritico Float?
+  mediaMinima       Float?
+  inspetorId        String
+  inspecionadoEm    DateTime              @default(now())
+  observacao        String?
+  ibc               Ibc                   @relation(fields: [ibcId], references: [id])
+  checklistModelo   ChecklistModelo       @relation(fields: [checklistModeloId], references: [id])
+  inspetor          User                  @relation("IbcInspecaoInspetor", fields: [inspetorId], references: [id], onDelete: Restrict)
+  entradaPatioId    String?
+  entradaPatio      EntradaPatioIbc?      @relation(fields: [entradaPatioId], references: [id], onDelete: Restrict)
+  respostas         IbcInspecaoResposta[]
+
+  @@index([ibcId, checklistModeloId, inspecionadoEm])
+  @@index([entradaPatioId])
+  @@index([checklistModeloId])
+  @@index([inspetorId])
+}
+
+model IbcInspecaoResposta {
+  id                 String                         @id @default(uuid())
+  inspecaoId         String
+  checklistItemId    String
+  tipo               ChecklistItemTipo              @default(NUMERICO)
+  nota               Int?
+  critico            Boolean
+  descricao          String
+  resposta           ChecklistItemRespostaEsperada?
+  respostaEsperada   ChecklistItemRespostaEsperada?
+  bloqueante         Boolean?
+  observacao         String?
+  inspecao           IbcInspecao                    @relation(fields: [inspecaoId], references: [id], onDelete: Cascade)
+  checklistItem      ChecklistItem                  @relation(fields: [checklistItemId], references: [id])
+
+  @@unique([inspecaoId, checklistItemId])
+  @@index([checklistItemId])
+}
+
+/// Entrada no pátio pendente até a inspeção obrigatória. Um IBC só tem uma PENDENTE (índice parcial na migration).
+model EntradaPatioIbc {
+  id             String             @id @default(uuid())
+  ibcId          String
+  origem         EntradaPatioOrigem
+  status         EntradaPatioStatus @default(PENDENTE)
+  abertoPorId    String
+  abertoEm       DateTime           @default(now())
+  concluidoPorId String?
+  concluidoEm    DateTime?
+  ibc            Ibc                @relation(fields: [ibcId], references: [id])
+  abertoPor      User               @relation("EntradaPatioAbertaPor", fields: [abertoPorId], references: [id])
+  concluidoPor   User?              @relation("EntradaPatioConcluidaPor", fields: [concluidoPorId], references: [id])
+  inspecoes      IbcInspecao[]
+
+  @@index([ibcId, status])
+  @@index([status, abertoEm])
+}
+
+enum EntradaPatioOrigem {
+  RETORNO
+  TROCA
+}
+
+enum EntradaPatioStatus {
+  PENDENTE
+  CONCLUIDA
 }
 
 model ChecklistModelItem {
@@ -358,6 +828,7 @@ model ChecklistModeloItem {
   id                String          @id @default(uuid())
   checklistModeloId String
   checklistItemId   String
+  ordem             Int             @default(0)
   checklistItem     ChecklistItem   @relation(fields: [checklistItemId], references: [id])
   checklistModelo   ChecklistModelo @relation(fields: [checklistModeloId], references: [id])
 

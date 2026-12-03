@@ -1,0 +1,57 @@
+import { useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import EntradaPatioCard from "./EntradaPatioCard";
+import IbcInspecaoDrawer from "./IbcInspecaoDrawer";
+import { useEntradaPatio } from "../hooks/useEntradaPatio";
+import type { CargaAguardandoEntradaListItemDTO } from "../types/ibcExpedicao.types";
+import type { EntradaPatioFilaItem } from "../types/ibcEntradaPatio.types";
+
+type Props = {
+  carga: CargaAguardandoEntradaListItemDTO;
+  onClose: () => void;
+};
+
+export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
+  const { concluir } = useEntradaPatio();
+  const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
+  const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
+
+  return (
+    <>
+      <Dialog open modal={inspecionando == null} onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogContent className="max-h-[90vh] w-[min(1100px,calc(100vw-2rem))] max-w-none overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Entrada no pátio</DialogTitle>
+            <DialogDescription>
+              {titulo}. Carga {carga.codCar}. Inspecione e conclua cada container que voltou.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            {carga.entradas.map((item) => (
+              <EntradaPatioCard
+                key={item.id}
+                item={item}
+                concluindo={concluir.isPending && concluir.variables === item.ibcId}
+                onInspecionar={setInspecionando}
+                onConcluir={(entrada) => {
+                  void concluir.mutate(entrada.ibcId);
+                }}
+              />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+      <IbcInspecaoDrawer
+        open={inspecionando != null}
+        ibc={inspecionando ? { id: inspecionando.ibcId, identificador: inspecionando.identificador } : null}
+        onClose={() => setInspecionando(null)}
+      />
+    </>
+  );
+}

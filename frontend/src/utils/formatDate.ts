@@ -1,12 +1,6 @@
+import { formatNumber } from "./formatNumber";
+
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-const numberFormatter = new Intl.NumberFormat("pt-BR", {
-  maximumFractionDigits: 2,
-});
-
-function formatNumber(value: number): string {
-  return numberFormatter.format(value);
-}
 
 export function formatDaysSinceLastPurchase(value: number | null): string {
   if (value == null) {
@@ -85,6 +79,14 @@ export function formatEstimatedDaysUntilNextPurchase(
   return `${formatNumber(Math.abs(diffDays))} dias atrás`;
 }
 
+/** YYYY-MM-DD no calendário local do usuário (só data, sem deriva de fuso). */
+export function todayLocalIsoDate(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export function formatIsoDateLabel(value: string | null): string {
   if (!value) {
     return "Não informado";
@@ -121,4 +123,26 @@ export function formatIsoDateTimeLabel(value: string | null, timeZone?: string):
     minute: "2-digit",
     timeZone,
   }).format(new Date(parsed));
+}
+
+/** Data e hora curtas: dd/MM HH:mm. */
+export function formatIsoDayMonthTimeLabel(value: string | null, timeZone?: string): string {
+  if (!value) {
+    return "Não informado";
+  }
+
+  const parsed = Date.parse(value);
+  if (Number.isNaN(parsed)) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone,
+  })
+    .format(new Date(parsed))
+    .replace(",", "");
 }

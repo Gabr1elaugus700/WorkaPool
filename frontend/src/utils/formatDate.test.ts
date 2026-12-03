@@ -6,10 +6,16 @@ import {
   formatEstimatedDaysUntilNextPurchase,
   formatIsoDateLabel,
   formatIsoDateTimeLabel,
+  formatIsoDayMonthTimeLabel,
   formatPurchaseFrequencyDays,
+  todayLocalIsoDate,
 } from "./formatDate";
 
 describe("formatDate", () => {
+  it("formats today as a local YYYY-MM-DD date", () => {
+    assert.equal(todayLocalIsoDate(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+  });
+
   it("formats days since last purchase with today shortcut", () => {
     assert.equal(formatDaysSinceLastPurchase(0), "Hoje");
     assert.equal(formatDaysSinceLastPurchase(1), "1 dia");
@@ -48,5 +54,13 @@ describe("formatDate", () => {
     );
     assert.equal(formatIsoDateTimeLabel(null), "Não informado");
     assert.equal(formatIsoDateTimeLabel("not-a-date"), "not-a-date");
+  });
+
+  it("formats iso timestamps as day, month and time", () => {
+    assert.equal(
+      formatIsoDayMonthTimeLabel("2026-10-03T15:00:00.000Z", "America/Sao_Paulo"),
+      "03/10 12:00",
+    );
+    assert.equal(formatIsoDayMonthTimeLabel(null), "Não informado");
   });
 });
