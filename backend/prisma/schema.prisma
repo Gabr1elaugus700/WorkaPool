@@ -108,6 +108,28 @@ model PedidoStagePedido {
   @@map("pedido_stage_pedidos")
 }
 
+model LogMovimentacaoCarga {
+  id             String                     @id @default(uuid())
+  codCar         Int
+  numPed         Int
+  ocorridoEm     DateTime
+  origem         OrigemLogMovimentacaoCarga
+  usuarioId      String?
+  role           Role?
+  motivo         MotivoLogMovimentacaoCarga
+  sitpedAntes    Int?
+  sitpedAgora    Int?
+  pesoConfirmado Decimal?                   @db.Decimal(18, 6)
+  pesoObservado  Decimal?                   @db.Decimal(18, 6)
+  posCarAntes    Int?
+  posCarAgora    Int?
+  codCarDestino  Int?
+
+  @@index([codCar, ocorridoEm])
+  @@index([numPed, ocorridoEm])
+  @@map("log_movimentacao_cargas")
+}
+
 model Metas {
   id          String   @id @default(uuid())
   produto     String   @default("")
@@ -606,6 +628,27 @@ enum CargaSituacao {
   FECHADA
   CANCELADA
   ENTREGUE
+}
+
+enum OrigemLogMovimentacaoCarga {
+  USUARIO
+  WATCHDOG
+}
+
+enum MotivoLogMovimentacaoCarga {
+  ALOCOU
+  TIROU
+  MUDOU_DE_CARGA
+  ENTROU_EM_STAGE
+  PAUSOU_STAGE
+  RESETOU_RELÓGIO
+  SAIU_POR_TEMPO
+  SAIU_POR_PESO_ABERTO
+  VOLTOU_POSICAO
+  FOI_PARA_O_FIM
+  SAIU_POR_CAPACIDADE
+  PESO_CONFIRMADO_CAIU
+  SAIU_NO_FECHAMENTO
 }
 
 enum Meses {

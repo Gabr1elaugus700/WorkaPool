@@ -47,3 +47,23 @@ _Avoid_: Motivo de Perda Frete
 **Watchdog**:
 Background process that rechecks weights on open cargas and may remove or reposition pedidos. Operational mechanism, not a domain entity people talk about as cargo.
 _Avoid_: treating Watchdog as a kind of Carga or Pedido
+
+**Log de movimentação**:
+Append-only trail of one decision that changed the link between a Pedido and a Carga. It does not replace Histórico de Peso or the stage clock.
+_Avoid_: Histórico de Peso, stage do pedido, log de console
+
+**ocorridoEm**:
+The instant of that decision. The trail is read newest `ocorridoEm` first.
+_Avoid_: the row id as the time of the decision
+
+**Origem da movimentação**:
+Who decided: `USUARIO` or `WATCHDOG`. Fechamento stays `WATCHDOG` and can still name the user who closed.
+_Avoid_: role as a substitute for origem
+
+**Motivo da movimentação**:
+The decision itself, stored with this exact text: `ALOCOU`, `TIROU`, `MUDOU_DE_CARGA`, `ENTROU_EM_STAGE`, `PAUSOU_STAGE`, `RESETOU_RELÓGIO`, `SAIU_POR_TEMPO`, `SAIU_POR_PESO_ABERTO`, `VOLTOU_POSICAO`, `FOI_PARA_O_FIM`, `SAIU_POR_CAPACIDADE`, `PESO_CONFIRMADO_CAIU`, `SAIU_NO_FECHAMENTO`.
+_Avoid_: Motivo de Perda, a generic "removido"
+
+**codCarDestino**:
+The other Carga when the Pedido changes load. The row stays listed under the `codCar` the decision started from.
+_Avoid_: treating the destination as a second trail
