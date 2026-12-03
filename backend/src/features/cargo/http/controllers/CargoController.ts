@@ -81,8 +81,8 @@ export class CargoController {
         });
       }
 
-      const fechadoPorId = req.user?.id;
-      if (!fechadoPorId) {
+      const usuario = req.user;
+      if (!usuario?.id) {
         return res.status(401).json({
           error: "Usuário não autenticado",
           code: "CARGO_FECHADO_POR_REQUIRED",
@@ -97,7 +97,8 @@ export class CargoController {
       const result = await closeCargaUseCase.execute({
         codCar,
         caminhaoId,
-        fechadoPorId,
+        fechadoPorId: usuario.id,
+        role: usuario.role,
       });
 
       console.log(`✅ [Controller] Carga ${codCar} fechada com sucesso. ${result.pedidosSalvos} pedidos salvos.`);

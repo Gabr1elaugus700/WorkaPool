@@ -1,3 +1,4 @@
+import { Role } from '@prisma/client';
 import { Carga } from '../entities/Carga';
 import { ICargoRepository } from '../repositories/ICargoRepository';
 import { CargoRepository } from '../repositories/CargoRepository';
@@ -29,6 +30,28 @@ type Deps = {
   logMovimentacaoRepository?: ILogMovimentacaoCargaRepository;
   now?: () => Date;
 };
+
+type QuemFechouCarga = {
+  usuarioId: string;
+  role: Role | null;
+};
+
+function atorDoFechamento(quemFechou: QuemFechouCarga | undefined):
+  | { origem: 'WATCHDOG'; usuarioId: string; role: Role }
+  | { origem: 'WATCHDOG'; usuarioId: null; role: null } {
+  if (quemFechou?.role) {
+    return {
+      origem: 'WATCHDOG',
+      usuarioId: quemFechou.usuarioId,
+      role: quemFechou.role,
+    };
+  }
+  return {
+    origem: 'WATCHDOG',
+    usuarioId: null,
+    role: null,
+  };
+}
 
 type Result = {
   pedidosEmStage: number[];
@@ -141,7 +164,7 @@ export class PedidoStageWatchdogService {
     return result;
   }
 
-  async processarFechamento(carga: Carga): Promise<Result> {
+  async processarFechamento(carga: Carga, quemFechou?: QuemFechouCarga): Promise<Result> {
     const snapshots = await this.pedidos.getPedidosStageByCarga(carga.codCar);
     const result: Result = { pedidosEmStage: [], pedidosRemovidos: [], pedidosPausados: [], pedidosResetados: [] };
 
@@ -151,7 +174,22 @@ export class PedidoStageWatchdogService {
       result.pedidosEmStage.push(snap.numPed);
       if (snap.codCar === 0) continue;
 
+      const hist = await this.pedidos.getLastHistoricoPeso(snap.numPed);
       await this.cargo.updatePedidoCarga(snap.numPed, 0, 0);
+      await this.movimentos.append({
+        codCar: carga.codCar,
+        numPed: snap.numPed,
+        ocorridoEm: this.now(),
+        motivo: 'SAIU_NO_FECHAMENTO',
+        sitpedAntes: snap.sitPed,
+        sitpedAgora: snap.sitPed,
+        pesoConfirmado: hist?.peso ?? null,
+        pesoObservado: snap.peso,
+        posCarAntes: snap.posCar,
+        posCarAgora: 0,
+        codCarDestino: null,
+        ...atorDoFechamento(quemFechou),
+      });
       result.pedidosRemovidos.push(snap.numPed);
     }
 

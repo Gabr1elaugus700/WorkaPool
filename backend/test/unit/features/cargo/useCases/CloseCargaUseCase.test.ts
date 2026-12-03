@@ -5,7 +5,9 @@ import { Carga, SituacaoCarga } from "../../../../../src/features/cargo/entities
 import { Pedido } from "../../../../../src/features/cargo/entities/Pedido";
 import { ICargoRepository } from "../../../../../src/features/cargo/repositories/ICargoRepository";
 import { PedidoStageWatchdogService } from "../../../../../src/features/cargo/services/PedidoStageWatchdogService";
+import { InMemoryLogMovimentacaoCargaRepository } from "../../../../helpers/InMemoryLogMovimentacaoCargaRepository";
 import { PedidoService } from "../../../../../src/features/pedidos/services/PedidoService";
+import { HistoricoPesoPedido } from "../../../../../src/features/pedidos/entities/HistoricoPesoPedido";
 import { AppError } from "../../../../../src/utils/AppError";
 import { FakeSapiens } from "../../../../helpers/FakeSapiens";
 import { PedidoRaw } from "../../../../../src/features/pedidos/types/PedidoRaw";
@@ -408,6 +410,7 @@ describe("CloseCargaUseCase", () => {
     const stageWatchdog = new PedidoStageWatchdogService({
       pedidosRepository: fakeSapiens,
       cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: new InMemoryLogMovimentacaoCargaRepository(),
     });
     const useCase = new CloseCargaUseCase(
       fakeSapiens,
@@ -421,6 +424,80 @@ describe("CloseCargaUseCase", () => {
     assert.strictEqual(resultado.pedidosSalvos, 1);
     assert.deepStrictEqual(fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]), [[0, 0]]);
     assert.strictEqual(fakeSapiens.getWriteCounts().pedidosCargaAtualizados, 1);
+  });
+
+  it("grava SAIU_NO_FECHAMENTO com quem fechou e deixa o pedido aberto fora da foto", async () => {
+    const carga = buildCarga(10, SituacaoCarga.SOLICITADA);
+    const fechadoEm = new Date("2026-08-24T12:00:00.000Z");
+    const fakeSapiens = new FakeSapiens({
+      cargas: [carga],
+      rows: [
+        buildRow({ NUM_PED: "1001", SITPED: 4, CODCAR: 10, POSCAR: 2, PESO: 120 }),
+        buildRow({ NUM_PED: "2002", SITPED: 1, CODCAR: 10, POSCAR: 1, PESO: 80 }),
+      ],
+      historicos: [
+        new HistoricoPesoPedido(1001, 90, carga.codCar, new Date("2026-08-20T08:00:00.000Z")),
+      ],
+      trucks: [
+        { id: CAMINHAO_ID, name: "Truck 01", plate: "ABC1D23", active: true },
+      ],
+    });
+    const log = new InMemoryLogMovimentacaoCargaRepository();
+    const stageWatchdog = new PedidoStageWatchdogService({
+      pedidosRepository: fakeSapiens,
+      cargoRepository: fakeSapiens,
+      logMovimentacaoRepository: log,
+      now: () => fechadoEm,
+    });
+    const useCase = new CloseCargaUseCase(
+      fakeSapiens,
+      mockPedidoService,
+      stageWatchdog,
+    );
+
+    const resultado = await useCase.execute({
+      ...despachoInput(10),
+      role: "LOGISTICA",
+    });
+
+    assert.strictEqual(resultado.pedidosSalvos, 1);
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(1001).map((row) => [row.CODCAR, row.POSCAR]),
+      [[0, 0]],
+    );
+    assert.deepStrictEqual(
+      fakeSapiens.getRowsForPedido(2002).map((row) => [row.CODCAR, row.POSCAR]),
+      [[10, 1]],
+    );
+    const trilha = await log.listByCarga(10);
+    assert.deepStrictEqual(
+      trilha.map((linha) => ({
+        numPed: linha.numPed,
+        motivo: linha.motivo,
+        origem: linha.origem,
+        usuarioId: linha.usuarioId,
+        role: linha.role,
+        sitpedAgora: linha.sitpedAgora,
+        posCarAgora: linha.posCarAgora,
+        pesoObservado: linha.pesoObservado,
+        pesoConfirmado: linha.pesoConfirmado,
+        ocorridoEm: linha.ocorridoEm,
+      })),
+      [
+        {
+          numPed: 1001,
+          motivo: "SAIU_NO_FECHAMENTO",
+          origem: "WATCHDOG",
+          usuarioId: FECHADO_POR_ID,
+          role: "LOGISTICA",
+          sitpedAgora: 4,
+          posCarAgora: 0,
+          pesoObservado: 120,
+          pesoConfirmado: 90,
+          ocorridoEm: fechadoEm,
+        },
+      ],
+    );
   });
 
   it("deve retornar erro quando um pedido da lista está com situação 1 no Sapiens", async () => {

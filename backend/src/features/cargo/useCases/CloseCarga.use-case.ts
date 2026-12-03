@@ -1,3 +1,4 @@
+import { Role } from "@prisma/client";
 import { Carga, SituacaoCarga } from "../entities/Carga";
 import { ICargoRepository } from "../repositories/ICargoRepository";
 import { PedidoService } from "../../pedidos/services/PedidoService";
@@ -13,6 +14,7 @@ export type CloseCargaInput = {
   codCar: number;
   caminhaoId?: string | null;
   fechadoPorId: string;
+  role?: Role | null;
 };
 
 export type CloseCargaResult = {
@@ -56,7 +58,7 @@ export class CloseCargaUseCase {
   }
 
   async execute(input: CloseCargaInput): Promise<CloseCargaResult> {
-    const { codCar, caminhaoId, fechadoPorId } = input;
+    const { codCar, caminhaoId, fechadoPorId, role } = input;
 
     if (codCar == null) {
       throw new AppError({
@@ -135,7 +137,10 @@ export class CloseCargaUseCase {
       });
     }
 
-    await this.pedidoStageWatchdogService.processarFechamento(carga);
+    await this.pedidoStageWatchdogService.processarFechamento(carga, {
+      usuarioId: fechadoPorId,
+      role: role ?? null,
+    });
 
     const pedidos = await this.cargoRepository.getPedidosPorCarga(carga.codCar);
     if (pedidos.length === 0) {
