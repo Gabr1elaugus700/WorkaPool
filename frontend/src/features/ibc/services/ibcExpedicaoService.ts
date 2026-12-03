@@ -2,6 +2,7 @@ import { getBaseUrl } from "@/lib/apiBase";
 import { apiFetch, apiFetchJson } from "@/lib/apiFetch";
 import { IbcAlocacaoRequestError } from "../utils/ibcAlocacaoError";
 import type {
+  CargaAguardandoEntradaListItemDTO,
   CargaEmViagemListItemDTO,
   CargaExpedicaoDetalheDTO,
   CargaExpedicaoListItemDTO,
@@ -10,6 +11,7 @@ import type {
   CreateAlocacaoIbcResultDTO,
   FecharExpedicaoIbcInput,
   FecharExpedicaoIbcResultDTO,
+  ListCargasAguardandoEntradaResponseDTO,
   ListCargasEmViagemResponseDTO,
   ListCargasExpedicaoResponseDTO,
   RelatorioViagemDTO,
@@ -28,6 +30,14 @@ export const ibcExpedicaoService = {
       CargaExpedicaoListItemDTO[] | ListCargasExpedicaoResponseDTO
     >("/api/ibc/cargas-expedicao");
     return normalizeListResponse(data);
+  },
+
+  listCargasAguardandoEntrada: async (): Promise<CargaAguardandoEntradaListItemDTO[]> => {
+    const data = await apiFetchJson<
+      CargaAguardandoEntradaListItemDTO[] | ListCargasAguardandoEntradaResponseDTO
+    >("/api/ibc/expedicoes/aguardando-entrada");
+    if (Array.isArray(data)) return data;
+    return data.cargas ?? [];
   },
 
   listCargasEmViagem: async (): Promise<CargaEmViagemListItemDTO[]> => {

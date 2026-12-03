@@ -1,11 +1,23 @@
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
+import { isPedidoIbcElegivel } from "../services/isPedidoIbcElegivel";
+import {
+  ClienteDaCarga,
+  listClientesEmOrdemEntrega,
+} from "../services/listClientesEmOrdemEntrega";
+import { LinhaKanbanCarga, linhasKanbanCarga } from "../services/linhasKanbanCarga";
 import {
   CargaExpedicaoListItem,
   summarizeCargaExpedicao,
 } from "../services/summarizeCargaExpedicao";
 
+export type CargaExpedicaoListaItem = CargaExpedicaoListItem & {
+  quantidadePedidos: number;
+  clientes: ClienteDaCarga[];
+  linhas: LinhaKanbanCarga[];
+};
+
 export type ListCargasExpedicaoResult = {
-  cargas: CargaExpedicaoListItem[];
+  cargas: CargaExpedicaoListaItem[];
 };
 
 export class ListCargasExpedicaoUseCase {
@@ -26,14 +38,17 @@ export class ListCargasExpedicaoUseCase {
     const cargas = await this.repository.listCargasPendentesExpedicao();
 
     return {
-      cargas: cargas.map(({ pedidosIbc, alocacoes, ...carga }) =>
-        summarizeCargaExpedicao({
+      cargas: cargas.map(({ pedidosIbc, alocacoes, pedidosFechados, ...carga }) => ({
+        ...summarizeCargaExpedicao({
           carga,
           pedidos: pedidosIbc,
           alocacoes,
           expedicao: null,
         }),
-      ),
+        quantidadePedidos: pedidosIbc.filter(isPedidoIbcElegivel).length,
+        clientes: listClientesEmOrdemEntrega(pedidosIbc),
+        linhas: linhasKanbanCarga(pedidosIbc, pedidosFechados),
+      })),
     };
   }
 }

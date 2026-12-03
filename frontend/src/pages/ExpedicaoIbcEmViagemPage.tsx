@@ -1,5 +1,5 @@
-import ExpedicaoIbcEmViagemView from "@/features/ibc/views/ExpedicaoIbcEmViagemView";
+import { Navigate } from "react-router-dom";
 
 export default function ExpedicaoIbcEmViagemPage() {
-  return <ExpedicaoIbcEmViagemView />;
+  return <Navigate to="/expedicao-ibc" replace />;
 }

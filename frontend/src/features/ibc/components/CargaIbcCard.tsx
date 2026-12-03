@@ -1,78 +1,78 @@
+import { Calendar, ChevronLeft, ChevronRight, ClipboardList, Package, User } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Calendar, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { cn } from "@/lib/utils";
 import { formatCount } from "@/utils/formatCount";
-import { formatIsoDayMonthTimeLabel } from "@/utils/formatDate";
-import ExportarRelatorioViagemButton from "./ExportarRelatorioViagemButton";
-import IbcStationCard from "./IbcStationCard";
-import PedidoIbcProgress from "./PedidoIbcProgress";
-import {
-  formatCargaPrevisaoSaidaLabel,
-  formatClientesCarga,
-} from "../utils/cargaIbcCard.utils";
-import { cargaIbcEtapa } from "../utils/cargaIbcEtapa";
-import type { CargaEmViagemListItemDTO, CargaExpedicaoListItemDTO } from "../types/ibcExpedicao.types";
+import { formatIsoDateLabel, formatIsoDayMonthTimeLabel } from "@/utils/formatDate";
+import type {
+  CargaAguardandoEntradaListItemDTO,
+  CargaEmViagemListItemDTO,
+  CargaExpedicaoListItemDTO,
+  CargaKanbanLinhaDTO,
+} from "../types/ibcExpedicao.types";
 
 type Props =
   | { variant: "aguardando"; item: CargaExpedicaoListItemDTO }
-  | { variant: "em-viagem"; item: CargaEmViagemListItemDTO };
+  | { variant: "em-viagem"; item: CargaEmViagemListItemDTO }
+  | { variant: "entrada"; item: CargaAguardandoEntradaListItemDTO };
 
-function CargaIbcCardHeading({ codCar, destino }: { codCar: number; destino: string }) {
-  const destinoLabel = destino.trim();
-
-  return (
-    <>
-      {destinoLabel || `Carga ${codCar}`}
-      {destinoLabel ? (
-        <span className="mt-0.5 block text-sm font-normal text-muted-foreground">Carga {codCar}</span>
-      ) : null}
-    </>
-  );
-}
-
-function CargaIbcPrevisaoChip({ previsaoSaida }: { previsaoSaida: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-1 text-xs text-foreground">
-      <Calendar className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      Saída prevista:{" "}
-      <span className="font-semibold">{formatCargaPrevisaoSaidaLabel(previsaoSaida)}</span>
-    </span>
-  );
-}
-
-function CargaIbcMetaChips({
-  previsaoSaida,
-  situacao,
+function MetaBadge({
+  icon: Icon,
+  children,
 }: {
-  previsaoSaida: string;
-  situacao: string;
+  icon: typeof Calendar;
+  children: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <CargaIbcPrevisaoChip previsaoSaida={previsaoSaida} />
-      <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-xs font-medium">
-        {situacao}
-      </Badge>
-    </div>
+    <Badge
+      variant="outline"
+      className="gap-1.5 border-border bg-muted/40 font-medium text-muted-foreground"
+    >
+      <Icon className="h-3 w-3 shrink-0" aria-hidden />
+      {children}
+    </Badge>
   );
 }
 
-function progressPercent(alocado: number, esperado: number): number {
-  if (esperado <= 0) return 0;
-  return Math.min(100, (alocado / esperado) * 100);
+function LinhasPedido({ linhas }: { linhas: readonly CargaKanbanLinhaDTO[] }) {
+  if (linhas.length === 0) return null;
+
+  return (
+    <ul className="divide-y divide-border rounded-md border border-border bg-background">
+      {linhas.map((linha) => (
+        <li
+          key={linha.numPed}
+          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+        >
+          <div className="min-w-0 space-y-1.5">
+            <p className="truncate text-sm font-medium text-foreground">
+              <span className="text-muted-foreground">#{linha.numPed}</span>
+              <span className="mx-1.5 text-muted-foreground">·</span>
+              {linha.cliente}
+            </p>
+            {linha.vendedor ? (
+              <Badge
+                variant="outline"
+                className="gap-1 border-border bg-secondary/60 font-medium text-secondary-foreground"
+              >
+                <User className="h-3 w-3 shrink-0" aria-hidden />
+                {linha.vendedor}
+              </Badge>
+            ) : null}
+          </div>
+          <Badge variant="secondary" className="shrink-0 font-medium">
+            {formatCount(linha.quantidadeIbcs, "IBC", "IBCs")}
+          </Badge>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-type OpenCargaLinkProps = {
-  to: string;
-  label: string;
-  fullWidth?: boolean;
-};
-
-function OpenCargaLink({ to, label, fullWidth = false }: OpenCargaLinkProps) {
+function Avancar({ to, label, wide }: { to: string; label: string; wide: boolean }) {
   return (
-    <Button asChild variant={fullWidth ? "default" : "outline"} size="sm" className={fullWidth ? "w-full" : undefined}>
+    <Button asChild size="sm" className={cn(wide && "min-w-0 flex-1")}>
       <Link to={to}>
         {label}
         <ChevronRight className="h-4 w-4" aria-hidden />
@@ -81,63 +81,67 @@ function OpenCargaLink({ to, label, fullWidth = false }: OpenCargaLinkProps) {
   );
 }
 
-export default function CargaIbcCard(props: Props) {
-  if (props.variant === "aguardando") {
-    const { codCar, destino, previsaoSaida, situacao, quantidadeAlocada, quantidadeEsperadaTotal } =
-      props.item;
-    return (
-      <IbcStationCard
-        station="aguardando"
-        title={<CargaIbcCardHeading codCar={codCar} destino={destino} />}
-        meta={<CargaIbcMetaChips previsaoSaida={previsaoSaida} situacao={situacao} />}
-        metaClassName="text-xs text-foreground"
-        actions={<OpenCargaLink to={`/expedicao-ibc/${codCar}`} label="Preparar" fullWidth />}
-        actionsClassName="mt-auto w-full pt-1"
-      >
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm text-muted-foreground">Progresso IBC</span>
-            <PedidoIbcProgress alocado={quantidadeAlocada} esperado={quantidadeEsperadaTotal} />
-          </div>
-          <Progress
-            value={progressPercent(quantidadeAlocada, quantidadeEsperadaTotal)}
-            className="h-2"
-            aria-label="Progresso de alocação IBC"
-          />
-        </div>
-      </IbcStationCard>
-    );
-  }
-
-  const { item } = props;
-  const clientes = formatClientesCarga(item.clientes);
+function Voltar({ to, label }: { to: string; label: string }) {
   return (
-    <IbcStationCard
-      station="em-viagem"
-      title={<CargaIbcCardHeading codCar={item.codCar} destino={item.destino} />}
-      meta={
-        <>
-          <CargaIbcMetaChips previsaoSaida={item.previsaoSaida} situacao={item.situacao} />
-          <p className="mt-2 text-xs text-muted-foreground">
-            Expedida em {formatIsoDayMonthTimeLabel(item.fechadoEm)} ·{" "}
-            {formatCount(item.quantidadePedidos, "pedido", "pedidos")} ·{" "}
-            {formatCount(item.quantidadeIbcs, "IBC", "IBCs")}
-          </p>
-        </>
-      }
-      metaClassName="text-xs text-foreground"
-      actions={
-        <>
-          <ExportarRelatorioViagemButton
-            codCar={item.codCar}
-            rotulo="Reimprimir relatório de viagem"
-            variant="ghost"
-          />
-          <OpenCargaLink to={cargaIbcEtapa.path(item.codCar, "em-viagem")} label="Ver detalhe" />
-        </>
-      }
-    >
-      {clientes ? <p className="text-muted-foreground">{clientes}</p> : null}
-    </IbcStationCard>
+    <Button asChild variant="outline" size="icon" className="h-9 w-9 shrink-0">
+      <Link to={to} aria-label={label}>
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+      </Link>
+    </Button>
+  );
+}
+
+export default function CargaIbcCard(props: Props) {
+  const { item } = props;
+  const destino = item.destino.trim() || `Carga ${item.codCar}`;
+  const totalIbcs =
+    props.variant === "aguardando" ? props.item.quantidadeEsperadaTotal : props.item.quantidadeIbcs;
+  const dataBadge =
+    props.variant === "em-viagem"
+      ? `Saiu ${formatIsoDayMonthTimeLabel(props.item.fechadoEm)}`
+      : formatIsoDateLabel(props.item.previsaoSaida.slice(0, 10));
+
+  return (
+    <article className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 text-card-foreground shadow-sm">
+      <header className="space-y-1">
+        <h3 className="text-base font-semibold leading-snug tracking-tight text-foreground">
+          {destino}
+        </h3>
+        <p className="text-sm text-muted-foreground">Carga {item.codCar}</p>
+      </header>
+
+      <div className="flex flex-wrap gap-2">
+        <MetaBadge icon={Calendar}>{dataBadge}</MetaBadge>
+        <MetaBadge icon={ClipboardList}>
+          {formatCount(item.quantidadePedidos, "pedido", "pedidos")}
+        </MetaBadge>
+        <MetaBadge icon={Package}>{formatCount(totalIbcs, "IBC", "IBCs")}</MetaBadge>
+      </div>
+
+      <LinhasPedido linhas={item.linhas} />
+
+      <footer
+        className={cn(
+          "flex items-center gap-2 border-t border-border pt-3",
+          props.variant === "aguardando" && "justify-end",
+        )}
+      >
+        {props.variant === "em-viagem" ? (
+          <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
+        ) : null}
+        {props.variant === "entrada" ? (
+          <Voltar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Voltar para a viagem" />
+        ) : null}
+        {props.variant === "aguardando" ? (
+          <Avancar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Em viagem" wide={false} />
+        ) : null}
+        {props.variant === "em-viagem" ? (
+          <Avancar to={`/expedicao-ibc/${item.codCar}/fechar-viagem`} label="Entrada no pátio" wide />
+        ) : null}
+        {props.variant === "entrada" ? (
+          <Avancar to={`/expedicao-ibc/${item.codCar}/entrada`} label="Dar entrada" wide />
+        ) : null}
+      </footer>
+    </article>
   );
 }

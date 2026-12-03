@@ -4,6 +4,7 @@ import { IIbcExpedicaoRepository } from "./IIbcExpedicaoRepository";
 import {
   AlocacaoIbcEmViagemRecord,
   AlocacaoIbcRecord,
+  CargaAguardandoEntrada,
   CargaEmViagem,
   CargaExpedicaoPendente,
   CargaExpedicaoRef,
@@ -81,6 +82,11 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
           include: { ibc: { select: { identificador: true } } },
           orderBy: { alocadoEm: "asc" },
         },
+        CargasFechadas: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { pedidos: true },
+        },
       },
       orderBy: { previsaoSaida: "asc" },
     });
@@ -90,6 +96,7 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
         this.toPedidoIbcSnapshot(pedido),
       ),
       alocacoes: carga.alocacoesIbc.map((row) => this.toAlocacaoRecord(row)),
+      pedidosFechados: carga.CargasFechadas[0]?.pedidos ?? [],
     }));
   }
 
@@ -105,8 +112,13 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
         alocacoesIbc: {
           include: { ibc: { select: { identificador: true, custodia: true } } },
         },
+        CargasFechadas: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { pedidos: true },
+        },
       },
-      orderBy: { expedicaoIbc: { fechadoEm: "desc" } },
+      orderBy: [{ previsaoSaida: "asc" }, { codCar: "asc" }],
     });
 
     return cargas.flatMap((carga) => {
@@ -127,6 +139,94 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
             fechadoPorId: expedicao.fechadoPorId,
             fechadoEm: expedicao.fechadoEm,
           },
+          pedidosFechados: carga.CargasFechadas[0]?.pedidos ?? [],
+        },
+      ];
+    });
+  }
+
+  async listCargasAguardandoEntrada(): Promise<CargaAguardandoEntrada[]> {
+    const entradaPendente = {
+      where: { status: "PENDENTE" as const },
+      select: { id: true },
+    };
+    const cargas = await this.prisma.cargas.findMany({
+      where: {
+        AND: [
+          { expedicaoIbc: { is: { viagemFechadaEm: { not: null } } } },
+          {
+            OR: [
+              {
+                alocacoesIbc: {
+                  some: { ibc: { entradasPatio: { some: { status: "PENDENTE" } } } },
+                },
+              },
+              {
+                expedicaoIbc: {
+                  is: {
+                    conciliacoes: {
+                      some: {
+                        ibcEntrada: { entradasPatio: { some: { status: "PENDENTE" } } },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      orderBy: [{ previsaoSaida: "asc" }, { codCar: "asc" }],
+      include: {
+        pedidosIbc: true,
+        CargasFechadas: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { pedidos: true },
+        },
+        alocacoesIbc: {
+          select: {
+            ibcId: true,
+            ibc: { select: { entradasPatio: entradaPendente } },
+          },
+        },
+        expedicaoIbc: {
+          select: {
+            viagemFechadaEm: true,
+            conciliacoes: {
+              select: {
+                ibcEntrada: {
+                  select: {
+                    id: true,
+                    entradasPatio: entradaPendente,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return cargas.flatMap((carga) => {
+      const viagemFechadaEm = carga.expedicaoIbc?.viagemFechadaEm;
+      if (!viagemFechadaEm) return [];
+      const ibcIds = new Set<string>();
+      for (const alocacao of carga.alocacoesIbc) {
+        if (alocacao.ibc.entradasPatio.length > 0) ibcIds.add(alocacao.ibcId);
+      }
+      for (const marca of carga.expedicaoIbc?.conciliacoes ?? []) {
+        const ibc = marca.ibcEntrada;
+        if (ibc && ibc.entradasPatio.length > 0) ibcIds.add(ibc.id);
+      }
+      if (ibcIds.size === 0) return [];
+      return [
+        {
+          ...this.toCargaRef(carga),
+          pedidosIbc: carga.pedidosIbc.map((pedido) => this.toPedidoIbcSnapshot(pedido)),
+          viagemFechadaEm,
+          ibcIdsPendentes: [...ibcIds],
+          pedidosFechados: carga.CargasFechadas[0]?.pedidos ?? [],
         },
       ];
     });

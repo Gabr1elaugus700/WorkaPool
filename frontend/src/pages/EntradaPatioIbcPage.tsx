@@ -1,5 +1,5 @@
-import EntradaPatioIbcView from "@/features/ibc/views/EntradaPatioIbcView";
+import { Navigate } from "react-router-dom";
 
 export default function EntradaPatioIbcPage() {
-  return <EntradaPatioIbcView />;
+  return <Navigate to="/expedicao-ibc" replace />;
 }

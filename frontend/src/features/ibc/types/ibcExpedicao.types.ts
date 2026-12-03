@@ -1,3 +1,5 @@
+import type { EntradaPatioFilaItem } from "./ibcEntradaPatio.types";
+
 /**
  * Alocação ativa (espelha AlocacaoIbcRecord serializado em JSON).
  */
@@ -28,6 +30,9 @@ type CargaExpedicaoResumoDTO = {
 /** Item da lista: só cargas FECHADA com pedidos IBC aguardando expedição. */
 export type CargaExpedicaoListItemDTO = CargaExpedicaoResumoDTO & {
   situacao: "FECHADA";
+  quantidadePedidos: number;
+  clientes: CargaEmViagemClienteDTO[];
+  linhas: CargaKanbanLinhaDTO[];
 };
 
 /**
@@ -119,6 +124,13 @@ export type FecharExpedicaoIbcResultDTO = {
   ibcsEmViagem?: number;
 };
 
+export type CargaKanbanLinhaDTO = {
+  numPed: string;
+  cliente: string;
+  quantidadeIbcs: number;
+  vendedor: string | null;
+};
+
 export type CargaEmViagemClienteDTO = {
   cliente: string;
   codCli: string | null;
@@ -135,10 +147,29 @@ export type CargaEmViagemListItemDTO = {
   quantidadeIbcs: number;
   quantidadeIbcsEmViagem: number;
   clientes: CargaEmViagemClienteDTO[];
+  linhas: CargaKanbanLinhaDTO[];
 };
 
 export type ListCargasEmViagemResponseDTO = {
   cargas: CargaEmViagemListItemDTO[];
+};
+
+/** GET /api/ibc/expedicoes/aguardando-entrada — carga com entrada de pátio ainda pendente. */
+export type CargaAguardandoEntradaListItemDTO = {
+  codCar: number;
+  destino: string;
+  situacao: string;
+  previsaoSaida: string;
+  viagemFechadaEm: string;
+  quantidadePedidos: number;
+  quantidadeIbcs: number;
+  clientes: CargaEmViagemClienteDTO[];
+  linhas: CargaKanbanLinhaDTO[];
+  entradas: EntradaPatioFilaItem[];
+};
+
+export type ListCargasAguardandoEntradaResponseDTO = {
+  cargas: CargaAguardandoEntradaListItemDTO[];
 };
 
 /** GET /api/ibc/expedicoes/:codCar/relatorio-viagem — um bloco por pedido. */

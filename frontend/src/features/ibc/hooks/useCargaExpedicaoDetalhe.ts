@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ibcExpedicaoService } from "../services/ibcExpedicaoService";
+import {
+  IBC_CARGAS_EM_VIAGEM_QUERY_KEY,
+  IBC_CARGAS_EXPEDICAO_QUERY_KEY,
+} from "../services/ibcRealtimeClient";
 import { containersCargaQueryKey } from "./useContainersCarga";
 import type { CargaExpedicaoDetalheDTO } from "../types/ibcExpedicao.types";
 import { IbcAlocacaoRequestError } from "../utils/ibcAlocacaoError";
@@ -94,15 +98,21 @@ export function useCargaExpedicaoDetalhe(codCar: number | null, enabled: boolean
     }
   };
 
-  const fecharExpedicao = async () => {
-    if (codCar == null) return;
+  const fecharExpedicao = async (): Promise<boolean> => {
+    if (codCar == null) return false;
     setFechando(true);
     try {
       await ibcExpedicaoService.fecharExpedicao({ codCar });
       toast.success("Expedição IBC fechada — IBCs em viagem");
-      await carregar();
+      await Promise.all([
+        carregar(),
+        queryClient.invalidateQueries({ queryKey: IBC_CARGAS_EXPEDICAO_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: IBC_CARGAS_EM_VIAGEM_QUERY_KEY }),
+      ]);
+      return true;
     } catch (err) {
       toast.error(toError(err).message);
+      return false;
     } finally {
       setFechando(false);
     }

@@ -1,7 +1,7 @@
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
-import { comparePedidosOrdemEntrega } from "../services/comparePedidosOrdemEntrega";
 import { isPedidoIbcElegivel } from "../services/isPedidoIbcElegivel";
-import { CargaPedidoIbcSnapshot } from "../types/IbcExpedicao.types";
+import { listClientesEmOrdemEntrega } from "../services/listClientesEmOrdemEntrega";
+import { LinhaKanbanCarga, linhasKanbanCarga } from "../services/linhasKanbanCarga";
 
 export type CargaEmViagemCliente = {
   cliente: string;
@@ -18,29 +18,12 @@ export type CargaEmViagemListItem = {
   quantidadeIbcs: number;
   quantidadeIbcsEmViagem: number;
   clientes: CargaEmViagemCliente[];
+  linhas: LinhaKanbanCarga[];
 };
 
 export type ListCargasEmViagemResult = {
   cargas: CargaEmViagemListItem[];
 };
-
-function listClientesEmOrdemEntrega(
-  pedidos: CargaPedidoIbcSnapshot[],
-): CargaEmViagemCliente[] {
-  const ordenados = pedidos
-    .filter(isPedidoIbcElegivel)
-    .slice()
-    .sort(comparePedidosOrdemEntrega);
-  const vistos = new Set<string>();
-  const clientes: CargaEmViagemCliente[] = [];
-  for (const pedido of ordenados) {
-    const chave = `${pedido.codCli ?? ""}\u0000${pedido.cliente}`;
-    if (vistos.has(chave)) continue;
-    vistos.add(chave);
-    clientes.push({ cliente: pedido.cliente, codCli: pedido.codCli });
-  }
-  return clientes;
-}
 
 export class ListCargasEmViagemUseCase {
   private readonly repository: IIbcExpedicaoRepository;
@@ -73,6 +56,7 @@ export class ListCargasEmViagemUseCase {
             (alocacao) => alocacao.custodia === "EM_VIAGEM",
           ).length,
           clientes: listClientesEmOrdemEntrega(carga.pedidosIbc),
+          linhas: linhasKanbanCarga(carga.pedidosIbc, carga.pedidosFechados),
         };
       }),
     };

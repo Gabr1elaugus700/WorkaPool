@@ -103,6 +103,8 @@ export type CargaPedidoIbcSnapshot = {
 export type CargaExpedicaoPendente = CargaExpedicaoRef & {
   pedidosIbc: CargaPedidoIbcSnapshot[];
   alocacoes: AlocacaoIbcRecord[];
+  /** JSON de `CargasFechadas.pedidos`, para o nome do vendedor no card. */
+  pedidosFechados: unknown;
 };
 
 export type CreateAlocacaoIbcData = {
@@ -128,4 +130,13 @@ export type CargaEmViagem = CargaExpedicaoRef & {
   pedidosIbc: CargaPedidoIbcSnapshot[];
   alocacoes: AlocacaoIbcEmViagemRecord[];
   expedicao: ExpedicaoIbcRecord;
+  pedidosFechados: unknown;
+};
+
+/** Viagem fechada com ao menos um IBC ainda na fila de entrada no pátio. */
+export type CargaAguardandoEntrada = CargaExpedicaoRef & {
+  pedidosIbc: CargaPedidoIbcSnapshot[];
+  viagemFechadaEm: Date;
+  ibcIdsPendentes: string[];
+  pedidosFechados: unknown;
 };

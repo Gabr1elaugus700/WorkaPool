@@ -1,5 +1,6 @@
 import {
   AlocacaoIbcRecord,
+  CargaAguardandoEntrada,
   CargaEmViagem,
   CargaExpedicaoPendente,
   CargaExpedicaoRef,
@@ -18,6 +19,7 @@ export interface IIbcExpedicaoRepository {
   getCargaByCodCar(codCar: number): Promise<CargaExpedicaoRef | null>;
   listCargasPendentesExpedicao(): Promise<CargaExpedicaoPendente[]>;
   listCargasEmViagem(): Promise<CargaEmViagem[]>;
+  listCargasAguardandoEntrada(): Promise<CargaAguardandoEntrada[]>;
   listPedidosIbcByCargaId(cargaId: string): Promise<CargaPedidoIbcSnapshot[]>;
   findIbcByIdentificador(identificador: string): Promise<IbcRecord | null>;
   markIbcDataLimite(ibcId: string): Promise<IbcRecord>;

@@ -1,5 +1,5 @@
-import ExpedicaoIbcListView from "@/features/ibc/views/ExpedicaoIbcListView";
+import ExpedicaoIbcBoardView from "@/features/ibc/views/ExpedicaoIbcBoardView";
 
 export default function ExpedicaoIbcPage() {
-  return <ExpedicaoIbcListView />;
+  return <ExpedicaoIbcBoardView />;
 }

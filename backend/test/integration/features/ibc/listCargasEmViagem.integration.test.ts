@@ -84,7 +84,7 @@ describe("IbcExpedicaoRepository.listCargasEmViagem (#320)", () => {
     await prisma.$disconnect();
   });
 
-  it("lista só carga expedida com IBC EM_VIAGEM, da expedição mais recente para a mais antiga", async () => {
+  it("lista só carga expedida com IBC EM_VIAGEM, da saída prevista mais próxima para a mais distante", async () => {
     const user = await prisma.user.create({
       data: {
         user: `${FIXTURE_PREFIX}almox`,
@@ -131,6 +131,10 @@ describe("IbcExpedicaoRepository.listCargasEmViagem (#320)", () => {
     });
 
     const antigaId = await createCarga(COD_ANTIGA);
+    await prisma.cargas.update({
+      where: { id: antigaId },
+      data: { previsaoSaida: new Date("2026-10-20T10:00:00.000Z") },
+    });
     const expedicaoAntiga = await prisma.expedicaoIbc.create({
       data: {
         cargaId: antigaId,

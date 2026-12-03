@@ -17,6 +17,9 @@ function itemAguardando(overrides?: Partial<CargaExpedicaoListItemDTO>): CargaEx
     temExpedicao: false,
     podeFecharExpedicao: false,
     situacao: "FECHADA",
+    quantidadePedidos: 1,
+    clientes: [{ cliente: "Cliente A", codCli: "1" }],
+    linhas: [{ numPed: "1021", cliente: "Cliente A", quantidadeIbcs: 1, vendedor: "Carlos Lima" }],
     ...overrides,
   };
 }
@@ -32,6 +35,7 @@ function itemEmViagem(): CargaEmViagemListItemDTO {
     quantidadeIbcs: 1,
     quantidadeIbcsEmViagem: 1,
     clientes: [{ cliente: "Cliente A", codCli: "1" }],
+    linhas: [{ numPed: "1021", cliente: "Cliente A", quantidadeIbcs: 1, vendedor: null }],
   };
 }
 
@@ -40,19 +44,20 @@ function renderCard(element: React.ReactElement) {
 }
 
 describe("CargaIbcCard", () => {
-  it("shows destino, carga number, saída prevista and situacao chips for aguardando", () => {
+  it("shows destino, carga, meta badges and pedido rows for aguardando", () => {
     const markup = renderCard(
       React.createElement(CargaIbcCard, { variant: "aguardando", item: itemAguardando() }),
     );
 
     assert.match(markup, />Teste IBC</);
     assert.match(markup, /Carga 383/);
-    assert.match(markup, /Saída prevista:/);
     assert.match(markup, />20\/11\/2026</);
-    assert.match(markup, /FECHADA/);
-    assert.match(markup, /Progresso IBC/);
-    assert.match(markup, /0\/1/);
-    assert.doesNotMatch(markup, /Previsão de saída/);
+    assert.match(markup, /1 pedido/);
+    assert.match(markup, /1 IBC/);
+    assert.match(markup, /#1021/);
+    assert.match(markup, /Cliente A/);
+    assert.match(markup, /Carlos Lima/);
+    assert.match(markup, /Em viagem/);
     assert.doesNotMatch(markup, /08:00/);
   });
 
@@ -68,14 +73,16 @@ describe("CargaIbcCard", () => {
     assert.doesNotMatch(markup, /08:00/);
   });
 
-  it("shows the same heading and chips for em-viagem", () => {
+  it("shows saída badge and next-step action for em-viagem", () => {
     const markup = renderCard(
       React.createElement(CargaIbcCard, { variant: "em-viagem", item: itemEmViagem() }),
     );
 
     assert.match(markup, />Teste IBC</);
-    assert.match(markup, /Saída prevista:/);
-    assert.match(markup, />20\/11\/2026</);
-    assert.match(markup, /Expedida em/);
+    assert.match(markup, /Saiu /);
+    assert.match(markup, /Entrada no pátio/);
+    assert.match(markup, /#1021/);
+    assert.match(markup, /Cliente A/);
+    assert.doesNotMatch(markup, /Ver detalhe/);
   });
 });

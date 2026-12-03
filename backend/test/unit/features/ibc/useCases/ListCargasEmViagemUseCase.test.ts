@@ -53,6 +53,7 @@ const carga = (overrides: Partial<CargaEmViagem> = {}): CargaEmViagem => ({
     fechadoPorId: "almox-1",
     fechadoEm: new Date("2026-10-03T15:00:00.000Z"),
   },
+  pedidosFechados: [],
   ...overrides,
 });
 

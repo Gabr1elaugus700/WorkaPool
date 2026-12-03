@@ -48,6 +48,7 @@ const buildCargaPendente = (
   previsaoSaida: new Date("2026-08-25T10:00:00.000Z"),
   pedidosIbc: [buildPedidoIbc("1120")],
   alocacoes: [],
+  pedidosFechados: [],
   ...overrides,
 });
 
@@ -101,6 +102,8 @@ describe("ListCargasExpedicaoUseCase", () => {
     assert.strictEqual(item.quantidadeEsperadaTotal, 3);
     assert.strictEqual(item.temExpedicao, false);
     assert.strictEqual(item.podeFecharExpedicao, false);
+    assert.strictEqual(item.quantidadePedidos, 1);
+    assert.deepEqual(item.clientes, [{ cliente: "Cliente", codCli: "C1" }]);
     assert.ok(!("semIbc" in item));
   });
 

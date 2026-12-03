@@ -19,6 +19,7 @@ describe("EXPEDICAO_IBC_SECTIONS", () => {
       const tone = expedicaoIbcStationTone[section.id];
       assert.ok(tone.label);
       assert.ok(tone.stripeClass);
+      assert.ok(tone.borderClass);
       assert.ok(tone.badgeClass);
     }
   });

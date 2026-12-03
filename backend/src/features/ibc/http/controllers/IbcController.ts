@@ -10,6 +10,10 @@ import { RemoveAlocacaoIbcUseCase } from "../../useCases/RemoveAlocacaoIbc.use-c
 import { FecharExpedicaoIbcUseCase } from "../../useCases/FecharExpedicaoIbc.use-case";
 import { ListCargasExpedicaoUseCase } from "../../useCases/ListCargasExpedicao.use-case";
 import { ListCargasEmViagemUseCase } from "../../useCases/ListCargasEmViagem.use-case";
+import { ListCargasAguardandoEntradaPatioUseCase } from "../../useCases/ListCargasAguardandoEntradaPatio.use-case";
+import { IbcExpedicaoRepository } from "../../repositories/IbcExpedicaoRepository";
+import { IbcEntradaPatioRepository } from "../../repositories/IbcEntradaPatioRepository";
+import { actor } from "./ibcControllerHelpers";
 import { GetRelatorioViagemUseCase } from "../../useCases/GetRelatorioViagem.use-case";
 import { GetCargaExpedicaoDetailUseCase } from "../../useCases/GetCargaExpedicaoDetail.use-case";
 import { ListContainersCargaUseCase } from "../../useCases/ListContainersCarga.use-case";
@@ -230,6 +234,22 @@ export class IbcController {
       return res.status(200).json(result);
     } catch (err: unknown) {
       return respondAppError(res, err, "Erro ao listar cargas IBC em viagem");
+    }
+  }
+
+  static async listCargasAguardandoEntrada(
+    req: Request,
+    res: Response,
+  ): Promise<Response> {
+    try {
+      const useCase = new ListCargasAguardandoEntradaPatioUseCase(
+        new IbcExpedicaoRepository(),
+        new IbcEntradaPatioRepository(),
+      );
+      const result = await useCase.execute(actor(req).actorRole);
+      return res.status(200).json(result);
+    } catch (err: unknown) {
+      return respondAppError(res, err, "Erro ao listar cargas aguardando entrada no pátio");
     }
   }
 

@@ -199,6 +199,13 @@ router.get(
 );
 
 router.get(
+  "/expedicoes/aguardando-entrada",
+  authMiddleware,
+  requireRoles(ibcWriteRoles),
+  IbcController.listCargasAguardandoEntrada,
+);
+
+router.get(
   "/expedicoes/:codCar/relatorio-viagem",
   authMiddleware,
   requireRoles(ibcWriteRoles),

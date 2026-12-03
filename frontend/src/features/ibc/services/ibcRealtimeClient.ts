@@ -3,10 +3,12 @@ import type { IbcRealtimeNotification } from "../types/ibcExpedicao.types";
 
 export const IBC_CARGAS_EXPEDICAO_QUERY_KEY = ["ibc", "cargas-expedicao"] as const;
 export const IBC_CARGAS_EM_VIAGEM_QUERY_KEY = ["ibc", "cargas-em-viagem"] as const;
+export const IBC_CARGAS_AGUARDANDO_ENTRADA_QUERY_KEY = ["ibc", "cargas-aguardando-entrada"] as const;
 
 const IBC_EXPEDICAO_LIST_QUERY_KEYS = [
   IBC_CARGAS_EXPEDICAO_QUERY_KEY,
   IBC_CARGAS_EM_VIAGEM_QUERY_KEY,
+  IBC_CARGAS_AGUARDANDO_ENTRADA_QUERY_KEY,
 ] as const;
 const DEFAULT_DEBOUNCE_MS = 250;
 const DEFAULT_RECONNECT_DELAY_MS = 1000;
