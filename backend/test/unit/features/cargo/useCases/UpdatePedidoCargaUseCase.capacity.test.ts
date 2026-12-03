@@ -7,6 +7,7 @@ import {
 } from "../../../../../src/features/cargo/entities/Carga";
 import { cargoCapacityWeight } from "../../../../../src/features/cargo/services/cargoCapacityWeight";
 import { UpdatePedidoCargaUseCase } from "../../../../../src/features/cargo/useCases/UpdatePedidoCarga.use-case";
+import { MemoryLogMovimentacaoCarga } from "../../../../helpers/MemoryLogMovimentacaoCarga";
 import { AppError } from "../../../../../src/utils/AppError";
 import { PedidoRaw } from "../../../../../src/features/pedidos/types/PedidoRaw";
 import { FakeSapiens } from "../../../../helpers/FakeSapiens";
@@ -29,6 +30,13 @@ const buildRow = (overrides: Partial<PedidoRaw> = {}): PedidoRaw => ({
   SITCAR: "",
   QTD_ORI_PED: 1,
   ...overrides,
+});
+
+const logSilencioso = new MemoryLogMovimentacaoCarga();
+
+const ator = (role: Role) => ({
+  usuarioId: "6d2f1a0e-7b3c-4d5e-8f90-1a2b3c4d5e6f",
+  role,
 });
 
 describe("UpdatePedidoCargaUseCase capacity by Role", () => {
@@ -83,10 +91,14 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       ],
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
     await assert.rejects(
-      () => useCase.execute(3003, 10, 2, Role.VENDAS),
+      () => useCase.execute(3003, 10, 2, ator(Role.VENDAS)),
       (error: unknown) => {
         assert.ok(error instanceof AppError);
         assert.strictEqual(error.code, "CARGO_CAPACIDADE_EXCEDIDA");
@@ -130,10 +142,14 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       situacoes: { 3003: 4 },
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
     await assert.rejects(
-      () => useCase.execute(3003, 15, 2, Role.LOGISTICA),
+      () => useCase.execute(3003, 15, 2, ator(Role.LOGISTICA)),
       (error: unknown) => {
         assert.ok(error instanceof AppError);
         assert.strictEqual(error.code, "CARGO_PEDIDO_NAO_CONFIRMADO");
@@ -199,9 +215,13 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       situacoes: { 3003: 1 },
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
-    await useCase.execute(3003, 11, 2, Role.VENDAS);
+    await useCase.execute(3003, 11, 2, ator(Role.VENDAS));
 
     const pedidosNaCarga = await fakeSapiens.getPedidosByCarga(11);
     assert.equal(
@@ -303,9 +323,13 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       ],
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
-    await useCase.execute(3003, 12, 2, Role.LOGISTICA);
+    await useCase.execute(3003, 12, 2, ator(Role.LOGISTICA));
 
     const pedidosNaCarga = await fakeSapiens.getPedidosByCarga(12);
     assert.equal(
@@ -344,9 +368,13 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       ],
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
-    await useCase.execute(3003, 0, 0, Role.VENDAS);
+    await useCase.execute(3003, 0, 0, ator(Role.VENDAS));
 
     const pedidosNaCarga = await fakeSapiens.getPedidosByCarga(13);
     assert.equal(
@@ -394,10 +422,14 @@ describe("UpdatePedidoCargaUseCase capacity by Role", () => {
       ],
     });
 
-    const useCase = new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens);
+    const useCase = new UpdatePedidoCargaUseCase(
+      fakeSapiens,
+      fakeSapiens,
+      logSilencioso,
+    );
 
     await assert.rejects(
-      () => useCase.execute(3003, 14, 2, Role.VENDAS),
+      () => useCase.execute(3003, 14, 2, ator(Role.VENDAS)),
       (error: unknown) => {
         assert.ok(error instanceof AppError);
         assert.strictEqual(error.code, "CARGO_CAPACIDADE_EXCEDIDA");

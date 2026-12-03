@@ -7,6 +7,7 @@ import { HistoricoPesoPedido } from '../entities/HistoricoPesoPedido';
 import {
   IPedidosRepository,
   PedidoStageSnapshot,
+  VinculoPedidoCarga,
 } from './IPedidosRepository';
 import { AppError } from '../../../utils/AppError';
 import {
@@ -14,7 +15,7 @@ import {
   QUERY_GET_PEDIDO_WEIGHT,
   QUERY_GET_PEDIDOS_BY_CARGA,
   QUERY_GET_PEDIDOS_STAGE_BY_CARGA,
-  QUERY_GET_PEDIDO_SITUACAO,
+  QUERY_GET_VINCULO_PEDIDO,
 } from '../queries/pedidosQueries';
 
 /**
@@ -99,25 +100,33 @@ export class PedidosRepository implements IPedidosRepository {
   async getPedidoSituacaoSapiens(
     numPed: number,
   ): Promise<{ numPed: number; sitPed: number }> {
+    const vinculo = await this.getVinculoPedido(numPed);
+    return { numPed: vinculo.numPed, sitPed: vinculo.sitPed };
+  }
+
+  async getVinculoPedido(numPed: number): Promise<VinculoPedidoCarga> {
     await sqlPoolConnect;
 
     const result = await sqlPool
       .request()
       .input('numPed', numPed)
-      .query(QUERY_GET_PEDIDO_SITUACAO);
+      .query(QUERY_GET_VINCULO_PEDIDO);
 
     if (result.recordset.length === 0) {
       throw new AppError({
         message: `Pedido ${numPed} não encontrado.`,
         statusCode: 404,
         code: 'PEDIDOS_NOT_FOUND',
-        details: { numPed, source: 'getPedidoSituacaoSapiens' },
+        details: { numPed, source: 'getVinculoPedido' },
       });
     }
 
+    const row = result.recordset[0];
     return {
-      numPed: Number(result.recordset[0].NUM_PED),
-      sitPed: Number(result.recordset[0].SIT_PED),
+      numPed: Number(row.NUM_PED),
+      codCar: Number(row.CODCAR),
+      posCar: Number(row.POSCAR),
+      sitPed: Number(row.SIT_PED),
     };
   }
 

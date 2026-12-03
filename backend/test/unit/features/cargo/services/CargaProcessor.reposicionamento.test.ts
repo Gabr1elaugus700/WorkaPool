@@ -1,6 +1,7 @@
 import { describe, it, mock, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { CargaProcessor } from '../../../../../src/features/cargo/services/CargaProcessor';
+import { MemoryLogMovimentacaoCarga } from '../../../../helpers/MemoryLogMovimentacaoCarga';
 import { Carga, SituacaoCarga } from '../../../../../src/features/cargo/entities/Carga';
 import { Pedido } from '../../../../../src/features/cargo/entities/Pedido';
 import { ICargoRepository } from '../../../../../src/features/cargo/repositories/ICargoRepository';
@@ -30,6 +31,8 @@ const buildPedido = (numPed: string, poscar: number | null = null): Pedido =>
     codCar: 10,
     poscar,
   });
+
+const logSilencioso = new MemoryLogMovimentacaoCarga();
 
 describe('CargaProcessor.processarMudancasPesoPedidos', () => {
   after(async () => {
@@ -90,6 +93,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -150,6 +154,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -206,6 +211,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -262,6 +268,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -316,6 +323,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -387,6 +395,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act
@@ -438,6 +447,7 @@ describe('CargaProcessor.processarMudancasPesoPedidos', () => {
         cargoRepository,
         pesoCargaCalculator,
         pedidoService,
+        logSilencioso,
       );
 
       // Act

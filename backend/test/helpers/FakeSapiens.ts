@@ -13,7 +13,10 @@ import { mapRawToPedidos } from '../../src/features/pedidos/mappers/PedidoMapper
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
 import { PedidoRaw } from '../../src/features/pedidos/types/PedidoRaw';
-import { PedidoStageSnapshot } from '../../src/features/pedidos/repositories/IPedidosRepository';
+import {
+  PedidoStageSnapshot,
+  VinculoPedidoCarga,
+} from '../../src/features/pedidos/repositories/IPedidosRepository';
 
 interface FakeSapiensSeed {
   cargas: Carga[];
@@ -132,6 +135,21 @@ export class FakeSapiens implements ICargoRepository, IPedidosRepository {
     }
 
     return { numPed, sitPed: this.getSitPed(pedido) };
+  }
+
+  async getVinculoPedido(numPed: number): Promise<VinculoPedidoCarga> {
+    const pedido = this.rows.find((row) => Number(row.NUM_PED) === numPed);
+
+    if (!pedido) {
+      throw new Error(`Pedido ${numPed} não encontrado no FakeSapiens`);
+    }
+
+    return {
+      numPed,
+      codCar: Number(pedido.CODCAR) || 0,
+      posCar: Number(pedido.POSCAR) || 0,
+      sitPed: this.getSitPed(pedido),
+    };
   }
 
   async createHistoricoPeso(

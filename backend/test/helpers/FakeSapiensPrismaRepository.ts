@@ -1,7 +1,10 @@
 import { HistoricoPesoPedido } from '../../src/features/pedidos/entities/HistoricoPesoPedido';
 import { IPedidosRepository } from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { PedidoCargo } from '../../src/features/pedidos/types/PedidoCargo.types';
-import { PedidoStageSnapshot } from '../../src/features/pedidos/repositories/IPedidosRepository';
+import {
+  PedidoStageSnapshot,
+  VinculoPedidoCarga,
+} from '../../src/features/pedidos/repositories/IPedidosRepository';
 import { FakeSapiens } from './FakeSapiens';
 
 type HistoricoPesoRepository = Pick<
@@ -37,6 +40,10 @@ export class FakeSapiensPrismaRepository implements IPedidosRepository {
     numPed: number,
   ): Promise<{ numPed: number; sitPed: number }> {
     return this.fakeSapiens.getPedidoSituacaoSapiens(numPed);
+  }
+
+  getVinculoPedido(numPed: number): Promise<VinculoPedidoCarga> {
+    return this.fakeSapiens.getVinculoPedido(numPed);
   }
 
   createHistoricoPeso(

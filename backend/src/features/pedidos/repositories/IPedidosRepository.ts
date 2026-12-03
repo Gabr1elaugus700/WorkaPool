@@ -5,6 +5,13 @@ export type PedidoStageSnapshot = {
   numPed: number; peso: number; codCar: number; posCar: number; sitPed: number;
 };
 
+export type VinculoPedidoCarga = {
+  numPed: number;
+  codCar: number;
+  posCar: number;
+  sitPed: number;
+};
+
 /**
  * Contrato para operações relacionadas a pedidos.
  * Abstrai acesso ao ERP Sapiens e persistência de histórico.
@@ -41,6 +48,12 @@ export interface IPedidosRepository {
   getPedidoSituacaoSapiens(
     numPed: number,
   ): Promise<{ numPed: number; sitPed: number }>;
+
+  /**
+   * Vínculo atual do pedido na carga, antes de uma movimentação.
+   * @param numPed - Número do pedido
+   */
+  getVinculoPedido(numPed: number): Promise<VinculoPedidoCarga>;
 
   /**
    * Cria registro de histórico de peso para um pedido em uma carga.

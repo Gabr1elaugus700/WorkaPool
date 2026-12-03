@@ -10,6 +10,7 @@ import {
 } from "../../../../../src/features/cargo/entities/Carga";
 import { CargoController } from "../../../../../src/features/cargo/http/controllers/CargoController";
 import { UpdatePedidoCargaUseCase } from "../../../../../src/features/cargo/useCases/UpdatePedidoCarga.use-case";
+import { MemoryLogMovimentacaoCarga } from "../../../../helpers/MemoryLogMovimentacaoCarga";
 import { PedidoRaw } from "../../../../../src/features/pedidos/types/PedidoRaw";
 import {
   authMiddleware,
@@ -93,12 +94,15 @@ function createOverCapacityFake(): FakeSapiens {
   });
 }
 
+const logSilencioso = new MemoryLogMovimentacaoCarga();
+
 function createApp(fakeSapiens: FakeSapiens): Express {
   const app = express();
   app.use(express.json());
 
   const handler = CargoController.createUpdatePedidoCargaHandler({
-    createUseCase: () => new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens),
+    createUseCase: () =>
+      new UpdatePedidoCargaUseCase(fakeSapiens, fakeSapiens, logSilencioso),
   });
 
   app.put(

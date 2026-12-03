@@ -118,8 +118,12 @@ export const QUERY_GET_PEDIDOS_STAGE_BY_CARGA = `
 /**
  * Query para buscar situação de pedido no Sapiens.
  */
-export const QUERY_GET_PEDIDO_SITUACAO = `
-  SELECT numped AS [NUM_PED], sitped AS [SIT_PED]
+/** Vínculo atual do pedido: situação, carga e posição. */
+export const QUERY_GET_VINCULO_PEDIDO = `
+  SELECT numped AS [NUM_PED],
+         sitped AS [SIT_PED],
+         ISNULL(CAST(usu_codcar AS INT), 0) AS [CODCAR],
+         ISNULL(CAST(usu_poscar AS INT), 0) AS [POSCAR]
   FROM e120ped
   WHERE numped = @numPed
 `;
