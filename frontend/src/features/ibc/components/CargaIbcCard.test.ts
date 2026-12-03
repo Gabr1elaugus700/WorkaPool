@@ -4,7 +4,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import CargaIbcCard from "./CargaIbcCard";
-import type { CargaEmViagemListItemDTO, CargaExpedicaoListItemDTO } from "../types/ibcExpedicao.types";
+import type {
+  CargaAguardandoEntradaListItemDTO,
+  CargaEmViagemListItemDTO,
+  CargaExpedicaoListItemDTO,
+} from "../types/ibcExpedicao.types";
 
 function itemAguardando(overrides?: Partial<CargaExpedicaoListItemDTO>): CargaExpedicaoListItemDTO {
   return {
@@ -36,6 +40,28 @@ function itemEmViagem(): CargaEmViagemListItemDTO {
     quantidadeIbcsEmViagem: 1,
     clientes: [{ cliente: "Cliente A", codCli: "1" }],
     linhas: [{ numPed: "1021", cliente: "Cliente A", quantidadeIbcs: 1, vendedor: null }],
+  };
+}
+
+function itemEntrada(): CargaAguardandoEntradaListItemDTO {
+  return {
+    codCar: 384,
+    destino: "Teste - Dezembro",
+    situacao: "FECHADA",
+    previsaoSaida: "2026-12-05T00:00:00.000Z",
+    viagemFechadaEm: "2026-12-01T18:40:00.000Z",
+    quantidadeIbcs: 1,
+    entradas: [
+      {
+        id: "entrada-1",
+        ibcId: "ibc-1",
+        identificador: "HMH00008",
+        origem: "RETORNO",
+        abertoEm: "2026-12-01T19:00:00.000Z",
+        motivoInaptidao: "AGUARDANDO_INSPECAO",
+        checklists: [{ checklistModeloId: "ck-1", nome: "Entrada", inspecionada: false }],
+      },
+    ],
   };
 }
 
@@ -90,5 +116,24 @@ describe("CargaIbcCard", () => {
     assert.match(markup, /#1021/);
     assert.match(markup, /Cliente A/);
     assert.doesNotMatch(markup, /Ver detalhe/);
+  });
+
+  it("lists returned containers for entrada without pedido rows", () => {
+    const markup = renderCard(
+      React.createElement(CargaIbcCard, { variant: "entrada", item: itemEntrada() }),
+    );
+
+    assert.match(markup, />Teste - Dezembro</);
+    assert.match(markup, /Carga 384/);
+    assert.match(markup, /Voltou /);
+    assert.match(markup, /1 IBC/);
+    assert.match(markup, /HMH00008/);
+    assert.match(markup, /Retorno/);
+    assert.match(markup, /Pendente/);
+    assert.match(markup, /aria-label="Dar entrada"/);
+    assert.match(markup, /aria-label="Voltar para a viagem"/);
+    assert.doesNotMatch(markup, /pedido/);
+    assert.doesNotMatch(markup, /#311552|#1021/);
+    assert.doesNotMatch(markup, /BORGES E GARCIA|Cliente A/);
   });
 });

@@ -178,12 +178,6 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
       },
       orderBy: [{ previsaoSaida: "asc" }, { codCar: "asc" }],
       include: {
-        pedidosIbc: true,
-        CargasFechadas: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: { pedidos: true },
-        },
         alocacoesIbc: {
           select: {
             ibcId: true,
@@ -223,10 +217,8 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
       return [
         {
           ...this.toCargaRef(carga),
-          pedidosIbc: carga.pedidosIbc.map((pedido) => this.toPedidoIbcSnapshot(pedido)),
           viagemFechadaEm,
           ibcIdsPendentes: [...ibcIds],
-          pedidosFechados: carga.CargasFechadas[0]?.pedidos ?? [],
         },
       ];
     });

@@ -19,6 +19,11 @@ import type {
   CargaExpedicaoListItemDTO,
   CargaKanbanLinhaDTO,
 } from "../types/ibcExpedicao.types";
+import type { EntradaPatioFilaItem } from "../types/ibcEntradaPatio.types";
+import {
+  entradaPatioOrigemLabel,
+  entradaProntaParaConcluir,
+} from "../utils/ibcEntradaPatio.utils";
 
 type Props =
   | { variant: "aguardando"; item: CargaExpedicaoListItemDTO }
@@ -84,6 +89,43 @@ function LinhasPedido({ linhas }: { linhas: readonly CargaKanbanLinhaDTO[] }) {
   );
 }
 
+function LinhasEntrada({ entradas }: { entradas: readonly EntradaPatioFilaItem[] }) {
+  if (entradas.length === 0) return null;
+
+  return (
+    <ul className="divide-y divide-border rounded-md border border-border bg-background">
+      {entradas.map((entrada) => {
+        const pronta = entradaProntaParaConcluir(entrada);
+        return (
+          <li
+            key={entrada.id}
+            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+          >
+            <div className="min-w-0 space-y-1.5">
+              <p className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
+                <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="truncate">{entrada.identificador}</span>
+              </p>
+              <Badge
+                variant="outline"
+                className="gap-1 border-border bg-secondary/60 font-medium text-secondary-foreground"
+              >
+                {entradaPatioOrigemLabel[entrada.origem]}
+              </Badge>
+            </div>
+            <Badge
+              variant={pronta ? "default" : "secondary"}
+              className="shrink-0 font-medium"
+            >
+              {pronta ? "Pronto" : "Pendente"}
+            </Badge>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Avancar({ to, label }: { to: string; label: string }) {
   return (
     <Button
@@ -122,7 +164,9 @@ export default function CargaIbcCard(props: Props) {
   const dataBadge =
     props.variant === "em-viagem"
       ? `Saiu ${formatIsoDayMonthTimeLabel(props.item.fechadoEm)}`
-      : formatIsoDateLabel(props.item.previsaoSaida.slice(0, 10));
+      : props.variant === "entrada"
+        ? `Voltou ${formatIsoDayMonthTimeLabel(props.item.viagemFechadaEm)}`
+        : formatIsoDateLabel(props.item.previsaoSaida.slice(0, 10));
 
   const avancar =
     props.variant === "aguardando" ? (
@@ -162,13 +206,19 @@ export default function CargaIbcCard(props: Props) {
 
       <div className="flex flex-wrap gap-2">
         <MetaBadge icon={Calendar}>{dataBadge}</MetaBadge>
-        <MetaBadge icon={ClipboardList}>
-          {formatCount(item.quantidadePedidos, "pedido", "pedidos")}
-        </MetaBadge>
+        {props.variant !== "entrada" ? (
+          <MetaBadge icon={ClipboardList}>
+            {formatCount(props.item.quantidadePedidos, "pedido", "pedidos")}
+          </MetaBadge>
+        ) : null}
         <MetaBadge icon={Package}>{formatCount(totalIbcs, "IBC", "IBCs")}</MetaBadge>
       </div>
 
-      <LinhasPedido linhas={item.linhas} />
+      {props.variant === "entrada" ? (
+        <LinhasEntrada entradas={props.item.entradas} />
+      ) : (
+        <LinhasPedido linhas={props.item.linhas} />
+      )}
     </article>
   );
 }

@@ -2,12 +2,6 @@ import type { Role } from "@prisma/client";
 import { assertCanOperarEntradaPatio } from "../permissions/assertCanOperarEntradaPatio";
 import { IIbcEntradaPatioRepository } from "../repositories/IIbcEntradaPatioRepository";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
-import { isPedidoIbcElegivel } from "../services/isPedidoIbcElegivel";
-import {
-  ClienteDaCarga,
-  listClientesEmOrdemEntrega,
-} from "../services/listClientesEmOrdemEntrega";
-import { LinhaKanbanCarga, linhasKanbanCarga } from "../services/linhasKanbanCarga";
 import { EntradaPatioFilaItem } from "../types/IbcEntradaPatio.types";
 
 export type CargaAguardandoEntradaListaItem = {
@@ -16,10 +10,7 @@ export type CargaAguardandoEntradaListaItem = {
   situacao: string;
   previsaoSaida: Date;
   viagemFechadaEm: Date;
-  quantidadePedidos: number;
   quantidadeIbcs: number;
-  clientes: ClienteDaCarga[];
-  linhas: LinhaKanbanCarga[];
   entradas: EntradaPatioFilaItem[];
 };
 
@@ -61,10 +52,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
             situacao: carga.situacao,
             previsaoSaida: carga.previsaoSaida,
             viagemFechadaEm: carga.viagemFechadaEm,
-            quantidadePedidos: carga.pedidosIbc.filter(isPedidoIbcElegivel).length,
             quantidadeIbcs: entradas.length,
-            clientes: listClientesEmOrdemEntrega(carga.pedidosIbc),
-            linhas: linhasKanbanCarga(carga.pedidosIbc, carga.pedidosFechados),
             entradas,
           },
         ];

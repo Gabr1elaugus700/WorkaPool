@@ -135,8 +135,6 @@ export type CargaEmViagem = CargaExpedicaoRef & {
 
 /** Viagem fechada com ao menos um IBC ainda na fila de entrada no pátio. */
 export type CargaAguardandoEntrada = CargaExpedicaoRef & {
-  pedidosIbc: CargaPedidoIbcSnapshot[];
   viagemFechadaEm: Date;
   ibcIdsPendentes: string[];
-  pedidosFechados: unknown;
 };

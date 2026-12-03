@@ -161,10 +161,7 @@ export type CargaAguardandoEntradaListItemDTO = {
   situacao: string;
   previsaoSaida: string;
   viagemFechadaEm: string;
-  quantidadePedidos: number;
   quantidadeIbcs: number;
-  clientes: CargaEmViagemClienteDTO[];
-  linhas: CargaKanbanLinhaDTO[];
   entradas: EntradaPatioFilaItem[];
 };
 
