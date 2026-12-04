@@ -35,7 +35,7 @@ export default function IbcProdutoConfigView() {
   return (
     <DefaultLayout>
       <div className="space-y-4">
-        <GestaoIbcHeader activeSection="produtos" userRole={user?.role} />
+        <GestaoIbcHeader />
         <p className="max-w-prose text-sm text-muted-foreground">
           Sigla e cor da placa por grupo do Sapiens. A linha Universal fica no topo e vale para o container lavado entre usos.
         </p>

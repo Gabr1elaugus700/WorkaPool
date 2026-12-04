@@ -15,6 +15,9 @@ export default function DefaultLayout({ children }: Props) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const { mainItems, adminItems, mobileItems, isActive, userName } = useVisibleNavItems();
+  const hasMobileSubmenu = mobileItems.some(
+    (item) => (item.submenu?.length ?? 0) > 0 && isActive(item.to),
+  );
 
   const handleLogout = () => {
     logout();
@@ -33,7 +36,9 @@ export default function DefaultLayout({ children }: Props) {
 
       <MobileBottomNav items={mobileItems} isActive={isActive} />
 
-      <main className="flex-1 container mx-auto p-4 pb-24 md:pb-4 ">{children}</main>
+      <main className={`flex-1 container mx-auto p-4 md:pb-4 ${hasMobileSubmenu ? "pb-36" : "pb-24"}`}>
+        {children}
+      </main>
 
       <Toaster richColors position="top-center" />
 

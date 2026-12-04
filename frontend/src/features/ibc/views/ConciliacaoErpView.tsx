@@ -1,6 +1,5 @@
 import { useSearchParams } from "react-router-dom";
 import DefaultLayout from "@/layout/DefaultLayout";
-import { useAuth } from "@/auth/AuthContext";
 import ConciliacaoErpLista from "../components/ConciliacaoErpLista";
 import ConciliacaoErpPainel from "../components/ConciliacaoErpPainel";
 import GestaoIbcHeader from "../components/GestaoIbcHeader";
@@ -11,7 +10,6 @@ import { conciliacaoErpApresentacao } from "../utils/conciliacaoErp.utils";
 import { toError } from "../utils/toError";
 
 export default function ConciliacaoErpView() {
-  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const bruto = searchParams.get("bucket");
   const bucket = conciliacaoErpApresentacao.isBucket(bruto) ? bruto : undefined;
@@ -27,7 +25,7 @@ export default function ConciliacaoErpView() {
   return (
     <DefaultLayout>
       <div className="space-y-6">
-        <GestaoIbcHeader activeSection="conciliacao" userRole={user?.role} />
+        <GestaoIbcHeader />
         <p className="max-w-prose text-sm text-muted-foreground">
           Saldo fiscal do ERP comparado aos IBCs vivos no WorkaPool. Somente leitura.
         </p>

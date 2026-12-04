@@ -45,7 +45,7 @@ export default function ChecklistsIbcView() {
   return (
     <DefaultLayout>
       <div className="space-y-4">
-        <GestaoIbcHeader activeSection="checklists" userRole={user?.role} />
+        <GestaoIbcHeader />
         <p className="max-w-prose text-sm text-muted-foreground">
           Cadastre os itens de inspeção e monte checklists nomeados com itens ordenados e notas
           mínimas. Item crítico vale em qualquer checklist.
