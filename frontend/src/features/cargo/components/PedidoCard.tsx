@@ -18,17 +18,23 @@ type Props = {
   compact?: boolean;
 };
 
-const statusStyles = {
-  mine: "border-green-400 bg-green-50",
-  other: "border-slate-900 bg-slate-50",
-  blocked: "border-red-400 bg-red-50",
-};
-
-const headerStyles = {
-  mine: "bg-green-400 text-white",
-  other: "bg-slate-900 text-white",
-  blocked: "bg-red-500 text-white",
-};
+const pedidoCardVisual = {
+  mine: {
+    shell: "border-green-800 bg-green-50",
+    header: "bg-green-800 text-white",
+    sellerChip: "bg-green-800 text-white",
+  },
+  other: {
+    shell: "border-slate-900 bg-slate-50",
+    header: "bg-slate-900 text-white",
+    sellerChip: "bg-slate-900 text-white",
+  },
+  blocked: {
+    shell: "border-red-800 bg-red-50",
+    header: "bg-red-800 text-white",
+    sellerChip: "bg-red-800 text-white",
+  },
+} as const;
 
 function canViewPedidoCompleto(
   codRepUsuarioLogado: number,
@@ -86,13 +92,13 @@ export default function PedidoCard({
     <div
       ref={setNodeRef}
       style={style}
-      className={`rounded-lg border-2 ${statusStyles[status]} transition-shadow ${
+      className={`rounded-lg border-2 ${pedidoCardVisual[status].shell} transition-shadow ${
         isDragging ? "shadow-xl opacity-80" : "shadow-sm"
       } ${!effectivelyDraggable ? "cursor-not-allowed opacity-70" : "cursor-grab active:cursor-grabbing"}`}
       {...(effectivelyDraggable ? { ...listeners, ...attributes } : {})}
     >
       <div
-        className={`flex items-center justify-center gap-1.5 rounded-t-md px-3 py-1.5 text-xs font-bold ${headerStyles[status]}`}
+        className={`flex items-center justify-center gap-1.5 rounded-t-md px-3 py-1.5 text-sm font-bold ${pedidoCardVisual[status].header}`}
       >
         {effectivelyDraggable && (
           <GripVertical className="h-3.5 w-3.5 opacity-70" />
@@ -119,13 +125,17 @@ export default function PedidoCard({
           </div>
         ) : (
           <>
-            <p className="truncate font-medium text-foreground">
-              {pedido.cliente}{" "}
+            <p className="truncate text-sm font-semibold text-slate-950">
+              {pedido.cliente}
             </p>
-            <p className="text-muted-foreground">
-              Vendedor:{" "}
-              <span className="font-semibold text-foreground">
-                {pedido.vendedor}
+            <p>
+              <span
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${pedidoCardVisual[status].sellerChip}`}
+                title={pedido.vendedor}
+              >
+                <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="shrink-0 font-medium">Vendedor</span>
+                <span className="min-w-0 truncate font-bold">{pedido.vendedor}</span>
               </span>
             </p>
             <p className="text-muted-foreground">
