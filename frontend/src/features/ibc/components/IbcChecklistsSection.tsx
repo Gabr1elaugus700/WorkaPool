@@ -9,6 +9,7 @@ import type {
   UpdateIbcChecklistInput,
 } from "../types/ibcChecklist.types";
 import type { IbcChecklistForm as FormState } from "../utils/ibcChecklist.utils";
+import { formatNotaInspecao } from "../utils/ibcInspecao.utils";
 import IbcChecklistForm from "./IbcChecklistForm";
 
 type Props = {
@@ -21,10 +22,23 @@ type Props = {
 };
 
 const NOVO: FormState = { nome: "", notaMinimaCritico: "", mediaMinima: "", itensIds: [] };
-const formatNota = (nota: number | null) => (nota === null ? "—" : nota.toLocaleString("pt-BR"));
 const notaToInput = (nota: number | null) => (nota === null ? "" : String(nota).replace(".", ","));
 
-export default function IbcChecklistsSection({ checklists, catalogo, saving, onLoad, onCreate, onUpdate }: Props) {
+function resumoNotas(checklist: IbcChecklistSummaryDTO): string {
+  if (checklist.notaMinimaCritico === null && checklist.mediaMinima === null) {
+    return "sem itens numéricos";
+  }
+  return `crítico ≥ ${formatNotaInspecao(checklist.notaMinimaCritico)} · média ≥ ${formatNotaInspecao(checklist.mediaMinima)}`;
+}
+
+export default function IbcChecklistsSection({
+  checklists,
+  catalogo,
+  saving,
+  onLoad,
+  onCreate,
+  onUpdate,
+}: Props) {
   const [editing, setEditing] = useState<{ id: string | null; form: FormState } | null>(null);
 
   const editar = async (id: string) => {
@@ -42,59 +56,76 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
   };
 
   return (
-    <div className="space-y-4">
-      {editing ? (
-        <IbcChecklistForm
-          key={editing.id ?? "novo"}
-          initial={editing.form}
-          catalogo={catalogo}
-          saving={saving}
-          onCancel={() => setEditing(null)}
-          onSubmit={async (payload) => {
-            await (editing.id ? onUpdate(editing.id, payload) : onCreate(payload));
-            setEditing(null);
-          }}
-        />
-      ) : (
-        <Button type="button" onClick={() => setEditing({ id: null, form: NOVO })}>
-          Novo checklist
-        </Button>
-      )}
+    <section className="flex min-h-[28rem] flex-col rounded-lg border border-border bg-card">
+      <header className="flex items-center justify-between gap-2 border-b border-border p-4">
+        <h2 className="text-sm font-semibold tracking-tight">Montar checklist</h2>
+        {editing ? null : (
+          <Button type="button" size="sm" onClick={() => setEditing({ id: null, form: NOVO })}>
+            Novo checklist
+          </Button>
+        )}
+      </header>
 
-      {checklists.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum checklist cadastrado.</p>
-      ) : (
-        <ul className="divide-y divide-border">
-          {checklists.map((checklist) => (
-            <li key={checklist.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-medium">{checklist.nome}</span>
-                {!checklist.ativo ? <Badge variant="outline" className="text-[10px]">Inativo</Badge> : null}
-                <span className="text-muted-foreground">
-                  {checklist.totalItens} itens
-                  {checklist.notaMinimaCritico === null && checklist.mediaMinima === null
-                    ? " · sem itens numéricos"
-                    : ` · crítico ≥ ${formatNota(checklist.notaMinimaCritico)} · média ≥ ${formatNota(checklist.mediaMinima)}`}
-                </span>
-              </div>
-              <div className="flex gap-1">
-                <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => void editar(checklist.id)}>
-                  Editar
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={saving}
-                  onClick={() => void onUpdate(checklist.id, { ativo: !checklist.ativo }).catch(() => undefined)}
-                >
-                  {checklist.ativo ? "Desativar" : "Ativar"}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        {editing ? (
+          <IbcChecklistForm
+            key={editing.id ?? "novo"}
+            initial={editing.form}
+            catalogo={catalogo}
+            saving={saving}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (payload) => {
+              await (editing.id ? onUpdate(editing.id, payload) : onCreate(payload));
+              setEditing(null);
+            }}
+          />
+        ) : null}
+
+        {checklists.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhum checklist cadastrado.</p>
+        ) : (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {checklists.map((checklist) => (
+              <li
+                key={checklist.id}
+                className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                  <span className="font-medium">{checklist.nome}</span>
+                  {!checklist.ativo ? (
+                    <Badge variant="outline" className="text-[10px]">
+                      Inativo
+                    </Badge>
+                  ) : null}
+                  <span className="text-muted-foreground">
+                    {checklist.totalItens} itens · {resumoNotas(checklist)}
+                  </span>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => void editar(checklist.id)}
+                  >
+                    Editar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={saving}
+                    onClick={() => void onUpdate(checklist.id, { ativo: !checklist.ativo }).catch(() => undefined)}
+                  >
+                    {checklist.ativo ? "Desativar" : "Ativar"}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }
