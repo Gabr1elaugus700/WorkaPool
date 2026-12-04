@@ -58,9 +58,7 @@ export default function IbcChecklistCatalogoPanel({
       <header className="space-y-3 border-b border-border p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold tracking-tight">Catálogo de itens</h2>
-          <Badge variant="secondary" className="rounded-sm">
-            {filtrados.length}
-          </Badge>
+          <Badge variant="secondary" className="rounded-sm">{filtrados.length}</Badge>
         </div>
         <IbcChecklistItemForm
           key={editing?.id ?? "novo"}

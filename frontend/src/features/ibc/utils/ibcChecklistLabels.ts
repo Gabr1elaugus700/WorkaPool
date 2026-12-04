@@ -1,7 +1,4 @@
-import type {
-  IbcChecklistItemDTO,
-  IbcChecklistItemRespostaEsperada,
-} from "../types/ibcChecklist.types";
+import type { IbcChecklistItemDTO, IbcChecklistItemRespostaEsperada } from "../types/ibcChecklist.types";
 
 export function labelRespostaSimNao(valor: IbcChecklistItemRespostaEsperada): string {
   return valor === "SIM" ? "Sim" : "Não";
@@ -16,7 +13,6 @@ export function labelTipoChecklistItem(tipo: IbcChecklistItemDTO["tipo"]): strin
   return tipo === "SIM_NAO" ? "Sim/não" : "Numérico";
 }
 
-/** Resumo operacional da regra do item (catálogo / lista). */
 export function labelRegraChecklistItem(item: IbcChecklistItemDTO): string {
   if (item.tipo === "SIM_NAO") {
     const esperada = item.respostaEsperada ? labelRespostaSimNao(item.respostaEsperada) : "—";
