@@ -42,7 +42,9 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
   };
 
   return (
-    <div className="space-y-4">
+    <section className="flex min-h-[28rem] flex-col rounded-lg border border-border bg-card">
+      <h2 className="border-b border-border p-4 text-sm font-semibold tracking-tight">Montar checklist</h2>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
       {editing ? (
         <IbcChecklistForm
           key={editing.id ?? "novo"}
@@ -69,7 +71,7 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
             <li key={checklist.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{checklist.nome}</span>
-                {!checklist.ativo ? <Badge variant="outline" className="text-[10px]">Inativo</Badge> : null}
+                {!checklist.ativo ? <Badge variant="outline" className="rounded-sm text-[10px]">Inativo</Badge> : null}
                 <span className="text-muted-foreground">
                   {checklist.totalItens} itens
                   {checklist.notaMinimaCritico === null && checklist.mediaMinima === null
@@ -95,6 +97,7 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
           ))}
         </ul>
       )}
-    </div>
+      </div>
+    </section>
   );
 }
