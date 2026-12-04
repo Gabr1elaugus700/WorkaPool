@@ -104,6 +104,7 @@ describe("navItems.utils", () => {
     assert.equal(isNavPathActive("/crm", "/crmx"), false);
     assert.equal(isNavPathActive("/users", "/Users"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/containers"), true);
+    assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/produtos"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/checklists"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/conciliacao"), true);
     assert.equal(isNavPathActive("/controle-ibc", "/controle-ibc/emprestimos"), true);
@@ -111,6 +112,19 @@ describe("navItems.utils", () => {
     assert.equal(isNavPathActive("/expedicao-ibc", "/expedicao-ibc/10/fechar-viagem"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/controle-ibc"), false);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibcx"), false);
+  });
+
+  it("lists Gestão de IBC sections and hides Checklists from read-only roles", () => {
+    const admin = filterNavItems(NAV_ITEMS, "ADMIN", "main").find((item) => item.to === "/gestao-ibc");
+    assert.deepEqual(
+      admin?.submenu?.map((item) => item.label),
+      ["Containers", "Produtos", "Checklists", "Conciliação ERP"],
+    );
+    const logistica = filterNavItems(NAV_ITEMS, "LOGISTICA", "main").find((item) => item.to === "/gestao-ibc");
+    assert.deepEqual(
+      logistica?.submenu?.map((item) => item.label),
+      ["Containers", "Produtos", "Conciliação ERP"],
+    );
   });
 
   it("keeps the three IBC shortcuts on the mobile bar when the role can open them", () => {

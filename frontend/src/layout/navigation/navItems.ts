@@ -1,12 +1,15 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  Boxes,
   ClipboardList,
   Contact,
   Container,
   Home,
+  ListChecks,
   Package,
   PackageX,
   RefreshCw,
+  Scale,
   Truck,
   UserCog,
 } from "lucide-react";
@@ -18,8 +21,19 @@ import {
 import { IBC_EXPEDICAO_ROLES } from "@/features/ibc/utils/canAccessExpedicaoIbc";
 import { IBC_CADASTRO_VIEW_ROLES } from "@/features/ibc/utils/ibcCadastroPermissions";
 import { controleIbcSections } from "@/features/ibc/utils/controleIbcSections";
+import {
+  gestaoIbcSections,
+  type GestaoIbcSectionId,
+} from "@/features/ibc/utils/gestaoIbcSections";
 
 export type NavItemGroup = "main" | "admin";
+
+export type NavSubItem = {
+  label: string;
+  to: string;
+  icon?: LucideIcon;
+  allowedRoles?: readonly string[];
+};
 
 export type NavItem = {
   label: string;
@@ -29,6 +43,14 @@ export type NavItem = {
   group: NavItemGroup;
   allowedRoles?: readonly UserRole[];
   showOnMobile?: boolean;
+  submenu?: readonly NavSubItem[];
+};
+
+const gestaoIbcSubmenuIcons: Record<GestaoIbcSectionId, LucideIcon> = {
+  containers: Container,
+  produtos: Boxes,
+  checklists: ListChecks,
+  conciliacao: Scale,
 };
 
 export const HOME_NAV_ITEM: NavItem = {
@@ -83,6 +105,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     // União das abas: Containers e Conciliação (leitura) já incluem Checklists (escrita).
     allowedRoles: IBC_CADASTRO_VIEW_ROLES,
     showOnMobile: true,
+    submenu: gestaoIbcSections.tabs.map((tab) => ({
+      label: tab.label,
+      to: tab.to,
+      icon: gestaoIbcSubmenuIcons[tab.id],
+      allowedRoles: tab.allowedRoles,
+    })),
   },
   {
     label: "Controle IBC",

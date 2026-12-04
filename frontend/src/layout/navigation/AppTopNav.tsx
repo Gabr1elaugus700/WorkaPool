@@ -2,6 +2,7 @@ import { LogOut } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AdminNavMenu } from "./AdminNavMenu";
 import { NavItemLink } from "./NavItemLink";
+import { NavSubmenu } from "./NavSubmenu";
 import type { NavItem } from "./navItems";
 
 type AppTopNavProps = {
@@ -24,9 +25,13 @@ export function AppTopNav({ mainItems, adminItems, isActive, userName, onLogout 
         </Link>
 
         <nav aria-label="Navegação principal" className="flex flex-1 items-center gap-1">
-          {mainItems.map((item) => (
-            <NavItemLink key={item.to} item={item} isActive={isActive(item.to)} />
-          ))}
+          {mainItems.map((item) =>
+            item.submenu && item.submenu.length > 0 ? (
+              <NavSubmenu key={item.to} item={item} isActive={isActive} />
+            ) : (
+              <NavItemLink key={item.to} item={item} isActive={isActive(item.to)} />
+            ),
+          )}
         </nav>
 
         <div className="flex items-center gap-1">

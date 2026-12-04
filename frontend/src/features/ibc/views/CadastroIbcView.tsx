@@ -65,8 +65,6 @@ export default function CadastroIbcView() {
     <DefaultLayout>
       <div className="space-y-4">
         <GestaoIbcHeader
-          activeSection="containers"
-          userRole={user?.role}
           primaryAction={
             canWrite ? (
               <Button type="button" onClick={() => setPainel("novo")}>

@@ -33,6 +33,10 @@ describe("MobileBottomNav", () => {
     assert.match(html, /Gest\. IBC/);
     assert.match(html, /Ctrl\. IBC/);
     assert.match(html, /aria-current="page"/);
+    assert.match(html, /Containers/);
+    assert.match(html, /Produtos/);
+    assert.match(html, /Checklists/);
+    assert.match(html, /Conciliação ERP/);
     assert.doesNotMatch(html, /avisos-ibc|emprestimos-ibc|cadastro-ibc|conciliacao-ibc|checklists-ibc/);
   });
 });
