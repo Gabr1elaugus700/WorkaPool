@@ -1,6 +1,6 @@
 import { useDraggable } from "@dnd-kit/core";
 import { Pedido } from "../types/cargo.types";
-import { GripVertical, Lock, UserRound, Weight } from "lucide-react";
+import { FileText, GripVertical, Lock, UserRound, Weight } from "lucide-react";
 import formatWeight from "@/utils/formatWeight";
 
 const ADMIN_CODREP = 999;
@@ -98,9 +98,12 @@ export default function PedidoCard({
           <GripVertical className="h-3.5 w-3.5 opacity-70" />
         )}
         {isBlocked && !effectivelyDraggable && <Lock className="h-3.5 w-3.5" />}
-        
-        <span className="truncate ">
-          {pedido.cidade} {isOther ? null : `- ${pedido.numPed}`}
+
+        <span className="flex min-w-0 items-center gap-2">
+          <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">
+            {pedido.cidade} {isOther ? null : `- ${pedido.numPed}`}
+          </span>
         </span>
         
       </div>
