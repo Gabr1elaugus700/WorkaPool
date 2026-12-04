@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DndContext } from "@dnd-kit/core";
 
 import DefaultLayout from "@/layout/DefaultLayout";
@@ -28,6 +28,8 @@ export default function ControleDeCargas() {
     setCargas,
   } = useCargasManager(user?.role as UserRole, user?.codRep);
 
+  const [textoFiltro, setTextoFiltro] = useState("");
+
   useEffect(() => {
     carregar();
   }, [carregar]);
@@ -44,6 +46,8 @@ export default function ControleDeCargas() {
               loading={loading}
               userRole={user?.role as UserRole}
               codRepUsuarioLogado={user?.codRep}
+              textoFiltro={textoFiltro}
+              onTextoFiltroChange={setTextoFiltro}
             />
           </div>
 
@@ -52,6 +56,7 @@ export default function ControleDeCargas() {
             todasCargas={cargas}
             destinosFiltrados={destinosFiltrados}
             onFiltroChange={setDestinosFiltrados}
+            textoFiltro={textoFiltro}
             onNovaCarga={(nova) => setCargas((prev) => [...prev, nova])}
             onChangeSituacao={handleChangeSituacao}
             onUpdate={(cargaAtualizada) => {
