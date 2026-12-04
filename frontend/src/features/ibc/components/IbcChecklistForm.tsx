@@ -104,8 +104,16 @@ export default function IbcChecklistForm({ initial, catalogo, saving, onSubmit, 
           <li key={id} className="flex items-center gap-2 rounded border px-2 py-1 text-sm">
             <span className="w-5 text-muted-foreground">{index + 1}.</span>
             <span className="flex-1">{porId.get(id)?.descricao ?? id}</span>
-            {porId.get(id)?.critico ? <Badge variant="destructive" className="text-[10px]">Crítico</Badge> : null}
-            {porId.get(id)?.ativo === false ? <Badge variant="outline" className="text-[10px]">Inativo</Badge> : null}
+            {porId.get(id)?.critico ? (
+              <Badge variant="destructive" className="rounded-sm text-[10px]">
+                Crítico
+              </Badge>
+            ) : null}
+            {porId.get(id)?.ativo === false ? (
+              <Badge variant="outline" className="rounded-sm text-[10px]">
+                Inativo
+              </Badge>
+            ) : null}
             <Button type="button" variant="ghost" size="icon" aria-label="Subir" disabled={index === 0} onClick={() => setItens(moveItem(form.itensIds, index, "up"))}>
               <ArrowUp className="h-4 w-4" />
             </Button>

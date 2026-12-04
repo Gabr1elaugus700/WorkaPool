@@ -31,11 +31,11 @@ export default function IbcChecklistCatalogoLista({ itens, saving, onEdit, onTog
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
             {item.critico ? (
-              <Badge variant="destructive" className="text-[10px]">
+              <Badge variant="destructive" className="rounded-sm text-[10px]">
                 Crítico
               </Badge>
             ) : null}
-            <Badge variant="outline" className="text-[10px]">
+            <Badge variant="outline" className="rounded-sm text-[10px]">
               {item.ativo ? "Ativo" : "Inativo"}
             </Badge>
             <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => onEdit(item)}>

@@ -93,7 +93,7 @@ export default function IbcChecklistsSection({
                 <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
                   <span className="font-medium">{checklist.nome}</span>
                   {!checklist.ativo ? (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="rounded-sm text-[10px]">
                       Inativo
                     </Badge>
                   ) : null}
