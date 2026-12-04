@@ -20,18 +20,21 @@ type Props = {
 
 const pedidoCardVisual = {
   mine: {
-    shell: "border-green-800 bg-green-50",
-    header: "bg-green-800 text-white",
+    shell: "border-green-600 bg-green-50",
+    accent: "text-green-800",
+    identity: "border-green-700 bg-white text-slate-950",
     sellerChip: "bg-green-800 text-white",
   },
   other: {
-    shell: "border-slate-900 bg-slate-50",
-    header: "bg-slate-900 text-white",
+    shell: "border-slate-700 bg-slate-50",
+    accent: "text-slate-800",
+    identity: "border-slate-500 bg-white text-slate-950",
     sellerChip: "bg-slate-900 text-white",
   },
   blocked: {
-    shell: "border-red-800 bg-red-50",
-    header: "bg-red-800 text-white",
+    shell: "border-red-600 bg-red-50",
+    accent: "text-red-800",
+    identity: "border-red-700 bg-white text-slate-950",
     sellerChip: "bg-red-800 text-white",
   },
 } as const;
@@ -87,50 +90,71 @@ export default function PedidoCard({
   };
 
   const status = getStatus();
+  const visual = pedidoCardVisual[status];
+
+  const statusIcon = effectivelyDraggable ? (
+    <GripVertical className={`h-3.5 w-3.5 shrink-0 ${visual.accent}`} />
+  ) : isBlocked ? (
+    <Lock className={`h-3.5 w-3.5 shrink-0 ${visual.accent}`} />
+  ) : null;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      className={`rounded-lg border-2 ${pedidoCardVisual[status].shell} transition-shadow ${
+      className={`w-full min-w-0 max-w-full overflow-hidden rounded-lg border-2 p-2 ${visual.shell} transition-shadow ${
         isDragging ? "shadow-xl opacity-80" : "shadow-sm"
       } ${!effectivelyDraggable ? "cursor-not-allowed opacity-70" : "cursor-grab active:cursor-grabbing"}`}
       {...(effectivelyDraggable ? { ...listeners, ...attributes } : {})}
     >
-      <div
-        className={`flex items-center justify-center gap-1.5 rounded-t-md px-3 py-1.5 text-sm font-bold ${pedidoCardVisual[status].header}`}
-      >
-        {effectivelyDraggable && (
-          <GripVertical className="h-3.5 w-3.5 opacity-70" />
-        )}
-        {isBlocked && !effectivelyDraggable && <Lock className="h-3.5 w-3.5" />}
-        
-        <span className="truncate ">
-          {pedido.cidade} {isOther ? null : `- ${pedido.numPed}`}
-        </span>
-        
-      </div>
-
-      <div className="space-y-1 p-2.5 text-xs">
-        {isOther ? (
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <UserRound className="h-8 w-8 text-slate-600 opacity-60" />
-            <div className="text-slate-600">
-              <p className="font-bold text-dark ">{pedido.vendedor}</p>
-              <p className="flex items-center text-slate-600 text-sm gap-1">
-                <Weight className="h-3 w-3" />
+      {isOther ? (
+        <>
+          <div className="mb-1.5 flex min-w-0 items-center justify-center gap-1.5 text-sm font-bold text-slate-950">
+            {statusIcon}
+            <span className="min-w-0 truncate">{pedido.cidade}</span>
+          </div>
+          <div className="flex items-center gap-2 text-slate-600">
+            <UserRound className="h-8 w-8 shrink-0 opacity-60" />
+            <div className="min-w-0">
+              <p className="truncate font-bold text-slate-950">{pedido.vendedor}</p>
+              <p className="flex items-center gap-1 text-sm">
+                <Weight className="h-3 w-3 shrink-0" />
                 {formatWeight(pedido.peso)}
               </p>
             </div>
           </div>
-        ) : (
-          <>
-            <p className="truncate text-sm font-semibold text-slate-950">
-              {pedido.cliente}
-            </p>
+        </>
+      ) : (
+        <>
+          <div
+            className={`flex min-w-0 items-start gap-1.5 overflow-hidden rounded-md border px-2.5 py-2 ${visual.identity}`}
+          >
+            {statusIcon ? <span className="mt-0.5">{statusIcon}</span> : null}
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-baseline gap-1.5">
+                <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  {pedido.cidade}
+                </span>
+                <span className="shrink-0 text-slate-400" aria-hidden="true">
+                  -
+                </span>
+                <span className="shrink-0 text-base font-bold tabular-nums leading-none">
+                  {pedido.numPed}
+                </span>
+              </div>
+              <p
+                className="mt-1 line-clamp-2 break-words text-sm font-semibold leading-snug"
+                title={pedido.cliente}
+              >
+                {pedido.cliente}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-2 space-y-1 text-xs">
             <p>
               <span
-                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${pedidoCardVisual[status].sellerChip}`}
+                className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs ${visual.sellerChip}`}
                 title={pedido.vendedor}
               >
                 <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -149,16 +173,16 @@ export default function PedidoCard({
               produtos &&
               produtos.map((prod, idx) => (
                 <div key={idx} className="mt-1 border-t border-border pt-1">
-                  <p className="font-semibold text-foreground">{prod.nome}</p>
-                  <p className="text-muted-foreground">
+                  <p className="break-words font-semibold text-foreground">{prod.nome}</p>
+                  <p className="break-words text-muted-foreground">
                     Derivação: {prod.derivacao} • Peso:{" "}
                     {formatWeight(prod.peso)}
                   </p>
                 </div>
               ))}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
