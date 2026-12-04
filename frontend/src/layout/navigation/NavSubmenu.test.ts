@@ -27,10 +27,12 @@ describe("NavSubmenu", () => {
     );
 
     assert.match(html, /Gestão de IBC/);
+    assert.match(html, /<button[^>]*type="button"/);
     assert.match(html, /aria-haspopup="menu"/);
     assert.match(html, /aria-expanded="false"/);
     assert.match(html, /aria-label="Gestão de IBC"/);
-    assert.match(html, /href="\/gestao-ibc"/);
+    assert.match(html, /duration-200/);
+    assert.doesNotMatch(html, /href="\/gestao-ibc"/);
     assert.match(html, /href="\/gestao-ibc\/containers"/);
     assert.match(html, /href="\/gestao-ibc\/produtos"/);
     assert.match(html, /href="\/gestao-ibc\/checklists"/);
