@@ -16,6 +16,7 @@ type Props = {
   viewMode?: "full" | "summary";
   isDraggable?: boolean;
   compact?: boolean;
+  flat?: boolean;
 };
 
 const statusStyles = {
@@ -45,6 +46,7 @@ export default function PedidoCard({
   produtos,
   isDraggable = true,
   compact = false,
+  flat = false,
 }: Props) {
   const { attributes, listeners, setNodeRef, transform, isDragging } =
     useDraggable({
@@ -86,13 +88,27 @@ export default function PedidoCard({
     <div
       ref={setNodeRef}
       style={style}
-      className={`rounded-lg border-2 ${statusStyles[status]} transition-shadow ${
-        isDragging ? "shadow-xl opacity-80" : "shadow-sm"
-      } ${!effectivelyDraggable ? "cursor-not-allowed opacity-70" : "cursor-grab active:cursor-grabbing"}`}
+      className={`${
+        flat
+          ? `rounded-md border-l-4 ${statusStyles[status]}`
+          : `rounded-lg border-2 ${statusStyles[status]}`
+      } ${isDragging ? "shadow-xl opacity-80" : flat ? "" : "shadow-sm"} ${
+        !effectivelyDraggable ? "cursor-not-allowed opacity-70" : "cursor-grab active:cursor-grabbing"
+      }`}
       {...(effectivelyDraggable ? { ...listeners, ...attributes } : {})}
     >
       <div
-        className={`flex items-center justify-center gap-1.5 rounded-t-md px-3 py-1.5 text-xs font-bold ${headerStyles[status]}`}
+        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold ${
+          flat
+            ? `justify-start ${
+                status === "mine"
+                  ? "text-green-800"
+                  : status === "blocked"
+                    ? "text-red-700"
+                    : "text-slate-900"
+              }`
+            : `justify-center rounded-t-md ${headerStyles[status]}`
+        }`}
       >
         {effectivelyDraggable && (
           <GripVertical className="h-3.5 w-3.5 opacity-70" />

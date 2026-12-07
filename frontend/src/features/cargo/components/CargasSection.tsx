@@ -120,6 +120,7 @@ export default function CargasSection({
                     viewMode={viewMode}
                     isDraggable={isDraggable}
                     compact={!canSeeProdutosInCarga}
+                    flat
                     codRepUsuarioLogado={codRepUsuarioLogado || 999}
                   />
                 );

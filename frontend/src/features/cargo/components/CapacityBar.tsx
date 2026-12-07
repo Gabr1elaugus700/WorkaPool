@@ -17,7 +17,7 @@ export function CapacityBar({ usedKg, capacityKg }: CapacityBarProps) {
     : "bg-progress-bar";
 
   return (
-    <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-2">
+    <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Ocupacao da carga
