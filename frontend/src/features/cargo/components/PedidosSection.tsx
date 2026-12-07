@@ -1,15 +1,17 @@
-import { useState } from "react";
 import PedidoDropzone from "./PedidoDropzone";
 import PedidoCard from "./PedidoCard";
+import { FiltroPedidoOuCliente } from "./FiltroPedidoOuCliente";
 import { Pedido } from "../types/cargo.types";
 import { UserRole } from "../types/roles.types";
-import { filterPedidosByNumPed } from "../utils/filterPedidosByNumPed";
+import { pedidoCombinaComBusca } from "../utils/pedidoCombinaComBusca";
 
 type Props = {
   pedidos: Pedido[];
   loading: boolean;
   userRole?: UserRole;
   codRepUsuarioLogado?: number;
+  textoFiltro: string;
+  onTextoFiltroChange: (texto: string) => void;
 };
 
 /**
@@ -20,11 +22,22 @@ export default function PedidosSection({
   loading,
   userRole,
   codRepUsuarioLogado,
+  textoFiltro,
+  onTextoFiltroChange,
 }: Props) {
-  const [numeroPedido, setNumeroPedido] = useState("");
+  const filtro = (
+    <FiltroPedidoOuCliente
+      value={textoFiltro}
+      onTextoChange={onTextoFiltroChange}
+    />
+  );
 
   if (userRole === "ALMOX") {
-    return null;
+    return (
+      <div className="mb-4 w-full rounded-lg border-2 bg-card p-6 shadow">
+        {filtro}
+      </div>
+    );
   }
 
   if (loading) {
@@ -35,17 +48,16 @@ export default function PedidosSection({
     );
   }
 
-  const pedidosFiltrados = filterPedidosByNumPed(pedidos, numeroPedido);
-  const temCriterio = numeroPedido.replace(/\D/g, "").length > 0;
+  const pedidosFiltrados = pedidos.filter((pedido) =>
+    pedidoCombinaComBusca(pedido, textoFiltro),
+  );
+  const temCriterio = textoFiltro.trim().length > 0;
 
   return (
-    <PedidoDropzone
-      numeroPedido={numeroPedido}
-      onNumeroPedidoChange={setNumeroPedido}
-    >
+    <PedidoDropzone filtro={filtro}>
       {temCriterio && pedidosFiltrados.length === 0 ? (
         <p className="col-span-full text-center text-sm text-muted-foreground">
-          Nenhum pedido com esse número.
+          Nenhum pedido com esse número ou nome de cliente.
         </p>
       ) : (
         pedidosFiltrados.map((pedido) => (
