@@ -12,11 +12,37 @@ export function MobileBottomNav({ items, isActive }: MobileBottomNavProps) {
     return null;
   }
 
+  const activeSection = items.find((item) => (item.submenu?.length ?? 0) > 0 && isActive(item.to));
+
   return (
     <nav
       aria-label="Navegação principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-card px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-2 md:hidden"
     >
+      {activeSection?.submenu ? (
+        <ul aria-label={activeSection.label} className="mb-1 flex gap-1 overflow-x-auto">
+          {activeSection.submenu.map((child) => {
+            const childActive = isActive(child.to);
+            return (
+              <li key={child.to} className="shrink-0">
+                <Link
+                  to={child.to}
+                  aria-current={childActive ? "page" : undefined}
+                  className={cn(
+                    "inline-flex h-8 items-center rounded-md px-2.5 text-xs transition-colors duration-150",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    childActive
+                      ? "bg-primary/10 font-semibold text-primary"
+                      : "font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  {child.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <ul className="flex justify-around">
         {items.map((item) => {
           const Icon = item.icon;

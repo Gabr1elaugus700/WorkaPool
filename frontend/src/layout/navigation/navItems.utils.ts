@@ -1,13 +1,27 @@
 import type { NavItem, NavItemGroup } from "./navItems";
 
-export function canSeeNavItem(item: NavItem, role: string | undefined): boolean {
-  if (!item.allowedRoles || item.allowedRoles.length === 0) {
+function roleIsAllowed(allowedRoles: readonly string[] | undefined, role: string | undefined): boolean {
+  if (!allowedRoles || allowedRoles.length === 0) {
     return true;
   }
   if (!role) {
     return false;
   }
-  return (item.allowedRoles as readonly string[]).includes(role);
+  return allowedRoles.includes(role);
+}
+
+export function canSeeNavItem(item: NavItem, role: string | undefined): boolean {
+  return roleIsAllowed(item.allowedRoles, role);
+}
+
+function withVisibleSubmenu(item: NavItem, role: string | undefined): NavItem {
+  if (!item.submenu) {
+    return item;
+  }
+  return {
+    ...item,
+    submenu: item.submenu.filter((child) => roleIsAllowed(child.allowedRoles, role)),
+  };
 }
 
 export function filterNavItems(
@@ -15,7 +29,9 @@ export function filterNavItems(
   role: string | undefined,
   group: NavItemGroup,
 ): NavItem[] {
-  return items.filter((item) => item.group === group && canSeeNavItem(item, role));
+  return items
+    .filter((item) => item.group === group && canSeeNavItem(item, role))
+    .map((item) => withVisibleSubmenu(item, role));
 }
 
 /** Início mais os atalhos. 7 cabe CRM, Perdidos, Cargas e as três superfícies do IBC. */
