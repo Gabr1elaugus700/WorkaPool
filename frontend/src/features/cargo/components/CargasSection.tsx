@@ -6,6 +6,7 @@ import { FiltroCarga } from "./FiltroCargas";
 import CargasFechadas from "./CargasFechadas";
 import { NovaCargaModal } from "./NovaCargaModal";
 import { canEditCarga, getPedidoViewMode } from "../utils/permissions";
+import { filtrarCargasPorPedidoOuCliente } from "../utils/filtrarCargasPorPedidoOuCliente";
 
 type Props = {
   cargas: Carga[];
@@ -21,6 +22,7 @@ type Props = {
   userRole?: UserRole;
   codRepUsuarioLogado?: number;
   todasCargas: Carga[];
+  textoFiltro: string;
 };
 
 /**
@@ -36,7 +38,11 @@ export default function CargasSection({
   userRole,
   codRepUsuarioLogado,
   todasCargas,
+  textoFiltro,
 }: Props) {
+  const cargasVisiveis = filtrarCargasPorPedidoOuCliente(cargas, textoFiltro);
+  const temCriterio = textoFiltro.trim().length > 0;
+
   return (
     <div className="col-span-3 self-start bg-card p-6 rounded-lg shadow-md">
       <div className="flex justify-between items-center h-14 mb-4 px-2">
@@ -76,7 +82,13 @@ export default function CargasSection({
         </div>
       </div>
 
-      {cargas
+      {temCriterio && cargasVisiveis.length === 0 ? (
+        <p className="text-center text-sm text-muted-foreground">
+          Nenhuma carga com esse pedido ou cliente.
+        </p>
+      ) : null}
+
+      {[...cargasVisiveis]
         .sort((a, b) => {
           const prioridade = ["SOLICITADA", "ABERTA"];
           const indexA = prioridade.indexOf(a.situacao);
