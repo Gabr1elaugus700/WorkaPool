@@ -15,7 +15,17 @@ const CARGA: CargaAguardandoEntradaListItemDTO = {
   situacao: "FECHADA",
   previsaoSaida: "2026-12-05T00:00:00.000Z",
   viagemFechadaEm: "2026-12-01T18:40:00.000Z",
+  quantidadePedidos: 1,
   quantidadeIbcs: 1,
+  clientes: [{ cliente: "Teste", codCli: null }],
+  linhas: [
+    {
+      numPed: "1",
+      cliente: "Teste",
+      quantidadeIbcs: 1,
+      vendedor: null,
+    },
+  ],
   entradas: [
     {
       id: "entrada-1",
