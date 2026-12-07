@@ -50,6 +50,9 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
       <IbcInspecaoDrawer
         open={inspecionando != null}
         ibc={inspecionando ? { id: inspecionando.ibcId, identificador: inspecionando.identificador } : null}
+        checklistModeloIds={
+          inspecionando ? inspecionando.checklists.map((checklist) => checklist.checklistModeloId) : undefined
+        }
         onClose={() => setInspecionando(null)}
       />
     </>

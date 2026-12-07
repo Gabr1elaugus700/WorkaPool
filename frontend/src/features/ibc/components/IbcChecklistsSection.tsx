@@ -8,7 +8,12 @@ import type {
   IbcChecklistSummaryDTO,
   UpdateIbcChecklistInput,
 } from "../types/ibcChecklist.types";
-import type { IbcChecklistForm as FormState } from "../utils/ibcChecklist.utils";
+import {
+  formFromChecklist,
+  ibcChecklistMomentoLabel,
+  ordenarMomentosChecklist,
+  type IbcChecklistForm as FormState,
+} from "../utils/ibcChecklist.utils";
 import IbcChecklistForm from "./IbcChecklistForm";
 
 type Props = {
@@ -20,9 +25,8 @@ type Props = {
   onUpdate: (id: string, input: UpdateIbcChecklistInput) => Promise<unknown>;
 };
 
-const NOVO: FormState = { nome: "", notaMinimaCritico: "", mediaMinima: "", itensIds: [] };
+const NOVO: FormState = { nome: "", notaMinimaCritico: "", mediaMinima: "", itensIds: [], momentos: [] };
 const formatNota = (nota: number | null) => (nota === null ? "—" : nota.toLocaleString("pt-BR"));
-const notaToInput = (nota: number | null) => (nota === null ? "" : String(nota).replace(".", ","));
 
 export default function IbcChecklistsSection({ checklists, catalogo, saving, onLoad, onCreate, onUpdate }: Props) {
   const [editing, setEditing] = useState<{ id: string | null; form: FormState } | null>(null);
@@ -30,15 +34,7 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
   const editar = async (id: string) => {
     const checklist = await onLoad(id).catch(() => null);
     if (!checklist) return;
-    setEditing({
-      id,
-      form: {
-        nome: checklist.nome,
-        notaMinimaCritico: notaToInput(checklist.notaMinimaCritico),
-        mediaMinima: notaToInput(checklist.mediaMinima),
-        itensIds: [...checklist.itens].sort((a, b) => a.ordem - b.ordem).map((item) => item.itemId),
-      },
-    });
+    setEditing({ id, form: formFromChecklist(checklist) });
   };
 
   return (
@@ -71,6 +67,15 @@ export default function IbcChecklistsSection({ checklists, catalogo, saving, onL
             <li key={checklist.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-medium">{checklist.nome}</span>
+                {checklist.momentos.length === 0 ? (
+                  <Badge variant="outline" className="rounded-sm text-[10px]">Avulso</Badge>
+                ) : (
+                  ordenarMomentosChecklist(checklist.momentos).map((momento) => (
+                    <Badge key={momento} variant="secondary" className="rounded-sm text-[10px]">
+                      {ibcChecklistMomentoLabel[momento]}
+                    </Badge>
+                  ))
+                )}
                 {!checklist.ativo ? <Badge variant="outline" className="rounded-sm text-[10px]">Inativo</Badge> : null}
                 <span className="text-muted-foreground">
                   {checklist.totalItens} itens

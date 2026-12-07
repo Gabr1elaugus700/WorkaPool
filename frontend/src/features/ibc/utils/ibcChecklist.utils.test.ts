@@ -1,11 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import type { IbcChecklistMomento } from "../types/ibcChecklist.types";
 import {
+  CHECKLIST_AVULSO_AJUDA,
   buildChecklistPayload,
   checklistTemItemNumerico,
+  formFromChecklist,
+  ibcChecklistMomentoLabel,
   listChecklistsDisponiveisParaVinculo,
   listItensDisponiveis,
   moveItem,
+  ordenarMomentosChecklist,
   parseNotaMinima,
 } from "./ibcChecklist.utils";
 
@@ -95,6 +100,7 @@ describe("listChecklistsDisponiveisParaVinculo", () => {
     ativo,
     notaMinimaCritico: 8,
     mediaMinima: 7,
+    momentos: [],
     createdAt: "2026-10-01T00:00:00.000Z",
     totalItens: 3,
   });
@@ -181,24 +187,30 @@ describe("buildChecklistPayload", () => {
     notaMinimaCritico: "8",
     mediaMinima: "7,5",
     itensIds: ["b", "a"],
+    momentos: [] as IbcChecklistMomento[],
   };
 
   it("trims the name, parses the grades and keeps item order", () => {
-    assert.deepEqual(buildChecklistPayload(form, catalogo), {
+    assert.deepEqual(buildChecklistPayload({ ...form, momentos: ["SAIDA_VIAGEM", "ENTRADA_PATIO"] }, catalogo), {
       nome: "Checklist Soda",
       notaMinimaCritico: 8,
       mediaMinima: 7.5,
       itensIds: ["b", "a"],
+      momentos: ["ENTRADA_PATIO", "SAIDA_VIAGEM"],
     });
+  });
+
+  it("sends an empty momentos list when nothing is marked", () => {
+    assert.deepEqual(buildChecklistPayload(form, catalogo)?.momentos, []);
   });
 
   it("returns null minima for sim/não-only checklists", () => {
     assert.deepEqual(
       buildChecklistPayload(
-        { nome: "Lacre", notaMinimaCritico: "", mediaMinima: "", itensIds: ["s"] },
+        { nome: "Lacre", notaMinimaCritico: "", mediaMinima: "", itensIds: ["s"], momentos: ["CADASTRO"] },
         catalogo,
       ),
-      { nome: "Lacre", notaMinimaCritico: null, mediaMinima: null, itensIds: ["s"] },
+      { nome: "Lacre", notaMinimaCritico: null, mediaMinima: null, itensIds: ["s"], momentos: ["CADASTRO"] },
     );
   });
 
@@ -207,5 +219,43 @@ describe("buildChecklistPayload", () => {
     assert.equal(buildChecklistPayload({ ...form, mediaMinima: "11" }, catalogo), null);
     assert.equal(buildChecklistPayload({ ...form, notaMinimaCritico: "" }, catalogo), null);
     assert.equal(buildChecklistPayload({ ...form, itensIds: [] }, catalogo), null);
+  });
+});
+
+describe("momentos do checklist", () => {
+  it("labels the four moments in display order and explains avulso", () => {
+    assert.deepEqual(ordenarMomentosChecklist(["CONVERSAO", "ENTRADA_PATIO", "CADASTRO"]), [
+      "ENTRADA_PATIO",
+      "CADASTRO",
+      "CONVERSAO",
+    ]);
+    assert.equal(ibcChecklistMomentoLabel.ENTRADA_PATIO, "Entrada no pátio");
+    assert.equal(ibcChecklistMomentoLabel.SAIDA_VIAGEM, "Saída de viagem");
+    assert.equal(ibcChecklistMomentoLabel.CADASTRO, "Cadastro");
+    assert.equal(ibcChecklistMomentoLabel.CONVERSAO, "Conversão / Mudança de produto");
+    assert.match(CHECKLIST_AVULSO_AJUDA, /avulso/i);
+    assert.match(CHECKLIST_AVULSO_AJUDA, /Entrada no pátio/);
+  });
+
+  it("loads the current moments when editing", () => {
+    assert.deepEqual(
+      formFromChecklist({
+        nome: "Estrutural",
+        notaMinimaCritico: 7.5,
+        mediaMinima: null,
+        itens: [
+          { itemId: "b", ordem: 1 },
+          { itemId: "a", ordem: 0 },
+        ],
+        momentos: ["SAIDA_VIAGEM", "ENTRADA_PATIO"],
+      }),
+      {
+        nome: "Estrutural",
+        notaMinimaCritico: "7,5",
+        mediaMinima: "",
+        itensIds: ["a", "b"],
+        momentos: ["ENTRADA_PATIO", "SAIDA_VIAGEM"],
+      },
+    );
   });
 });

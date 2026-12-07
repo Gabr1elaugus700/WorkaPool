@@ -55,6 +55,22 @@ export async function ensureIbcChecklistSchema(
     EXCEPTION WHEN duplicate_object THEN NULL;
     END $$`,
     `ALTER TABLE "IbcChecklistVinculo" ADD COLUMN IF NOT EXISTS "situacao" "IbcChecklistSituacao" NOT NULL DEFAULT 'ENTRADA_PATIO'`,
+    `DO $$ BEGIN
+      CREATE TYPE "IbcChecklistMomento" AS ENUM ('ENTRADA_PATIO', 'SAIDA_VIAGEM', 'CADASTRO', 'CONVERSAO');
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$`,
+    `DO $$ BEGIN
+      IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'ChecklistModelo' AND column_name = 'momentos'
+      ) THEN
+        ALTER TABLE "ChecklistModelo"
+          ADD COLUMN "momentos" "IbcChecklistMomento"[] NOT NULL DEFAULT ARRAY[]::"IbcChecklistMomento"[];
+        UPDATE "ChecklistModelo"
+          SET "momentos" = ARRAY['ENTRADA_PATIO']::"IbcChecklistMomento"[]
+          WHERE "tipo" = 'IBC';
+      END IF;
+    END $$`,
     `CREATE TABLE IF NOT EXISTS "IbcChecklistPadrao" (
       "id" TEXT NOT NULL PRIMARY KEY,
       "produtoId" TEXT NOT NULL REFERENCES "IbcProduto"("id") ON DELETE RESTRICT ON UPDATE CASCADE,

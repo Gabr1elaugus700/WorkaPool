@@ -114,6 +114,20 @@ describe("ConcluirEntradaPatioUseCase", () => {
     assert.equal(result.motivoInaptidao, "DATA_LIMITE");
   });
 
+  it("aprova a entrada mesmo com inspeção reprovada fora dos checklists de entrada", async () => {
+    const { useCase } = setup({
+      ...entradaBase,
+      checklistsAtivos: [{ checklistModeloId: "soda", nome: "Checklist Soda" }],
+      inspecoes: [
+        entradaBase.inspecoes[0],
+        { checklistModeloId: "avulso", resultado: "REPROVADA", inspecionadoEm: NOW },
+      ],
+    });
+    const result = await useCase.execute({ actorRole: Role.ALMOX, actorId: "user-2", ibcId: "ibc-1" });
+    assert.equal(result.aptidao, "APTO");
+    assert.equal(result.motivoInaptidao, null);
+  });
+
   it("recusa sem checklist ativo vinculado", async () => {
     const { useCase } = setup({ ...entradaBase, checklistsAtivos: [], inspecoes: [] });
     await assert.rejects(

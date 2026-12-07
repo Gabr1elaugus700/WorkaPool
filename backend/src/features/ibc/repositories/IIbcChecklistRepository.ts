@@ -1,5 +1,6 @@
 import {
   IbcChecklistElegibilidade,
+  IbcChecklistMomento,
   IbcChecklistRecord,
   IbcChecklistSummary,
 } from "../types/IbcChecklist.types";
@@ -9,6 +10,7 @@ export type CreateIbcChecklistData = {
   notaMinimaCritico: number | null;
   mediaMinima: number | null;
   itensIds: string[];
+  momentos: IbcChecklistMomento[];
 };
 
 export type UpdateIbcChecklistData = {
@@ -17,6 +19,7 @@ export type UpdateIbcChecklistData = {
   mediaMinima?: number | null;
   ativo?: boolean;
   itensIds?: string[];
+  momentos?: IbcChecklistMomento[];
 };
 
 export interface IIbcChecklistRepository {

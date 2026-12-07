@@ -5,6 +5,7 @@ import express, { Express } from "express";
 import jwt from "jsonwebtoken";
 import { PrismaClient, Role } from "@prisma/client";
 import ibcRoutes from "../../../../src/features/ibc/http/routes/IbcRoute";
+import checklistModeloRoutes from "../../../../src/features/workOrder/routes/checklistModeloRoutes";
 import { ensureIbcChecklistSchema } from "../../../helpers/ensureIbcChecklistSchema";
 
 const FIXTURE_PREFIX = "test-ibc-276-";
@@ -339,5 +340,79 @@ describe("IBC checklists HTTP persistence (#276)", () => {
       .set("Authorization", bearer(Role.ALMOX));
     const ids = listed.body.map((checklist: { id: string }) => checklist.id);
     assert.ok(!ids.includes(vistoria.id));
+  });
+
+  it("stores momentos in enum order and vistoria routes omit the field", async () => {
+    const app = createTestApp();
+    app.use("/api/checklist-modelo", checklistModeloRoutes);
+    const tampa = await createItem("Tampa momentos");
+
+    const created = await request(app)
+      .post("/api/ibc/checklists")
+      .set("Authorization", bearer(Role.ALMOX))
+      .send({
+        nome: `${FIXTURE_PREFIX}Momentos`,
+        notaMinimaCritico: 7,
+        mediaMinima: 6,
+        itensIds: [tampa],
+        momentos: ["SAIDA_VIAGEM", "ENTRADA_PATIO"],
+      });
+    assert.equal(created.status, 201);
+    assert.deepEqual(created.body.momentos, ["ENTRADA_PATIO", "SAIDA_VIAGEM"]);
+
+    const omitted = await request(app)
+      .post("/api/ibc/checklists")
+      .set("Authorization", bearer(Role.ADMIN))
+      .send({
+        nome: `${FIXTURE_PREFIX}Avulso`,
+        notaMinimaCritico: 7,
+        mediaMinima: 6,
+        itensIds: [tampa],
+      });
+    assert.equal(omitted.status, 201);
+    assert.deepEqual(omitted.body.momentos, []);
+
+    const kept = await request(app)
+      .patch(`/api/ibc/checklists/${created.body.id}`)
+      .set("Authorization", bearer(Role.ALMOX))
+      .send({ nome: `${FIXTURE_PREFIX}Momentos editado` });
+    assert.equal(kept.status, 200);
+    assert.deepEqual(kept.body.momentos, ["ENTRADA_PATIO", "SAIDA_VIAGEM"]);
+
+    const cleared = await request(app)
+      .patch(`/api/ibc/checklists/${created.body.id}`)
+      .set("Authorization", bearer(Role.ALMOX))
+      .send({ momentos: [] });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual(cleared.body.momentos, []);
+
+    const unchanged = await prisma.checklistModelo.findUnique({ where: { id: created.body.id } });
+    const invalid = await request(app)
+      .patch(`/api/ibc/checklists/${created.body.id}`)
+      .set("Authorization", bearer(Role.ALMOX))
+      .send({ momentos: ["CADASTRO", "CADASTRO"] });
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.body.code, "IBC_CHECKLIST_INVALID_BODY");
+    const afterInvalid = await prisma.checklistModelo.findUnique({ where: { id: created.body.id } });
+    assert.deepEqual(afterInvalid?.momentos, unchanged?.momentos);
+
+    const listed = await request(app)
+      .get("/api/ibc/checklists")
+      .set("Authorization", bearer(Role.LOGISTICA));
+    const summary = listed.body.find((checklist: { id: string }) => checklist.id === omitted.body.id);
+    assert.deepEqual(summary.momentos, []);
+
+    const detail = await request(app)
+      .get(`/api/ibc/checklists/${omitted.body.id}`)
+      .set("Authorization", bearer(Role.GERENTE_DPTO));
+    assert.deepEqual(detail.body.momentos, []);
+
+    const vistoria = await prisma.checklistModelo.create({
+      data: { nome: `${FIXTURE_PREFIX}Vistoria momentos`, momentos: ["ENTRADA_PATIO"] },
+    });
+    const vistoriaGet = await request(app).get(`/api/checklist-modelo/${vistoria.id}`);
+    assert.equal(vistoriaGet.status, 200);
+    assert.equal(Object.hasOwn(vistoriaGet.body, "momentos"), false);
+    assert.equal(vistoriaGet.body.nome, `${FIXTURE_PREFIX}Vistoria momentos`);
   });
 });

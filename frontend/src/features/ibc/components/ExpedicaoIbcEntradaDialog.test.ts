@@ -15,17 +15,7 @@ const CARGA: CargaAguardandoEntradaListItemDTO = {
   situacao: "FECHADA",
   previsaoSaida: "2026-12-05T00:00:00.000Z",
   viagemFechadaEm: "2026-12-01T18:40:00.000Z",
-  quantidadePedidos: 1,
   quantidadeIbcs: 1,
-  clientes: [{ cliente: "Teste", codCli: null }],
-  linhas: [
-    {
-      numPed: "1",
-      cliente: "Teste",
-      quantidadeIbcs: 1,
-      vendedor: null,
-    },
-  ],
   entradas: [
     {
       id: "entrada-1",
@@ -148,6 +138,35 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     await rtl.waitFor(() => assert.equal(view.queryByRole("heading", { name: "Inspecionar HMH00008" }), null));
     assert.ok(view.getByRole("heading", { name: "Entrada no pátio" }));
     assert.equal(view.queryByText("painel-fechado"), null);
+  });
+
+  it("a inspeção da entrada não oferece checklist avulso", async () => {
+    const queryClient = client();
+    queryClient.setQueryData(["ibc", "checklist-vinculos", "ibc-1"], [
+      {
+        checklistModeloId: "avulso",
+        nome: "Checklist avulso",
+        ativo: true,
+        vinculadoEm: "2026-12-01T00:00:00.000Z",
+        vinculadoPor: { id: "u1", nome: "Ana" },
+      },
+    ]);
+    const view = rtl.render(
+      React.createElement(
+        AuthProvider,
+        null,
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          React.createElement(ExpedicaoIbcEntradaDialog, { carga: CARGA, onClose: () => undefined }),
+        ),
+      ),
+    );
+
+    rtl.fireEvent.click(view.getByRole("button", { name: "Inspecionar" }));
+    await view.findByRole("heading", { name: "Inspecionar HMH00008" });
+    assert.match(view.baseElement.textContent ?? "", /Nenhum checklist de Entrada no pátio/);
+    assert.equal(view.queryByText("Checklist avulso"), null);
   });
 
   it("Escape no diálogo de entrada, sem inspeção, fecha o painel", async () => {

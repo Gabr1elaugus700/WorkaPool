@@ -19,6 +19,7 @@ const DISPONIVEL: IbcChecklistSummaryDTO = {
   notaMinimaCritico: 7,
   mediaMinima: 7,
   ativo: true,
+  momentos: [],
   createdAt: "2026-01-01T00:00:00.000Z",
   totalItens: 2,
 };

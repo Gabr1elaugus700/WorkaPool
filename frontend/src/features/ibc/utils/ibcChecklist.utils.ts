@@ -1,15 +1,39 @@
 import type {
   CreateIbcChecklistInput,
   IbcChecklistItemDTO,
+  IbcChecklistMomento,
   IbcChecklistSummaryDTO,
   IbcChecklistVinculoDTO,
 } from "../types/ibcChecklist.types";
+
+export const IBC_CHECKLIST_MOMENTO_ORDEM = [
+  "ENTRADA_PATIO",
+  "SAIDA_VIAGEM",
+  "CADASTRO",
+  "CONVERSAO",
+] as const satisfies readonly IbcChecklistMomento[];
+
+export const ibcChecklistMomentoLabel: Record<IbcChecklistMomento, string> = {
+  ENTRADA_PATIO: "Entrada no pátio",
+  SAIDA_VIAGEM: "Saída de viagem",
+  CADASTRO: "Cadastro",
+  CONVERSAO: "Conversão / Mudança de produto",
+};
+
+export const CHECKLIST_AVULSO_AJUDA =
+  "Um checklist sem momento é avulso: fica disponível só na inspeção manual e não é exigido na Entrada no pátio.";
+
+export function ordenarMomentosChecklist(momentos: readonly IbcChecklistMomento[]): IbcChecklistMomento[] {
+  const presentes = new Set(momentos);
+  return IBC_CHECKLIST_MOMENTO_ORDEM.filter((momento) => presentes.has(momento));
+}
 
 export type IbcChecklistForm = {
   nome: string;
   notaMinimaCritico: string;
   mediaMinima: string;
   itensIds: string[];
+  momentos: IbcChecklistMomento[];
 };
 
 /** Nota de 0 a 10; aceita vírgula decimal (pt-BR). Retorna null quando inválida. */
@@ -65,8 +89,9 @@ export function buildChecklistPayload(
   }
 
   const exigeMinimas = checklistTemItemNumerico(catalogo, form.itensIds);
+  const momentos = ordenarMomentosChecklist(form.momentos);
   if (!exigeMinimas) {
-    return { nome, notaMinimaCritico: null, mediaMinima: null, itensIds: [...form.itensIds] };
+    return { nome, notaMinimaCritico: null, mediaMinima: null, itensIds: [...form.itensIds], momentos };
   }
 
   const notaMinimaCritico = parseNotaMinima(form.notaMinimaCritico);
@@ -74,5 +99,23 @@ export function buildChecklistPayload(
   if (notaMinimaCritico === null || mediaMinima === null) {
     return null;
   }
-  return { nome, notaMinimaCritico, mediaMinima, itensIds: [...form.itensIds] };
+  return { nome, notaMinimaCritico, mediaMinima, itensIds: [...form.itensIds], momentos };
+}
+
+const notaToInput = (nota: number | null) => (nota === null ? "" : String(nota).replace(".", ","));
+
+export function formFromChecklist(checklist: {
+  nome: string;
+  notaMinimaCritico: number | null;
+  mediaMinima: number | null;
+  itens: Array<{ itemId: string; ordem: number }>;
+  momentos: IbcChecklistMomento[];
+}): IbcChecklistForm {
+  return {
+    nome: checklist.nome,
+    notaMinimaCritico: notaToInput(checklist.notaMinimaCritico),
+    mediaMinima: notaToInput(checklist.mediaMinima),
+    itensIds: [...checklist.itens].sort((a, b) => a.ordem - b.ordem).map((item) => item.itemId),
+    momentos: ordenarMomentosChecklist(checklist.momentos),
+  };
 }

@@ -67,6 +67,7 @@ function checklist(itens: IbcChecklistItemNoChecklistDTO[]): IbcChecklistDTO {
     notaMinimaCritico: 8,
     mediaMinima: 7,
     ativo: true,
+    momentos: [],
     createdAt: "2026-10-01T00:00:00.000Z",
     itens,
   };

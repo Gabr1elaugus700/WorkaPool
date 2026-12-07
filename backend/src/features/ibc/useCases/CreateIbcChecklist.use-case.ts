@@ -6,6 +6,7 @@ import {
 } from "../repositories/IIbcChecklistRepository";
 import { IIbcChecklistItemRepository } from "../repositories/IIbcChecklistItemRepository";
 import { IbcChecklistRecord } from "../types/IbcChecklist.types";
+import { IbcChecklistMomento, ibcChecklistMomento } from "../utils/ibcChecklistMomento";
 import { assertIbcChecklistItensElegiveis } from "./assertIbcChecklistItensElegiveis";
 import { resolveIbcChecklistMinimas } from "./resolveIbcChecklistMinimas";
 
@@ -15,6 +16,7 @@ export type CreateIbcChecklistInput = {
   notaMinimaCritico?: number | null;
   mediaMinima?: number | null;
   itensIds: string[];
+  momentos?: IbcChecklistMomento[];
 };
 
 export class CreateIbcChecklistUseCase {
@@ -44,6 +46,7 @@ export class CreateIbcChecklistUseCase {
       notaMinimaCritico: minima.notaMinimaCritico,
       mediaMinima: minima.mediaMinima,
       itensIds: input.itensIds,
+      momentos: ibcChecklistMomento.ordenar(input.momentos ?? []),
     };
 
     return this.repository.create(data);

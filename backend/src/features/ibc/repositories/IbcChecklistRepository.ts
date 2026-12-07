@@ -10,6 +10,7 @@ import {
   IbcChecklistRecord,
   IbcChecklistSummary,
 } from "../types/IbcChecklist.types";
+import { ibcChecklistMomento } from "../utils/ibcChecklistMomento";
 
 const itensInclude = {
   itens: { orderBy: { ordem: "asc" }, include: { checklistItem: true } },
@@ -76,8 +77,16 @@ export class IbcChecklistRepository implements IIbcChecklistRepository {
 }
 
 function toChecklistBase(row: ChecklistModelo): Omit<IbcChecklistSummary, "totalItens"> {
-  const { id, nome, notaMinimaCritico, mediaMinima, ativo, createdAt } = row;
-  return { id, nome, notaMinimaCritico, mediaMinima, ativo, createdAt: createdAt.toISOString() };
+  const { id, nome, notaMinimaCritico, mediaMinima, ativo, createdAt, momentos } = row;
+  return {
+    id,
+    nome,
+    notaMinimaCritico,
+    mediaMinima,
+    ativo,
+    momentos: ibcChecklistMomento.ordenar(momentos),
+    createdAt: createdAt.toISOString(),
+  };
 }
 
 function toChecklistRecord(row: ChecklistModeloComItens): IbcChecklistRecord {

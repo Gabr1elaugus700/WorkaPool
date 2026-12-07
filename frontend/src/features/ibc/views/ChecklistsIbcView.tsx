@@ -14,6 +14,7 @@ import {
   IBC_CADASTRO_WRITE_ROLES,
   canWriteIbcCadastro,
 } from "../utils/ibcCadastroPermissions";
+import { CHECKLIST_AVULSO_AJUDA } from "../utils/ibcChecklist.utils";
 import { toError } from "../utils/toError";
 
 export default function ChecklistsIbcView() {
@@ -48,7 +49,7 @@ export default function ChecklistsIbcView() {
         <GestaoIbcHeader />
         <p className="max-w-prose text-sm text-muted-foreground">
           Cadastre os itens de inspeção e monte checklists nomeados com itens ordenados e notas
-          mínimas. Item crítico vale em qualquer checklist.
+          mínimas. Item crítico vale em qualquer checklist. {CHECKLIST_AVULSO_AJUDA}
         </p>
 
         <div className="grid gap-4 lg:grid-cols-2">

@@ -60,7 +60,7 @@ export class ConcluirEntradaPatioUseCase {
     }
     if (entrada.checklistsAtivos.length === 0) {
       throw new AppError({
-        message: "Vincule ao menos um checklist ativo antes de concluir a entrada",
+        message: "Vincule ao menos um checklist de Entrada no pátio antes de concluir a entrada",
         statusCode: 422,
         code: "IBC_ENTRADA_SEM_CHECKLIST",
         details: { id: entrada.ibcId },
@@ -70,7 +70,7 @@ export class ConcluirEntradaPatioUseCase {
     const faltantes = entrada.checklistsAtivos.filter((checklist) => !ultimas.has(checklist.checklistModeloId));
     if (faltantes.length > 0) {
       throw new AppError({
-        message: "Cada checklist ativo precisa de inspeção depois da abertura da entrada",
+        message: "Cada checklist de Entrada no pátio precisa de inspeção desta entrada",
         statusCode: 422,
         code: "IBC_ENTRADA_INSPECAO_PENDENTE",
         details: { id: entrada.ibcId, faltantes },

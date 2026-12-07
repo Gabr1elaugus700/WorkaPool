@@ -1,3 +1,5 @@
+export type IbcChecklistMomento = "ENTRADA_PATIO" | "SAIDA_VIAGEM" | "CADASTRO" | "CONVERSAO";
+
 export type IbcChecklistItemTipo = "NUMERICO" | "SIM_NAO";
 export type IbcChecklistItemRespostaEsperada = "SIM" | "NAO";
 
@@ -28,6 +30,7 @@ export type IbcChecklistSummaryDTO = {
   notaMinimaCritico: number | null;
   mediaMinima: number | null;
   ativo: boolean;
+  momentos: IbcChecklistMomento[];
   createdAt: string;
   totalItens: number;
 };
@@ -61,6 +64,7 @@ export type CreateIbcChecklistInput = {
   notaMinimaCritico: number | null;
   mediaMinima: number | null;
   itensIds: string[];
+  momentos: IbcChecklistMomento[];
 };
 
 export type UpdateIbcChecklistInput = Partial<CreateIbcChecklistInput> & {

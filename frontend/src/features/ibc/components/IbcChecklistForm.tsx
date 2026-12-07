@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { CreateIbcChecklistInput, IbcChecklistItemDTO } from "../types/ibcChecklist.types";
+import IbcChecklistMomentosField from "./IbcChecklistMomentosField";
 import {
   buildChecklistPayload,
   checklistTemItemNumerico,
@@ -69,6 +70,12 @@ export default function IbcChecklistForm({ initial, catalogo, saving, onSubmit, 
             ))
           : null}
       </div>
+
+      <IbcChecklistMomentosField
+        value={form.momentos}
+        disabled={saving}
+        onChange={(momentos) => setForm((atual) => ({ ...atual, momentos }))}
+      />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1 space-y-1.5">

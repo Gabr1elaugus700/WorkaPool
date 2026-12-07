@@ -690,6 +690,14 @@ enum IbcChecklistSituacao {
   ENTRADA_PATIO
 }
 
+/// Quando um checklist de IBC é cobrado. Vazio = avulso (só inspeção manual).
+enum IbcChecklistMomento {
+  ENTRADA_PATIO
+  SAIDA_VIAGEM
+  CADASTRO
+  CONVERSAO
+}
+
 model ChecklistModelo {
   id                   String                @id @default(uuid())
   nome                 String
@@ -699,6 +707,7 @@ model ChecklistModelo {
   notaMinimaCritico    Float?
   mediaMinima          Float?
   ativo                Boolean               @default(true)
+  momentos             IbcChecklistMomento[] @default([])
   checklistInspections ChecklistInspection[]
   departamento         Departamento?         @relation(fields: [departamento_id], references: [id])
   itens                ChecklistModeloItem[]
