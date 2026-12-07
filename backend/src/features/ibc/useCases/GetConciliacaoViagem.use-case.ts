@@ -3,8 +3,10 @@ import { AppError } from "../../../utils/AppError";
 import { assertCanFecharViagemIbc } from "../permissions/assertCanFecharViagemIbc";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
 import {
+  ClassificacaoTrocaSalva,
   ExpedicaoParaConciliar,
   IIbcConciliacaoRepository,
+  LinhaChegaramAMaisSalva,
   MarcaConciliacaoSalva,
   RetornoSemIdSalvo,
 } from "../repositories/IbcConciliacaoRepository";
@@ -35,6 +37,8 @@ export type ConciliacaoViagemItem = {
   modalidade: ModalidadeConciliacaoIbc | null;
   modalidadeSugerida: ModalidadeConciliacaoIbc | null;
   ibcEntradaId: string | null;
+  classificacaoTroca: ClassificacaoTrocaSalva | null;
+  identificadorVoltou: string | null;
 };
 
 export type ConciliacaoViagemCliente = ClienteConciliacao & {
@@ -48,6 +52,7 @@ export type ConciliacaoViagemView = {
   viagemFechadaEm: Date | null;
   viagemFechadaPorId: string | null;
   chegaramAMais: number;
+  chegaramAMaisLinhas: LinhaChegaramAMaisSalva[];
   itens: ConciliacaoViagemItem[];
   pedidos: PedidoConciliacaoViagem[];
   clientes: ConciliacaoViagemCliente[];
@@ -66,11 +71,14 @@ export class GetConciliacaoViagemUseCase {
     if (!expedicao) {
       throw new AppError({ message: `Carga ${input.codCar} não tem expedição IBC fechada`, statusCode: 409, code: "IBC_EXPEDICAO_AUSENTE", details: { codCar: input.codCar } });
     }
-    const [alocacoes, marcas, retornos, pedidosFechados] = await Promise.all([
+    const [alocacoes, marcas, retornos, pedidosFechados, chegaramAMaisLinhas] = await Promise.all([
       this.expedicoes.listAlocacoesByCargaId(carga.id),
       this.conciliacoes.listMarcas(expedicao.id),
       this.conciliacoes.listRetornos(expedicao.id),
       this.conciliacoes.listPedidosFechados(carga.id),
+      this.conciliacoes.listChegaramAMais
+        ? this.conciliacoes.listChegaramAMais(expedicao.id)
+        : Promise.resolve([]),
     ]);
     const placas = await this.expedicoes.listPlacaPaletaPorIbcIds(alocacoes.map((item) => item.ibcId));
     return montar({
@@ -80,6 +88,7 @@ export class GetConciliacaoViagemUseCase {
       alocacoes,
       marcas,
       retornos,
+      chegaramAMaisLinhas,
       placas,
       vendedores: vendedoresPorPedido(pedidosFechados),
     });
@@ -93,6 +102,7 @@ function montar(input: {
   alocacoes: AlocacaoIbcRecord[];
   marcas: MarcaConciliacaoSalva[];
   retornos: RetornoSemIdSalvo[];
+  chegaramAMaisLinhas: LinhaChegaramAMaisSalva[];
   placas: Map<string, IbcPlacaPaleta>;
   vendedores: ReadonlyMap<string, string>;
 }): ConciliacaoViagemView {
@@ -144,6 +154,8 @@ function montar(input: {
         ? conciliacaoViagem.sugerirModalidade(sugestao.quantidadeEsperadaVenda, sugestao.quantidadeEsperadaEmprestimo)
         : null,
       ibcEntradaId: marca?.ibcEntradaId ?? null,
+      classificacaoTroca: marca?.classificacaoTroca ?? null,
+      identificadorVoltou: marca?.identificadorVoltou ?? null,
     };
   });
   return {
@@ -152,6 +164,7 @@ function montar(input: {
     viagemFechadaEm: input.expedicao.viagemFechadaEm,
     viagemFechadaPorId: input.expedicao.viagemFechadaPorId,
     chegaramAMais: input.expedicao.chegaramAMais,
+    chegaramAMaisLinhas: input.chegaramAMaisLinhas,
     itens,
     pedidos: conciliacaoViagem.progressoPedidos(
       input.pedidos,

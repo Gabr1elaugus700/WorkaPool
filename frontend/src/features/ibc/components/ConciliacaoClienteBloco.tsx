@@ -15,12 +15,13 @@ type Props = {
   bloco: BlocoClienteConciliacao;
   disabled: boolean;
   onAlternarDestino: (alocacaoIbcId: string, destino: DestinoConciliacao, numPed: string) => void;
+  onPedirTroca: (alocacaoIbcId: string, numPed: string, identificador: string) => void;
 };
 
 const rotuloSecao = (s: SecaoConciliacao) =>
   `${s.sigla ? `${s.grupoCodigo} · ${s.sigla}` : (s.grupoCodigo ?? "")}${s.grupoDescricao ? ` ${s.grupoDescricao}` : ""}`;
 
-export default function ConciliacaoClienteBloco({ bloco, disabled, onAlternarDestino }: Props) {
+export default function ConciliacaoClienteBloco({ bloco, disabled, onAlternarDestino, onPedirTroca }: Props) {
   const rotulo = conciliacaoVolta.rotuloVendedores(bloco.subBlocos.map((sub) => sub.vendedor));
   const soma = bloco.ficou + bloco.troca;
   const pctFicou = soma === 0 ? 0 : Math.round((bloco.ficou / soma) * 100);
@@ -61,12 +62,17 @@ export default function ConciliacaoClienteBloco({ bloco, disabled, onAlternarDes
                     <ul className="space-y-2">
                       {secao.itens.map((item) => (
                         <li key={item.alocacaoIbcId} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2">
-                          <IbcContainerChip estado="estatico" container={conciliacaoVolta.chip(item)} />
+                          <div className="min-w-0">
+                            <IbcContainerChip estado="estatico" container={conciliacaoVolta.chip(item)} />
+                            {item.classificacaoTroca === "FUTURA" ? <p className="mt-1 text-xs text-muted-foreground">Troca futura</p> : null}
+                            {item.classificacaoTroca === "SEM_IDENTIFICADOR" ? <p className="mt-1 text-xs text-muted-foreground">Sem identificador</p> : null}
+                            {item.classificacaoTroca === "REALIZADA" && item.identificadorVoltou ? <p className="mt-1 text-xs text-muted-foreground">Voltou {item.identificadorVoltou}</p> : null}
+                          </div>
                           <div className="grid grid-cols-3 gap-1.5">
                             {COLUNAS.map((col) => {
                               const ativo = item.destino === col.id && item.numPed === sub.numPed;
                               return (
-                                <button key={col.id} type="button" disabled={disabled} aria-pressed={ativo} aria-label={`${col.label} — ${item.identificador}`} onClick={() => onAlternarDestino(item.alocacaoIbcId, col.id, sub.numPed)} className={cn("h-8 rounded-md border px-2.5 text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60", ativo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent")}>
+                                <button key={col.id} type="button" disabled={disabled} aria-pressed={ativo} aria-label={`${col.label} — ${item.identificador}`} onClick={() => col.id === "TROCA" && !ativo ? onPedirTroca(item.alocacaoIbcId, sub.numPed, item.identificador) : onAlternarDestino(item.alocacaoIbcId, col.id, sub.numPed)} className={cn("h-8 rounded-md border px-2.5 text-xs font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60", ativo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-accent")}>
                                   {col.label}
                                 </button>
                               );

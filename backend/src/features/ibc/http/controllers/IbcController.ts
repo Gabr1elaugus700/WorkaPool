@@ -12,6 +12,7 @@ import { ListCargasExpedicaoUseCase } from "../../useCases/ListCargasExpedicao.u
 import { ListCargasEmViagemUseCase } from "../../useCases/ListCargasEmViagem.use-case";
 import { ListCargasAguardandoEntradaPatioUseCase } from "../../useCases/ListCargasAguardandoEntradaPatio.use-case";
 import { IbcExpedicaoRepository } from "../../repositories/IbcExpedicaoRepository";
+import { IbcConciliacaoRepository } from "../../repositories/IbcConciliacaoRepository";
 import { IbcEntradaPatioRepository } from "../../repositories/IbcEntradaPatioRepository";
 import { actor } from "./ibcControllerHelpers";
 import { GetRelatorioViagemUseCase } from "../../useCases/GetRelatorioViagem.use-case";
@@ -245,6 +246,7 @@ export class IbcController {
       const useCase = new ListCargasAguardandoEntradaPatioUseCase(
         new IbcExpedicaoRepository(),
         new IbcEntradaPatioRepository(),
+        new IbcConciliacaoRepository(),
       );
       const result = await useCase.execute(actor(req).actorRole);
       return res.status(200).json(result);

@@ -9,6 +9,7 @@ export function agregarSaldoIbc(lancamentos: readonly LancamentoSaldoIbc[]): Sal
   const vendedores = new Map<string, SaldoVendedorIbc & { clientesMap: Map<string, SaldoClienteIbc> }>();
 
   for (const item of lancamentos) {
+    if (item.tipo === "CREDITO_CONTAINER") continue;
     const chaveRep = item.codRep == null ? "" : String(item.codRep);
     const vendedor = vendedores.get(chaveRep) ?? {
       codRep: item.codRep,

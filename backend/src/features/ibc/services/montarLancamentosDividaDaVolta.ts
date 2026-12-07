@@ -1,7 +1,7 @@
 import type { FicouNaViagem } from "./planejarFechamentoViagem";
 import type { NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 
-/** Dívida +1 por IBC de empréstimo que ficou no cliente. Venda e retorno não entram. */
+/** Dívida +1 por container que fica em aberto: empréstimo, troca futura e quem ficou na troca realizada. Venda e retorno não entram. */
 export function montarLancamentosDividaDaVolta(input: {
   ficaram: readonly FicouNaViagem[];
   codRepDe: (numPed: string) => number | null;

@@ -50,7 +50,7 @@ export type CreateNovoIbcData = {
   aptidao: "APTO" | "INAPTO";
   motivoInaptidao: IbcMotivoInaptidao | null;
   custodia: "PATIO";
-  dataLimite: Date;
+  dataLimite: Date | null;
   primeiraInspecaoEm: null;
   loteId?: string | null;
   produtoId: string;

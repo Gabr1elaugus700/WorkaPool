@@ -34,7 +34,8 @@ export default function ExpedicaoIbcFecharViagemDialog({ codCar, destino, onClos
           <CargaIbcFecharViagemEtapa
             viagem={viagem}
             grupos={paleta.data?.grupos ?? []}
-            chegaramAMais={conciliacao.chegaramAMais}
+            chegaramAMaisLinhas={conciliacao.chegaramAMaisLinhas}
+            trocaAberta={conciliacao.trocaAberta}
             aviso={conciliacao.aviso}
             salvando={conciliacao.salvando}
             fechada={conciliacao.fechada}
@@ -44,7 +45,11 @@ export default function ExpedicaoIbcFecharViagemDialog({ codCar, destino, onClos
             divergencias={conciliacao.divergencias}
             pedindoConfirmacao={conciliacao.pedindoConfirmacao}
             onAlternarDestino={conciliacao.alternarDestino}
-            onChegaramAMaisChange={conciliacao.alterarChegaramAMais}
+            onPedirTroca={conciliacao.pedirTroca}
+            onConfirmarTroca={conciliacao.confirmarTroca}
+            onCancelarTroca={conciliacao.cancelarTroca}
+            onAdicionarExcedente={conciliacao.adicionarExcedente}
+            onRemoverExcedente={conciliacao.removerExcedente}
             onSalvar={() => void conciliacao.salvarAndamento()}
             onFechar={() => void conciliacao.fecharViagem()}
             onConfirmarFechamento={() => void conciliacao.confirmarFechamento()}

@@ -2,6 +2,7 @@ import type { Role } from "@prisma/client";
 import { assertCanOperarEntradaPatio } from "../permissions/assertCanOperarEntradaPatio";
 import { IIbcEntradaPatioRepository } from "../repositories/IIbcEntradaPatioRepository";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
+import { StageTrocaPendente } from "../repositories/IbcConciliacaoRepository";
 import { EntradaPatioFilaItem } from "../types/IbcEntradaPatio.types";
 
 export type CargaAguardandoEntradaListaItem = {
@@ -12,6 +13,7 @@ export type CargaAguardandoEntradaListaItem = {
   viagemFechadaEm: Date;
   quantidadeIbcs: number;
   entradas: EntradaPatioFilaItem[];
+  stages: StageTrocaPendente[];
 };
 
 export type ListCargasAguardandoEntradaResult = {
@@ -22,41 +24,67 @@ export class ListCargasAguardandoEntradaPatioUseCase {
   private readonly expedicoes: Pick<IIbcExpedicaoRepository, "listCargasAguardandoEntrada">;
   private readonly entradas: Pick<IIbcEntradaPatioRepository, "listPendentes">;
 
+  private readonly stages: { listStagesSemCadastro(): Promise<StageTrocaPendente[]> };
+
   constructor(
     expedicoes: Pick<IIbcExpedicaoRepository, "listCargasAguardandoEntrada">,
     entradas: Pick<IIbcEntradaPatioRepository, "listPendentes">,
+    stages: { listStagesSemCadastro(): Promise<StageTrocaPendente[]> } = {
+      listStagesSemCadastro: async () => [],
+    },
   ) {
     this.expedicoes = expedicoes;
     this.entradas = entradas;
+    this.stages = stages;
   }
 
   async execute(actorRole: Role): Promise<ListCargasAguardandoEntradaResult> {
     assertCanOperarEntradaPatio(actorRole);
-    const [cargas, fila] = await Promise.all([
+    const [cargas, fila, stages] = await Promise.all([
       this.expedicoes.listCargasAguardandoEntrada(),
       this.entradas.listPendentes(),
+      this.stages.listStagesSemCadastro(),
     ]);
     const porIbc = new Map(fila.map((item) => [item.ibcId, item]));
+    const porCarga = new Map<number, CargaAguardandoEntradaListaItem>();
 
-    return {
-      cargas: cargas.flatMap((carga) => {
-        const entradas = carga.ibcIdsPendentes.flatMap((ibcId) => {
-          const item = porIbc.get(ibcId);
-          return item ? [item] : [];
-        });
-        if (entradas.length === 0) return [];
-        return [
-          {
-            codCar: carga.codCar,
-            destino: carga.destino,
-            situacao: carga.situacao,
-            previsaoSaida: carga.previsaoSaida,
-            viagemFechadaEm: carga.viagemFechadaEm,
-            quantidadeIbcs: entradas.length,
-            entradas,
-          },
-        ];
-      }),
-    };
+    for (const carga of cargas) {
+      const entradas = carga.ibcIdsPendentes.flatMap((ibcId) => {
+        const item = porIbc.get(ibcId);
+        return item ? [item] : [];
+      });
+      if (entradas.length === 0) continue;
+      porCarga.set(carga.codCar, {
+        codCar: carga.codCar,
+        destino: carga.destino,
+        situacao: carga.situacao,
+        previsaoSaida: carga.previsaoSaida,
+        viagemFechadaEm: carga.viagemFechadaEm,
+        quantidadeIbcs: entradas.length,
+        entradas,
+        stages: [],
+      });
+    }
+
+    for (const stage of stages) {
+      const atual = porCarga.get(stage.codCar);
+      if (atual) {
+        atual.stages.push(stage);
+        atual.quantidadeIbcs += 1;
+        continue;
+      }
+      porCarga.set(stage.codCar, {
+        codCar: stage.codCar,
+        destino: stage.destino,
+        situacao: stage.situacao,
+        previsaoSaida: stage.previsaoSaida,
+        viagemFechadaEm: stage.viagemFechadaEm,
+        quantidadeIbcs: 1,
+        entradas: [],
+        stages: [stage],
+      });
+    }
+
+    return { cargas: [...porCarga.values()] };
   }
 }

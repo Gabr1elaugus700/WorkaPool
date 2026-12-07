@@ -88,7 +88,12 @@ function html(patch: Partial<Props> = {}): string {
   const props: Props = {
     viagem: viagem(),
     grupos: [{ grupoCodigo: "HIPO", sigla: "H", corHex: "#2563EB", grupoDescricao: "Hipoclorito" }],
-    chegaramAMais: "3",
+    chegaramAMaisLinhas: [
+      { identificador: "HM1", semIdentificador: false },
+      { identificador: "HM2", semIdentificador: false },
+      { identificador: null, semIdentificador: true },
+    ],
+    trocaAberta: null,
     aviso: null,
     salvando: false,
     fechada: false,
@@ -98,7 +103,11 @@ function html(patch: Partial<Props> = {}): string {
     divergencias: [],
     pedindoConfirmacao: false,
     onAlternarDestino: () => undefined,
-    onChegaramAMaisChange: () => undefined,
+    onPedirTroca: () => undefined,
+    onConfirmarTroca: () => undefined,
+    onCancelarTroca: () => undefined,
+    onAdicionarExcedente: () => undefined,
+    onRemoverExcedente: () => undefined,
     onSalvar: () => undefined,
     onFechar: () => undefined,
     onConfirmarFechamento: () => undefined,
@@ -158,7 +167,7 @@ describe("CargaIbcFecharViagemEtapa", () => {
       viagem: { ...viagem(), viagemFechadaEm: "2026-11-17T12:00:00.000Z" },
     });
     assert.match(fechada, /só para consulta/);
-    for (const rotulo of ["Diminuir containers extras", "Aumentar containers extras"]) {
+    for (const rotulo of ["Adicionar excedente identificado", "Adicionar excedente sem identificador"]) {
       const botao = fechada.match(new RegExp(`<button[^>]*aria-label="${rotulo}"[^>]*>`))?.[0] ?? "";
       assert.match(botao, /disabled=""/);
     }

@@ -8,6 +8,7 @@ import { assertIbcCompativelNaVolta } from "../services/assertIbcCompativelNaVol
 import { GruposConfiguradosLookup } from "../services/carregarCompatibilidadeDePedidos";
 import { planejarFechamentoViagem } from "../services/planejarFechamentoViagem";
 import { montarLancamentosDividaDaVolta } from "../services/montarLancamentosDividaDaVolta";
+import type { NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
 import type { IIbcSaldoRepository } from "../repositories/IbcSaldoRepository";
 import { AppError } from "../../../utils/AppError";
@@ -48,12 +49,22 @@ export class FecharViagemIbcUseCase {
       this.conciliacoes.listMarcas(expedicao.id),
     ]);
     const now = this.now();
+    const chegaramAMais = await this.conciliacoes.listChegaramAMais(expedicao.id);
+    const idsNoCiclo = [
+      ...marcas.flatMap((marca) => (marca.ibcVoltouId ? [marca.ibcVoltouId] : [])),
+      ...chegaramAMais.flatMap((linha) => (linha.ibcId ? [linha.ibcId] : [])),
+    ];
+    const ibcsNoCiclo = idsNoCiclo.length > 0 ? await this.conciliacoes.listIbcsNoCiclo(idsNoCiclo) : [];
     const plano = planejarFechamentoViagem({
       now,
       alocacoes,
       pedidos: pedidosIbc,
       marcas,
       confirmacoes: input.confirmacoes,
+      ibcsNoCiclo,
+      chegaramAMais,
+      expedicaoIbcId: expedicao.id,
+      codCar: carga.codCar,
     });
     await assertIbcCompativelNaVolta({
       alocacoes,
@@ -66,13 +77,20 @@ export class FecharViagemIbcUseCase {
     const pedidosFechados = temEmprestimo
       ? await this.conciliacoes.listPedidosFechados(carga.id)
       : [];
-    const lancamentos = montarLancamentosDividaDaVolta({
+    const dividas = montarLancamentosDividaDaVolta({
       ficaram: plano.ficaram,
       codRepDe: (numPed) => resolverCodRepPedidoFechado(pedidosFechados, numPed),
       expedicaoIbcId: expedicao.id,
       codCar: carga.codCar,
       actorId: input.actorId,
     });
+    const lancamentos: NovoLancamentoSaldoIbc[] = [
+      ...dividas,
+      ...plano.abatimentos.flatMap((abatimento) => (
+        abatimento.creditoRetorno ? [{ ...abatimento.creditoRetorno, actorId: input.actorId }] : []
+      )),
+      ...plano.creditosContainer.map((credito) => ({ ...credito, actorId: input.actorId })),
+    ];
     await this.conciliacoes.fecharViagem(
       {
         expedicaoId: expedicao.id,
@@ -82,6 +100,7 @@ export class FecharViagemIbcUseCase {
         efeitos: plano.efeitos,
         ficaram: plano.ficaram,
         stages: plano.stages,
+        abatimentos: plano.abatimentos,
       },
       async (tx) => {
         for (const entrada of plano.entradas) {
@@ -90,6 +109,7 @@ export class FecharViagemIbcUseCase {
             actorId: input.actorId,
             ibcId: entrada.ibcId,
             origem: entrada.origem,
+            ...(entrada.aceitarCustodiaCliente ? { aceitarCustodiaCliente: true } : {}),
           }, tx);
         }
         if (lancamentos.length > 0) {

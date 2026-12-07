@@ -100,6 +100,43 @@ function montarVisao(viagem: ConciliacaoViagemDTO, gruposPaleta: readonly PlacaG
 export type BlocoClienteConciliacao = ReturnType<typeof montarVisao>["clientes"][number];
 export type SecaoConciliacao = BlocoClienteConciliacao["subBlocos"][number]["secoes"][number];
 
+function classificarTroca(
+  itens: readonly ConciliacaoViagemItemDTO[],
+  pedidos: readonly PedidoConciliacaoDTO[],
+  alocacaoIbcId: string,
+  numPed: string,
+  classificacao: "REALIZADA" | "SEM_IDENTIFICADOR" | "FUTURA",
+  identificadorVoltou: string,
+): ConciliacaoViagemItemDTO[] {
+  const pedido = pedidos.find((atual) => atual.numPed === numPed);
+  const informado = identificadorVoltou.trim();
+  return itens.map((item) => {
+    if (item.alocacaoIbcId !== alocacaoIbcId) return item;
+    if (classificacao === "REALIZADA" && informado.toUpperCase() === item.identificador.toUpperCase()) {
+      return {
+        ...item,
+        destino: "RETORNOU",
+        numPed: null,
+        codCli: null,
+        cliente: "",
+        modalidade: null,
+        classificacaoTroca: null,
+        identificadorVoltou: null,
+      };
+    }
+    return {
+      ...item,
+      destino: "TROCA",
+      numPed,
+      codCli: pedido?.codCli ?? null,
+      cliente: pedido?.cliente ?? "",
+      modalidade: null,
+      classificacaoTroca: classificacao,
+      identificadorVoltou: classificacao === "REALIZADA" ? informado : null,
+    };
+  });
+}
+
 function alternarDestino(
   itens: readonly ConciliacaoViagemItemDTO[], pedidos: readonly PedidoConciliacaoDTO[],
   alocacaoIbcId: string, destino: DestinoConciliacao, numPed: string | null,
@@ -109,9 +146,9 @@ function alternarDestino(
   return itens.map((item) => {
     if (item.alocacaoIbcId !== alocacaoIbcId) return item;
     const mesma = destino === "RETORNOU" ? item.destino === "RETORNOU" : item.destino === destino && item.numPed === numPed;
-    if (mesma) return { ...item, destino: null, ...semPedido };
-    if (destino === "RETORNOU") return { ...item, destino: "RETORNOU", ...semPedido };
-    return { ...item, destino, numPed, codCli: pedido?.codCli ?? null, cliente: pedido?.cliente ?? "", modalidade: null };
+    if (mesma) return { ...item, destino: null, ...semPedido, classificacaoTroca: null, identificadorVoltou: null };
+    if (destino === "RETORNOU") return { ...item, destino: "RETORNOU", ...semPedido, classificacaoTroca: null, identificadorVoltou: null };
+    return { ...item, destino, numPed, codCli: pedido?.codCli ?? null, cliente: pedido?.cliente ?? "", modalidade: null, classificacaoTroca: null, identificadorVoltou: null };
   });
 }
 
@@ -142,5 +179,6 @@ export const conciliacaoVolta = {
   montarVisao,
   rotuloVendedores,
   alternarDestino,
+  classificarTroca,
   lerChegaramAMais,
 };

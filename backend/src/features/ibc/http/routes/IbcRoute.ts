@@ -234,6 +234,12 @@ router.post(
 );
 
 router.post(
+  "/stages-troca/:stageId/cadastro",
+  writeAuth,
+  IbcConciliacaoController.cadastrarStage,
+);
+
+router.post(
   "/expedicoes/:codCar/fechar-viagem",
   authMiddleware,
   requireRoles(ibcWriteRoles),

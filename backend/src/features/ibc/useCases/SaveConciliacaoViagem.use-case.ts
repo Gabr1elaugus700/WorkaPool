@@ -2,7 +2,12 @@ import { Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { assertCanFecharViagemIbc } from "../permissions/assertCanFecharViagemIbc";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
-import { IIbcConciliacaoRepository, SalvarConciliacaoData } from "../repositories/IbcConciliacaoRepository";
+import {
+  ClassificacaoTrocaSalva,
+  IIbcConciliacaoRepository,
+  LinhaChegaramAMaisSalva,
+  SalvarConciliacaoData,
+} from "../repositories/IbcConciliacaoRepository";
 import { assertIbcCompativelNaVolta } from "../services/assertIbcCompativelNaVolta";
 import { GruposConfiguradosLookup } from "../services/carregarCompatibilidadeDePedidos";
 import { conciliacaoViagem, DestinoConciliacaoIbc, ModalidadeConciliacaoIbc, RecusaApontamento } from "../services/conciliacaoViagem";
@@ -19,9 +24,12 @@ export type SalvarConciliacaoInput = {
     destino: DestinoConciliacaoIbc;
     numPed?: string | null;
     modalidade?: ModalidadeConciliacaoIbc | null;
+    classificacaoTroca?: ClassificacaoTrocaSalva | null;
+    identificadorVoltou?: string | null;
   }>;
   retornosSemId: Array<{ chaveCliente: string; quantidadePapel: number; confirmouDivergencia?: boolean }>;
   chegaramAMais?: number;
+  chegaramAMaisLinhas?: Array<{ identificador?: string | null; semIdentificador?: boolean }>;
 };
 
 function falha(statusCode: number, code: string, message: string, details: unknown): never {
@@ -53,12 +61,20 @@ export class SaveConciliacaoViagemUseCase {
     const chaves = new Set(conciliacaoViagem.clientes(pedidosIbc).map((cliente) => cliente.chaveCliente));
     const entradas = new Map(marcas.map((marca) => [marca.alocacaoIbcId, marca.ibcEntradaId]));
     const pedidos = new Map(pedidosIbc.map((pedido) => [pedido.numPed, pedido]));
+    const identificadores = [
+      ...(input.itens ?? []).flatMap((item) => item.identificadorVoltou?.trim() ? [item.identificadorVoltou.trim()] : []),
+      ...(input.chegaramAMaisLinhas ?? []).flatMap((linha) => linha.identificador?.trim() ? [linha.identificador.trim()] : []),
+    ];
+    const conhecidos = identificadores.length > 0
+      ? await this.conciliacoes.findPorIdentificadores(identificadores)
+      : [];
     const normalizado = normalizar(
       { ...input, retornosSemId: input.retornosSemId ?? [], itens: input.itens ?? [] },
-      new Set(alocacoes.map((alocacao) => alocacao.id)),
+      alocacoes,
       entradas,
       chaves,
       pedidos,
+      new Map(conhecidos.map((ibc) => [ibc.identificador.toUpperCase(), ibc.id])),
     );
     await assertIbcCompativelNaVolta({
       alocacoes,
@@ -90,18 +106,19 @@ function recusarApontamento(alocacaoIbcId: string, destino: DestinoConciliacaoIb
 
 function normalizar(
   input: SalvarConciliacaoInput,
-  alocacoes: Set<string>,
+  alocacoes: Array<{ id: string; identificador: string }>,
   entradas: Map<string, string | null>,
   chaves: Set<string>,
   pedidos: Map<string, CargaPedidoIbcSnapshot>,
-): Pick<SalvarConciliacaoData, "marcas" | "retornos"> {
+  ibcPorIdentificador: Map<string, string>,
+): Pick<SalvarConciliacaoData, "marcas" | "retornos" | "chegaramAMaisLinhas"> {
   const vistas = new Set<string>();
   const marcas = input.itens.map((item) => {
     if (vistas.has(item.alocacaoIbcId)) {
       falha(400, "IBC_CONCILIACAO_INVALID_BODY", "IBC repetido na conciliação", { alocacaoIbcId: item.alocacaoIbcId });
     }
     vistas.add(item.alocacaoIbcId);
-    if (!alocacoes.has(item.alocacaoIbcId)) {
+    if (!alocacoes.some((alocacao) => alocacao.id === item.alocacaoIbcId)) {
       falha(409, "IBC_CONCILIACAO_FORA_DA_VIAGEM", "IBC fora da viagem", { alocacaoIbcId: item.alocacaoIbcId });
     }
     const numPed = item.numPed ?? null;
@@ -112,7 +129,24 @@ function normalizar(
       pedido: numPed == null ? null : pedidos.get(numPed) ?? null,
     });
     if (!resolvido.ok) recusarApontamento(item.alocacaoIbcId, item.destino, resolvido.motivo);
-    return { alocacaoIbcId: item.alocacaoIbcId, destino: item.destino, modalidade: resolvido.modalidade, numPed: resolvido.numPed };
+    const classificacao = classificarTroca(item, alocacoes, ibcPorIdentificador);
+    if (classificacao.destino === "RETORNOU") {
+      return {
+        alocacaoIbcId: item.alocacaoIbcId,
+        destino: "RETORNOU" as const,
+        modalidade: null,
+        numPed: null,
+      };
+    }
+    return {
+      alocacaoIbcId: item.alocacaoIbcId,
+      destino: item.destino,
+      modalidade: resolvido.modalidade,
+      numPed: resolvido.numPed,
+      ...(classificacao.classificacaoTroca
+        ? { classificacaoTroca: classificacao.classificacaoTroca, ibcVoltouId: classificacao.ibcVoltouId }
+        : {}),
+    };
   });
 
   const destinosPorId = new Map(input.itens.map((item) => [item.alocacaoIbcId, item.destino]));
@@ -136,5 +170,57 @@ function normalizar(
       confirmouDivergencia: retorno.confirmouDivergencia ?? false,
     };
   });
-  return { marcas, retornos };
+  return {
+    marcas,
+    retornos,
+    chegaramAMaisLinhas: input.chegaramAMaisLinhas
+      ? resolverChegaramAMais(input.chegaramAMaisLinhas, ibcPorIdentificador)
+      : undefined,
+  };
+}
+
+function classificarTroca(
+  item: SalvarConciliacaoInput["itens"][number],
+  alocacoes: Array<{ id: string; identificador: string }>,
+  ibcPorIdentificador: Map<string, string>,
+): { destino: DestinoConciliacaoIbc; classificacaoTroca: ClassificacaoTrocaSalva | null; ibcVoltouId: string | null } {
+  if (item.destino !== "TROCA" || !item.classificacaoTroca) {
+    return { destino: item.destino, classificacaoTroca: null, ibcVoltouId: null };
+  }
+  if (item.classificacaoTroca !== "REALIZADA") {
+    return { destino: "TROCA", classificacaoTroca: item.classificacaoTroca, ibcVoltouId: null };
+  }
+  const identificador = item.identificadorVoltou?.trim() ?? "";
+  if (!identificador) {
+    falha(422, "IBC_TROCA_VOLTOU_INVALIDO", "Informe o identificador do container que voltou", { alocacaoIbcId: item.alocacaoIbcId });
+  }
+  const linha = alocacoes.find((alocacao) => alocacao.id === item.alocacaoIbcId);
+  if (linha && linha.identificador.toUpperCase() === identificador.toUpperCase()) {
+    return { destino: "RETORNOU", classificacaoTroca: null, ibcVoltouId: null };
+  }
+  const ibcVoltouId = ibcPorIdentificador.get(identificador.toUpperCase());
+  if (!ibcVoltouId) {
+    falha(422, "IBC_TROCA_VOLTOU_NAO_ENCONTRADO", "Não há IBC com esse identificador", { identificador });
+  }
+  return { destino: "TROCA", classificacaoTroca: "REALIZADA", ibcVoltouId };
+}
+
+function resolverChegaramAMais(
+  linhas: NonNullable<SalvarConciliacaoInput["chegaramAMaisLinhas"]>,
+  ibcPorIdentificador: Map<string, string>,
+): LinhaChegaramAMaisSalva[] {
+  const vistas = new Set<string>();
+  return linhas.map((linha) => {
+    if (linha.semIdentificador) return { ibcId: null, semIdentificador: true, identificador: null };
+    const identificador = linha.identificador?.trim() ?? "";
+    if (!identificador) {
+      falha(422, "IBC_CHEGARAM_A_MAIS_INVALIDO", "Cada excedente precisa de identificador ou de ficar sem identificador", {});
+    }
+    const chave = identificador.toUpperCase();
+    if (vistas.has(chave)) falha(422, "IBC_CICLO_IBC_REPETIDO", "Este container já foi informado", { identificador });
+    vistas.add(chave);
+    const ibcId = ibcPorIdentificador.get(chave);
+    if (!ibcId) falha(422, "IBC_TROCA_VOLTOU_NAO_ENCONTRADO", "Não há IBC com esse identificador", { identificador });
+    return { ibcId, semIdentificador: false, identificador };
+  });
 }

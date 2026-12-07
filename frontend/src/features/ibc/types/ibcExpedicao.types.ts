@@ -163,6 +163,16 @@ export type CargaAguardandoEntradaListItemDTO = {
   viagemFechadaEm: string;
   quantidadeIbcs: number;
   entradas: EntradaPatioFilaItem[];
+  stages?: StageTrocaEntradaDTO[];
+};
+
+export type StageTrocaEntradaDTO = {
+  id: string;
+  codCar: number;
+  identificadorFicou: string | null;
+  cliente: string | null;
+  numPed: string | null;
+  origem: "TROCA" | "CHEGARAM_A_MAIS";
 };
 
 export type ListCargasAguardandoEntradaResponseDTO = {
