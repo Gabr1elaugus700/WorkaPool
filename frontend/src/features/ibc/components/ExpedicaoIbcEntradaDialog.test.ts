@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import { after, afterEach, before, describe, it } from "node:test";
+import { JSDOM } from "jsdom";
+import React, { useState, type ComponentType } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AuthProvider } from "@/auth/AuthContext";
+import type { CargaAguardandoEntradaListItemDTO } from "../types/ibcExpedicao.types";
+import type ExpedicaoIbcEntradaDialogType from "./ExpedicaoIbcEntradaDialog";
+
+type Rtl = typeof import("@testing-library/react");
+
+const CARGA: CargaAguardandoEntradaListItemDTO = {
+  codCar: 384,
+  destino: "Teste - Dezembro",
+  situacao: "FECHADA",
+  previsaoSaida: "2026-12-05T00:00:00.000Z",
+  viagemFechadaEm: "2026-12-01T18:40:00.000Z",
+  quantidadePedidos: 1,
+  quantidadeIbcs: 1,
+  clientes: [{ cliente: "Teste", codCli: null }],
+  linhas: [
+    {
+      numPed: "1",
+      cliente: "Teste",
+      quantidadeIbcs: 1,
+      vendedor: null,
+    },
+  ],
+  entradas: [
+    {
+      id: "entrada-1",
+      ibcId: "ibc-1",
+      identificador: "HMH00008",
+      origem: "RETORNO",
+      abertoEm: "2026-12-01T19:35:00.000Z",
+      motivoInaptidao: "AGUARDANDO_INSPECAO",
+      checklists: [],
+    },
+  ],
+};
+
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+  pretendToBeVisual: true,
+  url: "http://localhost/",
+});
+
+function installDomGlobals(): void {
+  const win = dom.window;
+  const globals: Record<string, unknown> = {
+    window: win,
+    document: win.document,
+    navigator: win.navigator,
+    Event: win.Event,
+    CustomEvent: win.CustomEvent,
+    EventTarget: win.EventTarget,
+    KeyboardEvent: win.KeyboardEvent,
+    MouseEvent: win.MouseEvent,
+    PointerEvent: win.MouseEvent,
+    FocusEvent: win.FocusEvent,
+    UIEvent: win.UIEvent,
+    getComputedStyle: win.getComputedStyle.bind(win),
+    requestAnimationFrame: (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+    ResizeObserver: class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  const winProps = win as unknown as Record<string, unknown>;
+  for (const key of Object.getOwnPropertyNames(win)) {
+    if (!(key in globalThis)) {
+      Object.defineProperty(globalThis, key, { value: winProps[key], configurable: true, writable: true });
+    }
+  }
+}
+
+function client(): QueryClient {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } },
+  });
+  queryClient.setQueryData(["ibc", "checklist-vinculos", "ibc-1"], []);
+  queryClient.setQueryData(["ibc", "checklists"], []);
+  return queryClient;
+}
+
+describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () => {
+  let rtl: Rtl;
+  let ExpedicaoIbcEntradaDialog: typeof ExpedicaoIbcEntradaDialogType;
+
+  before(async () => {
+    installDomGlobals();
+    rtl = await import("@testing-library/react");
+    ExpedicaoIbcEntradaDialog = (await import("./ExpedicaoIbcEntradaDialog")).default;
+  });
+
+  afterEach(() => {
+    rtl.cleanup();
+  });
+
+  after(() => {
+    dom.window.close();
+  });
+
+  function Tela(): React.ReactElement {
+    const [aberta, setAberta] = useState(true);
+    if (!aberta) return React.createElement("p", null, "painel-fechado");
+    return React.createElement(ExpedicaoIbcEntradaDialog, {
+      carga: CARGA,
+      onClose: () => setAberta(false),
+    });
+  }
+
+  function render() {
+    const Componente: ComponentType = Tela;
+    return rtl.render(
+      React.createElement(
+        AuthProvider,
+        null,
+        React.createElement(QueryClientProvider, { client: client() }, React.createElement(Componente)),
+      ),
+    );
+  }
+
+  it("Inspecionar abre o painel e mantém o diálogo de Entrada no pátio", async () => {
+    const view = render();
+
+    rtl.fireEvent.click(view.getByRole("button", { name: "Inspecionar" }));
+
+    await view.findByRole("heading", { name: "Inspecionar HMH00008" });
+    const entrada = view.getByRole("heading", { name: "Entrada no pátio", hidden: true });
+    assert.equal(entrada.closest("[role=dialog]")?.getAttribute("data-state"), "open");
+    assert.equal(view.getAllByRole("dialog", { hidden: true }).length, 2);
+    assert.equal(view.queryByText("painel-fechado"), null);
+  });
+
+  it("Cancelar a inspeção devolve ao diálogo de entrada", async () => {
+    const view = render();
+
+    rtl.fireEvent.click(view.getByRole("button", { name: "Inspecionar" }));
+    await view.findByRole("heading", { name: "Inspecionar HMH00008" });
+    rtl.fireEvent.click(view.getByRole("button", { name: "Cancelar" }));
+
+    await rtl.waitFor(() => assert.equal(view.queryByRole("heading", { name: "Inspecionar HMH00008" }), null));
+    assert.ok(view.getByRole("heading", { name: "Entrada no pátio" }));
+    assert.equal(view.queryByText("painel-fechado"), null);
+  });
+
+  it("Escape no diálogo de entrada, sem inspeção, fecha o painel", async () => {
+    const view = render();
+
+    rtl.fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+
+    await view.findByText("painel-fechado");
+    assert.equal(view.queryByRole("heading", { name: "Entrada no pátio" }), null);
+  });
+});

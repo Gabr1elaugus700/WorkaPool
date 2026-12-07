@@ -24,7 +24,7 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
 
   return (
     <>
-      <Dialog open modal={inspecionando == null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Dialog open onOpenChange={(aberto) => { if (!aberto) onClose(); }}>
         <DialogContent className="max-h-[90vh] w-[min(1100px,calc(100vw-2rem))] max-w-none overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Entrada no pátio</DialogTitle>
