@@ -20,6 +20,13 @@ const cargaCwb = {
   pedidos: [pedidoCampinas],
 };
 
+const cargaNova = {
+  id: "carga-nova",
+  codCar: 201,
+  destino: "São Paulo",
+  pedidos: [] as { numPed: string; cliente: string }[],
+};
+
 describe("filtrarCargasPorPedidoOuCliente", () => {
   it("devolve as mesmas cargas quando o texto não restringe", () => {
     const cargas = [cargaPoa, cargaCwb];
@@ -60,5 +67,36 @@ describe("filtrarCargasPorPedidoOuCliente", () => {
     filtrarCargasPorPedidoOuCliente([cargaPoa], "silva");
 
     assert.deepEqual(cargaPoa.pedidos, [pedidoSilva, pedidoAtlas]);
+  });
+
+  it("mantém a carga recém-criada, sem pedidos, quando a busca não restringe", () => {
+    for (const texto of ["", "   ", "---"]) {
+      const resultado = filtrarCargasPorPedidoOuCliente(
+        [cargaNova, cargaPoa],
+        texto,
+      );
+
+      assert.deepEqual(
+        resultado.map((carga) => carga.codCar),
+        [201, 120],
+        `texto ${JSON.stringify(texto)}`,
+      );
+      assert.equal(resultado[0], cargaNova);
+    }
+  });
+
+  it("esconde a carga sem pedidos quando há número ou nome na busca", () => {
+    for (const texto of ["306695", "silva"]) {
+      const resultado = filtrarCargasPorPedidoOuCliente(
+        [cargaNova, cargaPoa],
+        texto,
+      );
+
+      assert.deepEqual(
+        resultado.map((carga) => carga.codCar),
+        [120],
+        `texto ${JSON.stringify(texto)}`,
+      );
+    }
   });
 });
