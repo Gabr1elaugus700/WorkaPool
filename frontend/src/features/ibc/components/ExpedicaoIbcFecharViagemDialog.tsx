@@ -46,6 +46,7 @@ export default function ExpedicaoIbcFecharViagemDialog({ codCar, destino, onClos
             pedindoConfirmacao={conciliacao.pedindoConfirmacao}
             onAlternarDestino={conciliacao.alternarDestino}
             onPedirTroca={conciliacao.pedirTroca}
+            onMarcarContainerNovo={conciliacao.marcarContainerNovo}
             onConfirmarTroca={conciliacao.confirmarTroca}
             onCancelarTroca={conciliacao.cancelarTroca}
             onAdicionarExcedente={conciliacao.adicionarExcedente}

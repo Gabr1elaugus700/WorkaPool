@@ -138,6 +138,16 @@ function normalizar(
         numPed: null,
       };
     }
+    if (
+      classificacao.destino === "TROCA"
+      && resolvido.modalidade === "VENDA"
+      && classificacao.classificacaoTroca !== "SEM_IDENTIFICADOR"
+    ) {
+      falha(422, "IBC_INCLUSO_SEM_TROCA", "Pedido de embalagem inclusa não aceita troca", {
+        alocacaoIbcId: item.alocacaoIbcId,
+        numPed: resolvido.numPed,
+      });
+    }
     return {
       alocacaoIbcId: item.alocacaoIbcId,
       destino: item.destino,

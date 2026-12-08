@@ -104,6 +104,7 @@ function html(patch: Partial<Props> = {}): string {
     pedindoConfirmacao: false,
     onAlternarDestino: () => undefined,
     onPedirTroca: () => undefined,
+    onMarcarContainerNovo: () => undefined,
     onConfirmarTroca: () => undefined,
     onCancelarTroca: () => undefined,
     onAdicionarExcedente: () => undefined,
@@ -135,6 +136,15 @@ describe("CargaIbcFecharViagemEtapa", () => {
     assert.match(markup, /HMH00002/);
     assert.match(markup, /Chegaram a mais/);
     assert.doesNotMatch(markup, /<select|Retornos sem identificação|Registrar o IBC que entrou|Venda|Empréstimo/);
+  });
+
+  it("não oferece Troca no pedido incluso e mantém Troca no empréstimo", () => {
+    const markup = html();
+    const alpha = markup.slice(markup.indexOf("Pedido 10"));
+    const beta = markup.slice(0, markup.indexOf("Pedido 10"));
+    assert.match(alpha, /Container novo — NH00001/);
+    assert.doesNotMatch(alpha, /Troca —/);
+    assert.match(beta, /Troca — HMH00001/);
   });
 
   it("mantém Fechar viagem desabilitado quando falta destino e habilita quando completo", () => {
