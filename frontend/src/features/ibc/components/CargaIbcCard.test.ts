@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import CargaIbcCard from "./CargaIbcCard";
 import type {
@@ -66,7 +67,14 @@ function itemEntrada(): CargaAguardandoEntradaListItemDTO {
 }
 
 function renderCard(element: React.ReactElement) {
-  return renderToStaticMarkup(React.createElement(MemoryRouter, null, element));
+  const client = new QueryClient();
+  return renderToStaticMarkup(
+    React.createElement(
+      QueryClientProvider,
+      { client },
+      React.createElement(MemoryRouter, null, element),
+    ),
+  );
 }
 
 describe("CargaIbcCard", () => {
@@ -131,9 +139,22 @@ describe("CargaIbcCard", () => {
     assert.match(markup, /Retorno/);
     assert.match(markup, /Pendente/);
     assert.match(markup, /aria-label="Dar entrada"/);
-    assert.match(markup, /aria-label="Voltar para a viagem"/);
+    assert.doesNotMatch(markup, /Voltar para a viagem|Voltar para em viagem/);
     assert.doesNotMatch(markup, /pedido/);
     assert.doesNotMatch(markup, /#311552|#1021/);
     assert.doesNotMatch(markup, /BORGES E GARCIA|Cliente A/);
+  });
+
+  it("mostra a seta de voltar para em viagem só quando a reabertura é permitida", () => {
+    const markup = renderCard(
+      React.createElement(CargaIbcCard, {
+        variant: "entrada",
+        item: itemEntrada(),
+        podeReabrirViagem: true,
+      }),
+    );
+
+    assert.match(markup, /aria-label="Voltar para em viagem"/);
+    assert.doesNotMatch(markup, /href="\/expedicao-ibc\/384\/fechar-viagem"/);
   });
 });
