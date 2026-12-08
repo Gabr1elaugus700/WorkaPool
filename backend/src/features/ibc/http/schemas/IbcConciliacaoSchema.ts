@@ -17,6 +17,7 @@ export const IbcConciliacaoHttpSchemas = {
   fechar: z.object({
     confirmacoes: z.array(z.object({ numPed: z.string().min(1) })).max(200).optional(),
   }),
+  reabrir: z.object({}),
   salvar: z.object({
     itens: z
       .array(z.object({

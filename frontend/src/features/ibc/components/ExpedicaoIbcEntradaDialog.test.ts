@@ -177,4 +177,42 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     await view.findByText("painel-fechado");
     assert.equal(view.queryByRole("heading", { name: "Entrada no pátio" }), null);
   });
+
+  it("mostra um único Voltar para em viagem ao ADMIN, esconde de ALMOX e traz a confirmação", async () => {
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      localStorage.setItem("token", tokenDoPapel("ADMIN"));
+      const admin = render();
+      const botao = await admin.findByRole("button", { name: "Voltar para em viagem" });
+      assert.equal(admin.getAllByRole("button", { name: "Voltar para em viagem" }).length, 1);
+      assert.ok(admin.getByRole("button", { name: "Inspecionar" }));
+      assert.ok(admin.getByRole("button", { name: "Concluir entrada" }));
+      rtl.fireEvent.click(botao);
+      await admin.findByText("A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.");
+
+      rtl.cleanup();
+      localStorage.setItem("token", tokenDoPapel("ALMOX"));
+      const almox = render();
+      await almox.findByRole("button", { name: "Inspecionar" });
+      assert.equal(almox.queryByRole("button", { name: "Voltar para em viagem" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
 });
+
+function tokenDoPapel(role: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    id: "user-1",
+    role,
+    codRep: 1,
+    exp: Math.floor(Date.now() / 1000) + 60 * 60,
+  })).toString("base64url");
+  return `${header}.${payload}.sig`;
+}

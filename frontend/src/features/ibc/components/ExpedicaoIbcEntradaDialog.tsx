@@ -1,4 +1,17 @@
 import { useState } from "react";
+import { useAuth } from "@/auth/AuthContext";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,6 +23,7 @@ import EntradaPatioCard from "./EntradaPatioCard";
 import StageTrocaCard from "./StageTrocaCard";
 import IbcInspecaoDrawer from "./IbcInspecaoDrawer";
 import { useEntradaPatio } from "../hooks/useEntradaPatio";
+import { useReabrirViagem } from "../hooks/useReabrirViagem";
 import type { CargaAguardandoEntradaListItemDTO } from "../types/ibcExpedicao.types";
 import type { EntradaPatioFilaItem } from "../types/ibcEntradaPatio.types";
 
@@ -19,9 +33,12 @@ type Props = {
 };
 
 export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
+  const { user } = useAuth();
   const { concluir } = useEntradaPatio();
+  const reabrir = useReabrirViagem();
   const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
   const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
+  const podeReabrir = user?.role === "ADMIN";
 
   return (
     <>
@@ -34,6 +51,34 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
+            {podeReabrir ? (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button type="button" variant="outline" className="self-start">
+                    Voltar para em viagem
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Voltar para em viagem?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={reabrir.isPending}
+                      onClick={() => {
+                        reabrir.mutate(carga.codCar, { onSuccess: () => onClose() });
+                      }}
+                    >
+                      Confirmar
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
             {(carga.stages ?? []).map((stage) => (
               <StageTrocaCard key={stage.id} stage={stage} />
             ))}

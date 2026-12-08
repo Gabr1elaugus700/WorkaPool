@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, PrismaClient } from "@prisma/client";
+import { IbcMotivoInaptidao, Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
 import { isHomologadoPrefixo, resolveIbcPrefixo } from "../services/getIbcIdentifierPrefix";
@@ -115,6 +115,8 @@ export interface IIbcConciliacaoRepository {
     cmd: FecharViagemComando,
     abrirEntradas: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void>;
+  carregarParaReabrir(expedicaoId: string): Promise<FotoParaReabrirViagem>;
+  reabrirViagem(cmd: ReabrirViagemComando): Promise<void>;
 }
 
 export type FecharViagemComando = {
@@ -126,6 +128,44 @@ export type FecharViagemComando = {
   ficaram: FicouNaViagem[];
   stages: TrocaStageNoFechamento[];
   abatimentos: AbatimentoNoFechamento[];
+};
+
+export type EntradaParaReabrir = {
+  id: string;
+  ibcId: string;
+  status: "PENDENTE" | "CONCLUIDA";
+  origem: "RETORNO" | "TROCA";
+  abertoEm: Date;
+};
+
+export type ContainerParaReabrir = {
+  ibcId: string;
+  alocacaoIbcId: string;
+  dataLimite: Date | null;
+  motivoInaptidao: IbcMotivoInaptidao | null;
+};
+
+export type FotoParaReabrirViagem = {
+  marcas: MarcaConciliacaoSalva[];
+  chegaramAMais: number;
+  quantidadeLinhasChegaramAMais: number;
+  quantidadeStages: number;
+  entradas: EntradaParaReabrir[];
+  containers: ContainerParaReabrir[];
+};
+
+export type EfeitoReaberturaIbc = {
+  ibcId: string;
+  alocacaoIbcId: string;
+  aptidao: "APTO" | "INAPTO";
+  motivoInaptidao: "DATA_LIMITE" | null;
+};
+
+export type ReabrirViagemComando = {
+  expedicaoId: string;
+  codCar: number;
+  entradaIds: readonly string[];
+  efeitos: readonly EfeitoReaberturaIbc[];
 };
 
 export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
@@ -545,6 +585,120 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         return false;
       }
       return true;
+    });
+  }
+
+  async carregarParaReabrir(expedicaoId: string): Promise<FotoParaReabrirViagem> {
+    const expedicao = await this.prisma.expedicaoIbc.findUnique({
+      where: { id: expedicaoId },
+      select: {
+        chegaramAMais: true,
+        conciliacoes: {
+          select: {
+            alocacaoIbcId: true,
+            destino: true,
+            modalidade: true,
+            numPed: true,
+            ibcEntradaId: true,
+            classificacaoTroca: true,
+            ibcVoltouId: true,
+            alocacao: {
+              select: {
+                ibc: { select: { id: true, dataLimite: true, motivoInaptidao: true } },
+              },
+            },
+          },
+        },
+        _count: { select: { chegaramAMaisLinhas: true, trocaStages: true } },
+      },
+    });
+    if (!expedicao) {
+      return {
+        marcas: [],
+        chegaramAMais: 0,
+        quantidadeLinhasChegaramAMais: 0,
+        quantidadeStages: 0,
+        entradas: [],
+        containers: [],
+      };
+    }
+    const ibcIds = expedicao.conciliacoes.map((row) => row.alocacao.ibc.id);
+    const entradas = ibcIds.length === 0
+      ? []
+      : await this.prisma.entradaPatioIbc.findMany({
+        where: { ibcId: { in: ibcIds } },
+        select: { id: true, ibcId: true, status: true, origem: true, abertoEm: true },
+      });
+    return {
+      marcas: expedicao.conciliacoes.map((row) => ({
+        alocacaoIbcId: row.alocacaoIbcId,
+        destino: row.destino,
+        modalidade: row.modalidade,
+        numPed: row.numPed,
+        ibcEntradaId: row.ibcEntradaId,
+        classificacaoTroca: row.classificacaoTroca,
+        ibcVoltouId: row.ibcVoltouId,
+      })),
+      chegaramAMais: expedicao.chegaramAMais,
+      quantidadeLinhasChegaramAMais: expedicao._count.chegaramAMaisLinhas,
+      quantidadeStages: expedicao._count.trocaStages,
+      entradas,
+      containers: expedicao.conciliacoes.map((row) => ({
+        ibcId: row.alocacao.ibc.id,
+        alocacaoIbcId: row.alocacaoIbcId,
+        dataLimite: row.alocacao.ibc.dataLimite,
+        motivoInaptidao: row.alocacao.ibc.motivoInaptidao,
+      })),
+    };
+  }
+
+  async reabrirViagem(cmd: ReabrirViagemComando): Promise<void> {
+    const entradaIds = [...cmd.entradaIds];
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.expedicaoIbc.updateMany({
+        where: { id: cmd.expedicaoId, viagemFechadaEm: { not: null } },
+        data: { viagemFechadaPorId: null, viagemFechadaEm: null },
+      });
+      if (locked.count !== 1) {
+        throw new AppError({
+          message: "A viagem não está fechada",
+          statusCode: 409,
+          code: "IBC_VIAGEM_NAO_FECHADA",
+          details: { expedicaoId: cmd.expedicaoId },
+        });
+      }
+      if (entradaIds.length > 0) {
+        const entradas = await tx.entradaPatioIbc.findMany({
+          where: { id: { in: entradaIds } },
+          select: { id: true, status: true },
+        });
+        const aindaPendentes = entradas.length === entradaIds.length
+          && entradas.every((entrada) => entrada.status === "PENDENTE");
+        if (!aindaPendentes) {
+          throw new AppError({
+            message: "Uma entrada deste fechamento já foi concluída",
+            statusCode: 409,
+            code: "IBC_REABERTURA_ENTRADA_CONCLUIDA",
+            details: { expedicaoId: cmd.expedicaoId },
+          });
+        }
+        await tx.ibcInspecao.deleteMany({ where: { entradaPatioId: { in: entradaIds } } });
+        await tx.entradaPatioIbc.deleteMany({ where: { id: { in: entradaIds } } });
+      }
+      for (const efeito of cmd.efeitos) {
+        await tx.ibc.update({
+          where: { id: efeito.ibcId },
+          data: {
+            custodia: "EM_VIAGEM",
+            aptidao: efeito.aptidao,
+            motivoInaptidao: efeito.motivoInaptidao,
+          },
+        });
+        await tx.alocacaoIbc.update({
+          where: { id: efeito.alocacaoIbcId },
+          data: { encerradaEm: null },
+        });
+      }
     });
   }
 }

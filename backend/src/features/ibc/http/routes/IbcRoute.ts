@@ -30,6 +30,9 @@ const ibcReadRoles: Role[] = [
 /** Mutações de preparação/expedição: somente ADMIN + ALMOX (LOGISTICA → 403). */
 const ibcWriteRoles: Role[] = [Role.ADMIN, Role.ALMOX];
 
+/** ALMOX entra no use case e recebe 403 de domínio. GERENTE_DPTO reabre. */
+const ibcReabrirViagemRoles: Role[] = [Role.ADMIN, Role.GERENTE_DPTO, Role.ALMOX];
+
 const readAuth = [authMiddleware, requireRoles(ibcReadRoles)];
 const writeAuth = [authMiddleware, requireRoles(ibcWriteRoles)];
 
@@ -244,6 +247,13 @@ router.post(
   authMiddleware,
   requireRoles(ibcWriteRoles),
   IbcConciliacaoController.fecharViagem,
+);
+
+router.post(
+  "/expedicoes/:codCar/reabrir-viagem",
+  authMiddleware,
+  requireRoles(ibcReabrirViagemRoles),
+  IbcConciliacaoController.reabrirViagem,
 );
 
 router.post(

@@ -115,4 +115,34 @@ export const conciliacaoViagemContracts: RouteContract[] = [
       ...comum,
     },
   },
+  {
+    method: "post",
+    path: "/api/ibc/expedicoes/{codCar}/reabrir-viagem",
+    tags: ["IBC"],
+    security: bearer,
+    summary: "Reabre a viagem fechada da carga",
+    description:
+      "Comando sem corpo. Devolve a carga para Em viagem quando a viagem está fechada, as marcas são só Retornou e as entradas desse fechamento ainda estão pendentes. Não reescreve a conciliação. ADMIN e GERENTE_DPTO. ALMOX recebe 403 IBC_VIAGEM_REABERTURA_FORBIDDEN.",
+    validationSchema: IbcConciliacaoHttpSchemas.reabrir,
+    request: { params: codCarParams, body: IbcConciliacaoHttpSchemas.reabrir },
+    responses: {
+      "200": {
+        description: "Viagem reaberta",
+        schema: z.object({ codCar: z.number(), expedicaoIbcId: z.string() }),
+        componentName: "ViagemIbcReaberta",
+      },
+      ...comum,
+      "403": {
+        description: "Papel sem reabertura (IBC_VIAGEM_REABERTURA_FORBIDDEN)",
+        schema: appErrorSchema,
+        componentName: "IbcViagemReaberturaForbiddenError",
+      },
+      "409": {
+        description:
+          "Viagem não fechada (IBC_VIAGEM_NAO_FECHADA), entrada deste fechamento já concluída (IBC_REABERTURA_ENTRADA_CONCLUIDA) ou Ficou, Troca, Chegaram a mais ou Stage de troca (IBC_REABERTURA_FORA_DO_RECORTE).",
+        schema: appErrorSchema,
+        componentName: "IbcReaberturaConflitoError",
+      },
+    },
+  },
 ];
