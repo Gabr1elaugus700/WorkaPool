@@ -59,7 +59,7 @@ Todas as worktrees ficam na pasta irmã `../WorkaPool.worktrees/`. O nome da pas
 | `feature/123-observacoes` (filha da 120) | nenhuma — branch dentro de `epic-120-overview-customer` |
 | `hotfix/130-ajuste-x` (standalone) | `hotfix-130-ajuste-x` |
 
-Atalho no chat: `/wt <issue>` ([skill wt](../skills/wt/SKILL.md)) coleta issue, epic e slug e roda o script.
+Atalho no chat: `/wt <issue>` coleta issue, epic e slug e roda o script.
 
 Quando houver worktree, crie e remova worktrees e branches de filha dentro dela **sempre** pelo script (roda do repo principal ou de qualquer worktree):
 

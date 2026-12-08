@@ -20,7 +20,7 @@ Core entrypoints:
 
 Feature-first, incremental migration. Views/pages under a feature orchestrate; `features/<feature>/components/` present. Do not grow a route wrapper in `src/pages/` into a new product UI dump, and do not add new domain screens under `components/cargas`, `components/metas`, etc.
 
-Placement: [.agents/skills/writing-typescript](../.agents/skills/writing-typescript/SKILL.md). Product language: [PRODUCT.md](../PRODUCT.md), [CONTEXT-MAP.md](../CONTEXT-MAP.md). UI system: [DESIGN.md](../DESIGN.md).
+Product language: [PRODUCT.md](../PRODUCT.md), [CONTEXT-MAP.md](../CONTEXT-MAP.md). UI system: [DESIGN.md](../DESIGN.md).
 
 Hard rules (do not contradict [AGENTS.md](../AGENTS.md)):
 

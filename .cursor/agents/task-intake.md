@@ -100,8 +100,6 @@ Se o usuário já pediu explicitamente para criar/anotar/registrar, pode gravar 
 Use MCP Notion `notion-create-pages` com o `data_source_id` acima. Preencha properties + content.
 
 ### 5. Criar GitHub issue (somente se for código)
-Siga a skill do projeto `.cursor/skills/create-github-issue/SKILL.md`:
-
 - Título curto e técnico
 - Body com: Contexto, Objetivo, Escopo Técnico, Critérios de Aceite, Observações
 - **Sempre** com pelo menos 1 label:
