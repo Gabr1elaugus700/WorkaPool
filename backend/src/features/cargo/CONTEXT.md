@@ -51,3 +51,27 @@ _Avoid_: Motivo de Perda Frete
 **Watchdog**:
 Background process that rechecks weights on open cargas and may remove or reposition pedidos. Operational mechanism, not a domain entity people talk about as cargo.
 _Avoid_: treating Watchdog as a kind of Carga or Pedido
+
+## Gestão de Cargas
+
+A linguagem acima continua valendo. Aqui fica o que cada coisa é na Gestão de Cargas, e o que um pedido de filtro, ícone ou layout não pode mudar. Sapiens continua a verdade comercial do Pedido. Criar Carga não aloca Pedido e não grava pedido no Sapiens.
+
+**Carga**:
+Carga em montagem: destino, peso máximo, previsão de saída e situação, identificada por codCar. Pedido entra nela depois, por alocação.
+_Não mexer_: fazer a Carga nascer com pedido.
+
+**Pedido na carga**:
+Pedido Fechado já alocado a uma Carga (tem codCar). A posição dele na Carga é a posCar.
+_Não mexer_: chamar de Pedido solto ou de Carga Fechada.
+
+**Pedido solto**:
+Pedido Fechado ainda sem Carga (sem codCar). Fica na lista de pedidos, fora das cargas.
+_Não mexer_: tratar Carga sem pedido como Pedido solto. Carga sem pedido continua sendo Carga.
+
+**Criação de carga**:
+`NovaCargaModal` grava com `POST /api/cargo`. No sucesso, `onCreated` devolve a carga criada e a Gestão de Cargas inclui essa carga com `pedidos` vazio. Carga nova entra sem pedidos e tem que aparecer.
+_Não mexer_: modal, `onCreated`, POST e persistência da carga. Pedido de filtro, ícone ou layout não altera criação, modal, API nem persistência.
+
+**Busca da Gestão de Cargas**:
+Filtro por número do pedido ou nome do cliente, na mesma caixa da lista de pedidos. Texto vazio, só espaço ou só pontuação não restringe: mostra todas as cargas, inclusive as sem pedido, e não esconde pedido. A carga fica de fora só quando o texto digitado não combina com nenhum pedido dela. Se algum pedido combina, a carga permanece e a lista mostra só esses pedidos. A busca não grava e não altera a carga recebida.
+_Não mexer_: esconder carga sem pedido quando a busca está vazia, em branco ou só com pontuação. Não usar a busca para mudar criação, modal, API ou persistência.
