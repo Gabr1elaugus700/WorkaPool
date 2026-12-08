@@ -204,6 +204,72 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
       localStorage.removeItem("token");
     }
   });
+
+  it("mostra um Voltar para em viagem ao GERENTE_DPTO, chama a reabertura e esconde a operação da entrada", async () => {
+    const chamadas: { url: string; method: string }[] = [];
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      chamadas.push({ url, method: init?.method ?? "GET" });
+      return new Response(JSON.stringify({ codCar: 384, expedicaoIbcId: "exp-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const carga: CargaAguardandoEntradaListItemDTO = {
+      ...CARGA,
+      quantidadeIbcs: 2,
+      entradas: [
+        CARGA.entradas[0],
+        {
+          ...CARGA.entradas[0],
+          id: "entrada-2",
+          ibcId: "ibc-2",
+          identificador: "HMH00009",
+        },
+      ],
+    };
+    function renderCarga() {
+      return rtl.render(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(ExpedicaoIbcEntradaDialog, { carga, onClose: () => undefined }),
+          ),
+        ),
+      );
+    }
+    try {
+      localStorage.setItem("token", tokenDoPapel("GERENTE_DPTO"));
+      const gerente = renderCarga();
+      const botao = await gerente.findByRole("button", { name: "Voltar para em viagem" });
+      assert.equal(gerente.getAllByRole("button", { name: "Voltar para em viagem" }).length, 1);
+      assert.equal(gerente.queryByRole("button", { name: "Inspecionar" }), null);
+      assert.equal(gerente.queryByRole("button", { name: "Concluir entrada" }), null);
+      rtl.fireEvent.click(botao);
+      await gerente.findByText("A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.");
+      rtl.fireEvent.click(gerente.getByRole("button", { name: "Confirmar" }));
+      await rtl.waitFor(() => {
+        assert.ok(chamadas.some((chamada) => (
+          chamada.method === "POST" && chamada.url.includes("/api/ibc/expedicoes/384/reabrir-viagem")
+        )));
+      });
+
+      rtl.cleanup();
+      localStorage.setItem("token", tokenDoPapel("ALMOX"));
+      const almox = renderCarga();
+      await almox.findAllByRole("button", { name: "Inspecionar" });
+      assert.equal(almox.getAllByRole("button", { name: "Inspecionar" }).length, 2);
+      assert.equal(almox.getAllByRole("button", { name: "Concluir entrada" }).length, 2);
+      assert.equal(almox.queryByRole("button", { name: "Voltar para em viagem" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
 });
 
 function tokenDoPapel(role: string): string {

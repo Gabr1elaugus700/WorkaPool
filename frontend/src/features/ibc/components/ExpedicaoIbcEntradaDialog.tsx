@@ -38,7 +38,8 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
   const reabrir = useReabrirViagem();
   const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
   const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
-  const podeReabrir = user?.role === "ADMIN";
+  const podeReabrir = user?.role === "ADMIN" || user?.role === "GERENTE_DPTO";
+  const podeOperarEntrada = user?.role !== "GERENTE_DPTO";
 
   return (
     <>
@@ -86,6 +87,7 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
               <EntradaPatioCard
                 key={item.id}
                 item={item}
+                operacao={podeOperarEntrada}
                 concluindo={concluir.isPending && concluir.variables === item.ibcId}
                 onInspecionar={setInspecionando}
                 onConcluir={(entrada) => {

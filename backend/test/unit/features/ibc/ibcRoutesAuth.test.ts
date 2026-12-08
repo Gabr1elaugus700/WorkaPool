@@ -79,7 +79,7 @@ test("IBC Routes - autenticação e autorização", async (t) => {
     },
   );
 
-  for (const role of ["USER", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const) {
+  for (const role of ["USER", "VENDAS", "LOGISTICA"] as const) {
     await t.test(
       `GET /expedicoes/em-viagem com role ${role} deve retornar 403`,
       async () => {

@@ -1,5 +1,5 @@
 import type { Role } from "@prisma/client";
-import { assertCanOperarEntradaPatio } from "../permissions/assertCanOperarEntradaPatio";
+import { assertCanLerEntradaPatio } from "../permissions/assertCanLerEntradaPatio";
 import { IIbcEntradaPatioRepository } from "../repositories/IIbcEntradaPatioRepository";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
 import { IbcNoClienteLido, StageTrocaPendente } from "../repositories/IbcConciliacaoRepository";
@@ -54,7 +54,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
   }
 
   async execute(actorRole: Role): Promise<ListCargasAguardandoEntradaResult> {
-    assertCanOperarEntradaPatio(actorRole);
+    assertCanLerEntradaPatio(actorRole);
     const [cargas, fila, stagesSemSugestao] = await Promise.all([
       this.expedicoes.listCargasAguardandoEntrada(),
       this.entradas.listPendentes(),

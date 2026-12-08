@@ -30,6 +30,9 @@ const ibcReadRoles: Role[] = [
 /** Mutações de preparação/expedição: somente ADMIN + ALMOX (LOGISTICA → 403). */
 const ibcWriteRoles: Role[] = [Role.ADMIN, Role.ALMOX];
 
+/** Colunas Em viagem e Entrada no pátio. A lista solta de entradas continua em writeAuth. */
+const ibcQuadroRoles: Role[] = [Role.ADMIN, Role.ALMOX, Role.GERENTE_DPTO];
+
 /** ALMOX entra no use case e recebe 403 de domínio. GERENTE_DPTO reabre. */
 const ibcReabrirViagemRoles: Role[] = [Role.ADMIN, Role.GERENTE_DPTO, Role.ALMOX];
 
@@ -197,14 +200,14 @@ router.delete(
 router.get(
   "/expedicoes/em-viagem",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasEmViagem,
 );
 
 router.get(
   "/expedicoes/aguardando-entrada",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasAguardandoEntrada,
 );
 
