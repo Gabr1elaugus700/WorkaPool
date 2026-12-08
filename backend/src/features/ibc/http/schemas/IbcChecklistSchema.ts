@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ibcChecklistMomento } from "../../utils/ibcChecklistMomento";
 
 const nota = z.number().min(0).max(10);
 
@@ -10,6 +11,12 @@ const itensIds = z
   });
 
 const checklistNome = z.string().trim().min(1).max(120);
+
+const momentos = z
+  .array(z.enum(ibcChecklistMomento.ordem))
+  .refine((ids) => new Set(ids).size === ids.length, {
+    message: "Momentos repetidos no checklist",
+  });
 
 const itemDescricao = z.string().trim().min(1).max(200);
 const itemTipo = z.enum(["NUMERICO", "SIM_NAO"]);
@@ -45,6 +52,7 @@ export const IbcChecklistHttpSchemas = {
     notaMinimaCritico: nota.nullable().optional(),
     mediaMinima: nota.nullable().optional(),
     itensIds,
+    momentos: momentos.optional(),
   }),
   updateChecklist: z
     .object({
@@ -53,6 +61,7 @@ export const IbcChecklistHttpSchemas = {
       mediaMinima: nota.nullable().optional(),
       ativo: z.boolean().optional(),
       itensIds: itensIds.optional(),
+      momentos: momentos.optional(),
     })
     .refine((data) => Object.keys(data).length > 0, {
       message: "Informe ao menos um campo",

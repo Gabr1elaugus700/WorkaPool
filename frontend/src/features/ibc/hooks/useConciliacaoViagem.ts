@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { conciliacaoViagemService } from "../services/conciliacaoViagemService";
 import type {
+  ChegaramAMaisLinhaDTO,
+  ClassificacaoTroca,
   ConciliacaoViagemDTO,
   DestinoConciliacao,
 } from "../types/conciliacaoViagem.types";
@@ -10,7 +12,8 @@ import { toError } from "../utils/toError";
 
 export function useConciliacaoViagem(codCar: number | null, enabled: boolean, onFechada: () => void) {
   const [viagem, setViagem] = useState<ConciliacaoViagemDTO | null>(null);
-  const [chegaramAMais, setChegaramAMais] = useState("0");
+  const [chegaramAMaisLinhas, setChegaramAMaisLinhas] = useState<ChegaramAMaisLinhaDTO[]>([]);
+  const [trocaAberta, setTrocaAberta] = useState<{ alocacaoIbcId: string; numPed: string; identificador: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -24,7 +27,7 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
     try {
       const carregada = await conciliacaoViagemService.consultar(codCar);
       setViagem(carregada);
-      setChegaramAMais(String(carregada.chegaramAMais));
+      setChegaramAMaisLinhas(carregada.chegaramAMaisLinhas ?? []);
     } catch (err) {
       setError(toError(err));
     } finally {
@@ -45,28 +48,69 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
     ));
   };
 
-  const alterarChegaramAMais = (valor: string) => {
+  const pedirTroca = (alocacaoIbcId: string, numPed: string, identificador: string) => {
     setPedindoConfirmacao(false);
-    setChegaramAMais(valor);
+    const atual = viagem?.itens.find((item) => item.alocacaoIbcId === alocacaoIbcId);
+    if (atual?.destino === "TROCA" && atual.numPed === numPed) {
+      alternarDestino(alocacaoIbcId, "TROCA", numPed);
+      return;
+    }
+    setTrocaAberta({ alocacaoIbcId, numPed, identificador });
+  };
+
+  const confirmarTroca = (classificacao: ClassificacaoTroca, identificadorVoltou: string) => {
+    if (!trocaAberta) return;
+    setViagem((atual) => (
+      atual
+        ? {
+          ...atual,
+          itens: conciliacaoVolta.classificarTroca(
+            atual.itens,
+            atual.pedidos,
+            trocaAberta.alocacaoIbcId,
+            trocaAberta.numPed,
+            classificacao,
+            identificadorVoltou,
+          ),
+        }
+        : atual
+    ));
+    setTrocaAberta(null);
+  };
+
+  const adicionarExcedente = (identificador: string | null) => {
+    setPedindoConfirmacao(false);
+    setChegaramAMaisLinhas((atual) => [
+      ...atual,
+      identificador
+        ? { identificador, semIdentificador: false }
+        : { identificador: null, semIdentificador: true },
+    ]);
+  };
+
+  const removerExcedente = (indice: number) => {
+    setPedindoConfirmacao(false);
+    setChegaramAMaisLinhas((atual) => atual.filter((_, posicao) => posicao !== indice));
   };
 
   const persistir = async (): Promise<ConciliacaoViagemDTO | null> => {
     if (!viagem || codCar == null) return null;
-    const lido = conciliacaoVolta.lerChegaramAMais(chegaramAMais);
-    if (!lido.ok) {
-      setAviso("Informe um inteiro não negativo em Chegaram a mais.");
-      return null;
-    }
     const salva = await conciliacaoViagemService.salvar(codCar, {
       itens: viagem.itens.flatMap((item) => !conciliacaoVolta.temDestino(item) || item.destino == null ? [] : [{
         alocacaoIbcId: item.alocacaoIbcId,
         destino: item.destino,
         ...(item.destino === "RETORNOU" || !item.numPed ? {} : { numPed: item.numPed }),
+        ...(item.destino === "TROCA" && item.classificacaoTroca ? { classificacaoTroca: item.classificacaoTroca } : {}),
+        ...(item.destino === "TROCA" && item.identificadorVoltou ? { identificadorVoltou: item.identificadorVoltou } : {}),
       }]),
-      chegaramAMais: lido.valor,
+      chegaramAMaisLinhas: chegaramAMaisLinhas.map((linha) => (
+        linha.semIdentificador
+          ? { semIdentificador: true }
+          : { identificador: linha.identificador ?? "" }
+      )),
     });
     setViagem(salva);
-    setChegaramAMais(String(salva.chegaramAMais));
+    setChegaramAMaisLinhas(salva.chegaramAMaisLinhas ?? []);
     return salva;
   };
 
@@ -123,7 +167,8 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
 
   return {
     viagem,
-    chegaramAMais,
+    chegaramAMaisLinhas,
+    trocaAberta,
     loading,
     error,
     aviso,
@@ -135,7 +180,11 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
     pedindoConfirmacao,
     podeFechar: !fechada && !salvando && marcados === total && total > 0,
     alternarDestino,
-    alterarChegaramAMais,
+    pedirTroca,
+    confirmarTroca,
+    cancelarTroca: () => setTrocaAberta(null),
+    adicionarExcedente,
+    removerExcedente,
     salvarAndamento: () => executar(false),
     fecharViagem: () => executar(true),
     confirmarFechamento,

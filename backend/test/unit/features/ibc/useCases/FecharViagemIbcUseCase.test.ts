@@ -70,6 +70,10 @@ function plano(input: {
   pedidos: CargaPedidoIbcSnapshot[];
   marcas: MarcaConciliacaoSalva[];
   confirmacoes?: readonly string[];
+  ibcsNoCiclo?: Parameters<typeof planejarFechamentoViagem>[0]["ibcsNoCiclo"];
+  chegaramAMais?: Parameters<typeof planejarFechamentoViagem>[0]["chegaramAMais"];
+  expedicaoIbcId?: string;
+  codCar?: number;
 }) {
   return planejarFechamentoViagem({ now: NOW, ...input });
 }
@@ -248,17 +252,207 @@ describe("planejarFechamentoViagem", () => {
     assert.equal(fechado.ficaram.some((item) => item.identificador === "H1"), false);
   });
 
-  it("planeja stage e custódia na troca sem IBC de entrada", () => {
+  it("recusa troca sem classificação", () => {
+    assert.throws(
+      () => plano({
+        alocacoes: [alocacao("troca", "H4")],
+        pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+        marcas: [marca({ alocacaoIbcId: "troca", destino: "TROCA", numPed: "10", ibcEntradaId: null })],
+      }),
+      hasCode("IBC_TROCA_SEM_CLASSIFICACAO"),
+    );
+  });
+
+  const voltou = {
+    id: "ibc-10",
+    identificador: "10",
+    custodia: "CLIENTE" as const,
+    motivoBaixa: null,
+    alocacaoAbertaId: "aloc-antiga",
+    dividaAberta: {
+      expedicaoIbcId: "exp-antiga",
+      codRep: 7,
+      codCli: "B",
+      cliente: "Beta",
+      numPed: "9",
+      identificador: "10",
+      codCar: 100,
+    },
+    codRepSaida: 7,
+    codCliSaida: "B",
+    clienteSaida: "Beta",
+    numPedSaida: "9",
+  };
+
+  it("fecha a abertura de quem voltou e abre a dívida de quem ficou, sem stage", () => {
     const fechado = plano({
-      alocacoes: [alocacao("troca", "H4")],
+      alocacoes: [alocacao("trinta", "30")],
       pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
-      marcas: [marca({ alocacaoIbcId: "troca", destino: "TROCA", numPed: "10", ibcEntradaId: null })],
+      marcas: [marca({
+        alocacaoIbcId: "trinta",
+        destino: "TROCA",
+        numPed: "10",
+        classificacaoTroca: "REALIZADA",
+        ibcVoltouId: "ibc-10",
+      })],
+      ibcsNoCiclo: [voltou],
+    });
+    assert.equal(fechado.stages.length, 0);
+    assert.deepEqual(fechado.entradas, [{ ibcId: "ibc-10", origem: "RETORNO", aceitarCustodiaCliente: true }]);
+    assert.equal(fechado.efeitos[0]?.ibcId, "ibc-trinta");
+    assert.equal(fechado.efeitos[0]?.custodia, "CLIENTE");
+    assert.equal(fechado.efeitos[0]?.motivoBaixa, null);
+    assert.equal(fechado.efeitos[0]?.trocaEntradaId, "ibc-10");
+    assert.equal(fechado.efeitos[0]?.emprestimoVenceEm?.toISOString(), VENCE);
+    assert.equal(fechado.ficaram[0]?.modalidade, "EMPRESTIMO");
+    assert.equal(fechado.abatimentos[0]?.creditoRetorno?.tipo, "CREDITO_RETORNO");
+    assert.equal(fechado.abatimentos[0]?.creditoRetorno?.ibcId, "ibc-10");
+    assert.equal(fechado.abatimentos[0]?.creditoRetorno?.expedicaoIbcId, "exp-antiga");
+    assert.equal(fechado.creditosContainer.length, 0);
+  });
+
+  it("trata o identificador da própria linha como retorno, não como troca", () => {
+    assert.throws(
+      () => plano({
+        alocacoes: [alocacao("trinta", "30")],
+        pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+        marcas: [marca({
+          alocacaoIbcId: "trinta",
+          destino: "TROCA",
+          numPed: "10",
+          classificacaoTroca: "REALIZADA",
+          ibcVoltouId: "ibc-trinta",
+        })],
+        ibcsNoCiclo: [{ ...voltou, id: "ibc-trinta", identificador: "30" }],
+      }),
+      hasCode("IBC_TROCA_E_RETORNO"),
+    );
+  });
+
+  it("abre duas dívidas quando dois containers ficam no mesmo cliente", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("a", "31"), alocacao("b", "32")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 2, quantidadeEsperadaVenda: 2 })],
+      marcas: [
+        marca({ alocacaoIbcId: "a", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" }),
+        marca({ alocacaoIbcId: "b", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" }),
+      ],
+    });
+    assert.equal(fechado.ficaram.length, 2);
+    assert.equal(fechado.efeitos.every((efeito) => efeito.motivoBaixa == null && efeito.emprestimoVenceEm?.toISOString() === VENCE), true);
+    assert.deepEqual(fechado.efeitos.map((efeito) => efeito.ibcId), ["ibc-a", "ibc-b"]);
+    assert.equal(fechado.stages.length, 0);
+  });
+
+  it("deixa troca futura em aberto no incluso e venda no ficou, sem stage", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("futura", "40"), alocacao("ficou", "41")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 2, quantidadeEsperadaVenda: 2 })],
+      marcas: [
+        marca({ alocacaoIbcId: "futura", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" }),
+        marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" }),
+      ],
+    });
+    const porId = new Map(fechado.efeitos.map((efeito) => [efeito.alocacaoIbcId, efeito]));
+    assert.equal(porId.get("futura")?.motivoBaixa, null);
+    assert.equal(porId.get("futura")?.emprestimoVenceEm?.toISOString(), VENCE);
+    assert.equal(porId.get("ficou")?.motivoBaixa, "VENDA");
+    assert.equal(porId.get("ficou")?.emprestimoVenceEm, null);
+    assert.equal(fechado.stages.length, 0);
+    assert.equal(fechado.entradas.length, 0);
+    assert.equal(fechado.ficaram.filter((item) => item.modalidade === "EMPRESTIMO").length, 1);
+  });
+
+  it("cria stage e dívida quando o container está no pátio sem identificador", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("troca", "30")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+      marcas: [marca({ alocacaoIbcId: "troca", destino: "TROCA", numPed: "10", classificacaoTroca: "SEM_IDENTIFICADOR" })],
     });
     assert.equal(fechado.entradas.length, 0);
-    assert.deepEqual(fechado.stages, [{ alocacaoIbcId: "troca", ibcId: "ibc-troca", numPed: "10" }]);
-    assert.equal(fechado.efeitos[0]?.trocaEntradaId, null);
-    assert.equal(fechado.efeitos[0]?.custodia, "CLIENTE");
-    assert.equal(fechado.efeitos[0]?.motivoBaixa, "VENDA");
+    assert.equal(fechado.efeitos[0]?.motivoBaixa, null);
+    assert.equal(fechado.efeitos[0]?.emprestimoVenceEm?.toISOString(), VENCE);
+    assert.deepEqual(fechado.stages, [{
+      alocacaoIbcId: "troca",
+      ibcId: "ibc-troca",
+      numPed: "10",
+      codCli: "B",
+      cliente: "Beta",
+      identificadorFicou: "30",
+      origem: "TROCA",
+    }]);
+  });
+
+  it("abate a abertura que chegou a mais e não conta o extra no pedido", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("ficou", "30")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+      marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
+      ibcsNoCiclo: [voltou],
+      chegaramAMais: [{ ibcId: "ibc-10", semIdentificador: false }],
+      expedicaoIbcId: "exp-1",
+      codCar: 202,
+    });
+    assert.equal(fechado.ficaram[0]?.modalidade, "VENDA");
+    assert.equal(fechado.abatimentos[0]?.creditoRetorno?.ibcId, "ibc-10");
+    assert.equal(fechado.creditosContainer.length, 0);
+    assert.deepEqual(fechado.entradas, [{ ibcId: "ibc-10", origem: "RETORNO", aceitarCustodiaCliente: true }]);
+    assert.equal(fechado.stages.length, 0);
+  });
+
+  it("nomeia crédito de container da venda que voltou, sem abater dívida", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("ficou", "30")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+      marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
+      ibcsNoCiclo: [{
+        ...voltou,
+        id: "ibc-venda",
+        identificador: "55",
+        motivoBaixa: "VENDA",
+        dividaAberta: null,
+        codRepSaida: 4,
+      }],
+      chegaramAMais: [{ ibcId: "ibc-venda", semIdentificador: false }],
+      expedicaoIbcId: "exp-1",
+      codCar: 202,
+    });
+    assert.equal(fechado.abatimentos[0]?.creditoRetorno, null);
+    assert.equal(fechado.abatimentos[0]?.limparMotivoBaixa, true);
+    assert.equal(fechado.creditosContainer[0]?.tipo, "CREDITO_CONTAINER");
+    assert.equal(fechado.creditosContainer[0]?.codRep, 4);
+    assert.equal(fechado.creditosContainer[0]?.ibcId, "ibc-venda");
+    assert.equal(fechado.ficaram.some((item) => item.ibcId === "ibc-venda"), false);
+  });
+
+  it("cria stage sem abertura quando chegaram a mais não tem identificador", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("ficou", "30")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+      marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
+      chegaramAMais: [{ ibcId: null, semIdentificador: true }],
+    });
+    assert.deepEqual(fechado.stages, [{
+      alocacaoIbcId: null,
+      ibcId: null,
+      numPed: null,
+      codCli: null,
+      cliente: null,
+      identificadorFicou: null,
+      origem: "CHEGARAM_A_MAIS",
+    }]);
+    assert.equal(fechado.abatimentos.length, 0);
+    assert.equal(fechado.creditosContainer.length, 0);
+  });
+
+  it("não deixa a dívida em aberto impedir o fechamento", () => {
+    const fechado = plano({
+      alocacoes: [alocacao("futura", "40")],
+      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
+      marcas: [marca({ alocacaoIbcId: "futura", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" })],
+    });
+    assert.equal(fechado.ficaram[0]?.modalidade, "EMPRESTIMO");
+    assert.equal(fechado.efeitos.length, 1);
   });
 });
 
@@ -302,6 +496,8 @@ describe("FecharViagemIbcUseCase", () => {
     const execute = mock.fn(async () => ({ id: "entrada-1" }));
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       listMarcas: async () => [marcaRetorno],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
@@ -322,13 +518,25 @@ describe("FecharViagemIbcUseCase", () => {
     assert.equal(result.viagemFechadaEm, NOW);
   });
 
-  it("repassa stages ao fechar troca sem entrada", async () => {
+  it("repassa stage e dívida da troca sem identificador", async () => {
     const fecharViagem = mock.fn(async (cmd: FecharViagemComando) => {
-      assert.deepEqual(cmd.stages, [{ alocacaoIbcId: "troca", ibcId: "ibc-troca", numPed: "10" }]);
+      assert.equal(cmd.stages[0]?.origem, "TROCA");
+      assert.equal(cmd.stages[0]?.identificadorFicou, "H4");
+      assert.equal(cmd.efeitos[0]?.motivoBaixa, null);
+      assert.equal(cmd.efeitos[0]?.emprestimoVenceEm?.toISOString(), VENCE);
     });
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
-      listMarcas: async () => [marca({ alocacaoIbcId: "troca", destino: "TROCA", numPed: "10", ibcEntradaId: null })],
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
+      listMarcas: async () => [marca({
+        alocacaoIbcId: "troca",
+        destino: "TROCA",
+        numPed: "10",
+        ibcEntradaId: null,
+        classificacaoTroca: "SEM_IDENTIFICADOR",
+      })],
+      listPedidosFechados: async () => [],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
     await new FecharViagemIbcUseCase(
@@ -348,6 +556,8 @@ describe("FecharViagemIbcUseCase", () => {
     });
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       listMarcas: async () => [marca({ alocacaoIbcId: "a1", destino: "FICOU" })],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
@@ -371,6 +581,8 @@ describe("FecharViagemIbcUseCase", () => {
     const execute = mock.fn(async () => ({ id: "entrada" }));
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: NOW, viagemFechadaPorId: "antes", chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
     await assert.rejects(
@@ -412,6 +624,8 @@ describe("FecharViagemIbcUseCase", () => {
     });
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       listMarcas: async () => [
         marca({ alocacaoIbcId: "venda", destino: "FICOU", numPed: "10" }),
         marca({ alocacaoIbcId: "emp", destino: "FICOU", numPed: "20" }),
@@ -442,6 +656,8 @@ describe("FecharViagemIbcUseCase", () => {
     const fecharViagem = mock.fn(async () => undefined);
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: NOW, viagemFechadaPorId: "antes", chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;
     await assert.rejects(
@@ -488,6 +704,8 @@ describe("FecharViagemIbcUseCase compatibilidade", () => {
     const execute = mock.fn(async () => ({ id: "entrada" }));
     const conciliacoes = {
       findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 0 }),
+      listChegaramAMais: async () => [],
+      listIbcsNoCiclo: async () => [],
       listMarcas: async () => options.marcas,
       fecharViagem,
     } as unknown as IIbcConciliacaoRepository;

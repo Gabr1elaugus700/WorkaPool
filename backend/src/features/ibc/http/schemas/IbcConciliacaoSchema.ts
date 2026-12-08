@@ -2,8 +2,13 @@ import { z } from "zod";
 
 const destino = z.enum(["FICOU", "RETORNOU", "TROCA"]);
 const modalidade = z.enum(["VENDA", "EMPRESTIMO"]);
+const classificacaoTroca = z.enum(["REALIZADA", "SEM_IDENTIFICADOR", "FUTURA"]);
 
 export const IbcConciliacaoHttpSchemas = {
+  stage: z.object({
+    homologado: z.boolean(),
+    grupoCodigo: z.string().trim().min(1).optional(),
+  }),
   troca: z.object({
     alocacaoIbcId: z.string().uuid(),
     produtoId: z.string().uuid(),
@@ -19,6 +24,8 @@ export const IbcConciliacaoHttpSchemas = {
         destino,
         numPed: z.string().min(1).optional(),
         modalidade: modalidade.nullable().optional(),
+        classificacaoTroca: classificacaoTroca.optional(),
+        identificadorVoltou: z.string().trim().min(1).optional(),
       }))
       .max(500)
       .optional(),
@@ -31,5 +38,9 @@ export const IbcConciliacaoHttpSchemas = {
       .max(200)
       .optional(),
     chegaramAMais: z.number().int().min(0).optional(),
+    chegaramAMaisLinhas: z.array(z.object({
+      identificador: z.string().trim().min(1).optional(),
+      semIdentificador: z.boolean().optional(),
+    })).max(200).optional(),
   }),
 } as const;

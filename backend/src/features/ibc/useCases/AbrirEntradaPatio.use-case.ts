@@ -15,6 +15,8 @@ export type AbrirEntradaPatioInput = {
   actorId: string;
   ibcId: string;
   origem: EntradaPatioOrigem;
+  /** Fechar viagem devolve um IBC que já estava no cliente (abertura ou venda). */
+  aceitarCustodiaCliente?: boolean;
 };
 
 export class AbrirEntradaPatioUseCase {
@@ -62,7 +64,7 @@ export class AbrirEntradaPatioUseCase {
         details: { id: ibc.id },
       });
     }
-    assertOrigemCompativel(ibc, input.origem);
+    assertOrigemCompativel(ibc, input.origem, input.aceitarCustodiaCliente === true);
     return {
       origem: input.origem,
       abertoPorId: input.actorId,
@@ -72,9 +74,14 @@ export class AbrirEntradaPatioUseCase {
   }
 }
 
-function assertOrigemCompativel(ibc: IbcParaAbrirEntrada, origem: EntradaPatioOrigem): void {
+function assertOrigemCompativel(
+  ibc: IbcParaAbrirEntrada,
+  origem: EntradaPatioOrigem,
+  aceitarCustodiaCliente: boolean,
+): void {
   if (origem === "RETORNO") {
     if (ibc.custodia === "EM_VIAGEM") return;
+    if (aceitarCustodiaCliente && ibc.custodia === "CLIENTE") return;
     throw new AppError({
       message: `IBC ${ibc.identificador} não está Em viagem`,
       statusCode: 409,

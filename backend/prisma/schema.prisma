@@ -145,6 +145,18 @@ enum IbcSaldoTipo {
   CREDITO_RETORNO
   ABATIMENTO
   AJUSTE
+  CREDITO_CONTAINER
+}
+
+enum ClassificacaoTrocaIbc {
+  REALIZADA
+  SEM_IDENTIFICADOR
+  FUTURA
+}
+
+enum OrigemStageTroca {
+  TROCA
+  CHEGARAM_A_MAIS
 }
 
 enum ConciliacaoModalidadeIbc {
@@ -206,7 +218,10 @@ model Ibc {
   trocaEntrada     Ibc?                @relation("TrocaIbcVinculo", fields: [trocaEntradaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   trocaSaida       Ibc?                @relation("TrocaIbcVinculo")
   conciliacaoEntrada ConciliacaoViagemIbc? @relation("ConciliacaoIbcEntrada")
+  conciliacaoVoltou ConciliacaoViagemIbc? @relation("ConciliacaoIbcVoltou")
+  conciliacaoChegaramAMais ConciliacaoChegaramAMais[]
   conciliacaoTrocaStagesSaida ConciliacaoTrocaStage[]
+  stageCadastrado ConciliacaoTrocaStage? @relation("StageIbcCadastrado")
 
   convertedToContainerId String?
   convertedToContainer   Ibc?                   @relation("IbcConversionLink", fields: [convertedToContainerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -293,6 +308,7 @@ model ExpedicaoIbc {
   alocacoes        AlocacaoIbc[]
   conciliacoes     ConciliacaoViagemIbc[]
   retornosSemId    ConciliacaoRetornoSemId[]
+  chegaramAMaisLinhas ConciliacaoChegaramAMais[]
   trocaStages      ConciliacaoTrocaStage[]
   avisosRepresentante AvisoRepresentanteIbc[]
   saldoLancamentos    IbcSaldoLancamento[]
@@ -307,11 +323,14 @@ model ConciliacaoViagemIbc {
   modalidade     ConciliacaoModalidadeIbc?
   numPed         String?
   ibcEntradaId   String?                   @unique
+  classificacaoTroca ClassificacaoTrocaIbc?
+  ibcVoltouId    String?                   @unique
   lancadoPorId   String
   atualizadoEm   DateTime                  @updatedAt
   expedicao      ExpedicaoIbc              @relation(fields: [expedicaoIbcId], references: [id])
   alocacao       AlocacaoIbc               @relation(fields: [alocacaoIbcId], references: [id])
   ibcEntrada     Ibc?                      @relation("ConciliacaoIbcEntrada", fields: [ibcEntradaId], references: [id])
+  ibcVoltou      Ibc?                      @relation("ConciliacaoIbcVoltou", fields: [ibcVoltouId], references: [id])
   lancadoPor     User                      @relation("ConciliacaoViagemLancadaPor", fields: [lancadoPorId], references: [id])
 
   @@index([expedicaoIbcId])
@@ -332,18 +351,39 @@ model ConciliacaoRetornoSemId {
   @@unique([expedicaoIbcId, chaveCliente])
 }
 
-/// Stage de troca criada na transação do Fechar Viagem (container que saiu ainda sem entrada).
+/// Container que chegou além dos que saíram nesta carga. Uma linha por container.
+model ConciliacaoChegaramAMais {
+  id             String  @id @default(uuid())
+  expedicaoIbcId String
+  ordem          Int
+  ibcId          String?
+  semIdentificador Boolean @default(false)
+
+  expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
+  ibc       Ibc?         @relation(fields: [ibcId], references: [id])
+
+  @@unique([expedicaoIbcId, ordem])
+  @@index([expedicaoIbcId])
+}
+
+/// Stage de troca criada na transação do Fechar Viagem. Sem identificador, espera cadastro.
 model ConciliacaoTrocaStage {
   id             String @id @default(uuid())
   expedicaoIbcId String
-  alocacaoIbcId  String @unique
-  ibcId          String
-  numPed         String
+  alocacaoIbcId  String? @unique
+  ibcId          String?
+  numPed         String?
+  codCli         String?
+  cliente        String?
+  identificadorFicou String?
+  origem         OrigemStageTroca @default(TROCA)
+  ibcCadastradoId String? @unique
   criadoEm       DateTime @default(now())
 
   expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
-  alocacao  AlocacaoIbc  @relation(fields: [alocacaoIbcId], references: [id])
-  ibc       Ibc          @relation(fields: [ibcId], references: [id])
+  alocacao  AlocacaoIbc? @relation(fields: [alocacaoIbcId], references: [id])
+  ibc       Ibc?         @relation(fields: [ibcId], references: [id])
+  ibcCadastrado Ibc?     @relation("StageIbcCadastrado", fields: [ibcCadastradoId], references: [id])
 
   @@index([expedicaoIbcId])
 }
@@ -690,6 +730,14 @@ enum IbcChecklistSituacao {
   ENTRADA_PATIO
 }
 
+/// Quando um checklist de IBC é cobrado. Vazio = avulso (só inspeção manual).
+enum IbcChecklistMomento {
+  ENTRADA_PATIO
+  SAIDA_VIAGEM
+  CADASTRO
+  CONVERSAO
+}
+
 model ChecklistModelo {
   id                   String                @id @default(uuid())
   nome                 String
@@ -699,6 +747,7 @@ model ChecklistModelo {
   notaMinimaCritico    Float?
   mediaMinima          Float?
   ativo                Boolean               @default(true)
+  momentos             IbcChecklistMomento[] @default([])
   checklistInspections ChecklistInspection[]
   departamento         Departamento?         @relation(fields: [departamento_id], references: [id])
   itens                ChecklistModeloItem[]

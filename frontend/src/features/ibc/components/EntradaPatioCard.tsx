@@ -41,7 +41,7 @@ export default function EntradaPatioCard({ item, concluindo, onInspecionar, onCo
     >
       {item.checklists.length === 0 ? (
         <p className="text-muted-foreground">
-          Vincule ao menos um checklist ativo no cadastro deste IBC antes de concluir.
+          Vincule ao menos um checklist de Entrada no pátio no cadastro deste IBC antes de concluir.
         </p>
       ) : (
         <ul className="space-y-1">

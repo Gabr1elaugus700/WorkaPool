@@ -7,6 +7,8 @@ import { GetConciliacaoViagemUseCase } from "../../useCases/GetConciliacaoViagem
 import { SaveConciliacaoViagemUseCase } from "../../useCases/SaveConciliacaoViagem.use-case";
 import { RegistrarTrocaIbcUseCase } from "../../useCases/RegistrarTrocaIbc.use-case";
 import { FecharViagemIbcUseCase } from "../../useCases/FecharViagemIbc.use-case";
+import { CadastrarStageTrocaIbcUseCase } from "../../useCases/CadastrarStageTrocaIbc.use-case";
+import { ProdutoGrupoCatalogoRepository } from "../../repositories/ProdutoGrupoCatalogoRepository";
 import { AbrirEntradaPatioUseCase } from "../../useCases/AbrirEntradaPatio.use-case";
 import { IbcEntradaPatioRepository } from "../../repositories/IbcEntradaPatioRepository";
 import { IbcSaldoRepository } from "../../repositories/IbcSaldoRepository";
@@ -50,6 +52,7 @@ export class IbcConciliacaoController {
         itens: parsed.data.itens ?? [],
         retornosSemId: parsed.data.retornosSemId ?? [],
         chegaramAMais: parsed.data.chegaramAMais,
+        chegaramAMaisLinhas: parsed.data.chegaramAMaisLinhas,
       });
       return res.status(200).json(view);
     } catch (err: unknown) {
@@ -74,6 +77,27 @@ export class IbcConciliacaoController {
       return res.status(201).json(troca);
     } catch (err: unknown) {
       return respondAppError(res, err, "Erro ao registrar a troca");
+    }
+  }
+
+  static async cadastrarStage(req: Request, res: Response): Promise<Response> {
+    try {
+      const stageId = req.params.stageId;
+      if (!stageId) {
+        return res.status(400).json({ error: "Stage inválido.", code: "IBC_STAGE_NAO_ENCONTRADO" });
+      }
+      const parsed = IbcConciliacaoHttpSchemas.stage.safeParse(req.body ?? {});
+      if (!parsed.success) throw invalidBody("IBC_TROCA_INVALID_BODY", parsed.error.format());
+      const cadastrado = await new CadastrarStageTrocaIbcUseCase(
+        new IbcConciliacaoRepository(),
+        new IbcCadastroRepository(),
+        new IbcProdutoRepository(),
+        new ProdutoGrupoCatalogoRepository(),
+        new AbrirEntradaPatioUseCase(new IbcEntradaPatioRepository()),
+      ).execute({ stageId, ...actor(req), ...parsed.data });
+      return res.status(201).json(cadastrado);
+    } catch (err: unknown) {
+      return respondAppError(res, err, "Erro ao cadastrar o stage de troca");
     }
   }
 

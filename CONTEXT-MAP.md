@@ -34,6 +34,8 @@ WorkaPool is a monolith with multiple bounded contexts. Pedidos is a shared kern
 - **Inspeção de IBC ≠ Vistoria / Checklist de OS** — IBC has its own quality catalog (score 0–10); facility checklists stay in Ordem de Serviço
 - **AlocacaoIbc ≠ Custódia no Cliente** — planned pedido-level count at yard vs driver-confirmed location at unload
 - **ExpedicaoIbc ≠ Fechar Carga** — logistics closes the load; ALMOX closes IBC expedition afterward
-- **Aquisição troca ≠ devolução de Empréstimo** — inbound without QR is a new asset linked 1:1, not the return of the same identifier
+- **Aquisição troca ≠ devolução de Empréstimo** — a container without identificador is a new asset linked 1:1 to the outbound IBC, not the return of the same identifier. The link is born at cadastro on the **Stage de troca**, or at **Fechar Viagem** when the inbound is already identified
 - **Transbordo ≠ Troca de IBC** — same trip can mix both; operator classifies each returning unit
+- **Chegaram a mais** follows **Entrada no pátio** — each extra container enters the yard. If that container is an open **Abertura**, the arrival abates it. If it had been closed as **Venda**, it is a **Crédito de container** of the representative of that Pedido, and applying the credit to a debt is a later slice. If it has no identificador, it is a **Stage de troca** (cadastro, then inspeção). It is not a bare count.
+- **Prazo de devolução ≠ Data limite de uso** — the prazo is the 90-day return date of one container at the client; Data limite de uso is the last day that asset may circulate
 

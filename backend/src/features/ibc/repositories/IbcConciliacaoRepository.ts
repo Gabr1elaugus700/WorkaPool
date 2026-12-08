@@ -2,11 +2,22 @@ import { randomUUID } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
-import { EfeitoFechamentoIbc, FicouNaViagem, TrocaStageNoFechamento } from "../services/planejarFechamentoViagem";
+import { isHomologadoPrefixo, resolveIbcPrefixo } from "../services/getIbcIdentifierPrefix";
+import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
+import {
+  AbatimentoNoFechamento,
+  EfeitoFechamentoIbc,
+  FicouNaViagem,
+  IbcNoCiclo,
+  LinhaChegaramAMais,
+  TrocaStageNoFechamento,
+} from "../services/planejarFechamentoViagem";
 import {
   DestinoConciliacaoIbc,
   ModalidadeConciliacaoIbc,
 } from "../services/conciliacaoViagem";
+
+export type ClassificacaoTrocaSalva = "REALIZADA" | "SEM_IDENTIFICADOR" | "FUTURA";
 
 export type MarcaConciliacaoSalva = {
   alocacaoIbcId: string;
@@ -14,6 +25,43 @@ export type MarcaConciliacaoSalva = {
   modalidade: ModalidadeConciliacaoIbc | null;
   numPed: string | null;
   ibcEntradaId: string | null;
+  classificacaoTroca?: ClassificacaoTrocaSalva | null;
+  ibcVoltouId?: string | null;
+  identificadorVoltou?: string | null;
+};
+
+export type LinhaChegaramAMaisSalva = LinhaChegaramAMais & {
+  identificador: string | null;
+};
+
+export type StageTrocaParaCadastro = {
+  id: string;
+  ibcId: string | null;
+  ibcCadastradoId: string | null;
+};
+
+export type StageTrocaPendente = {
+  id: string;
+  codCar: number;
+  destino: string;
+  situacao: string;
+  previsaoSaida: Date;
+  viagemFechadaEm: Date;
+  identificadorFicou: string | null;
+  cliente: string | null;
+  codCli: string | null;
+  numPed: string | null;
+  origem: "TROCA" | "CHEGARAM_A_MAIS";
+};
+
+/** IBC ainda no cliente, ligado ao pedido aberto daquele `codCli`. */
+export type IbcNoClienteLido = {
+  codCli: string;
+  identificador: string;
+  grupoCodigo: string | null;
+  homologado: boolean;
+  corHex: string | null;
+  universal: boolean;
 };
 
 export type RetornoSemIdSalvo = {
@@ -37,6 +85,8 @@ export type SalvarConciliacaoData = {
     destino: DestinoConciliacaoIbc;
     modalidade: ModalidadeConciliacaoIbc | null;
     numPed: string | null;
+    classificacaoTroca?: ClassificacaoTrocaSalva | null;
+    ibcVoltouId?: string | null;
   }>;
   retornos: Array<{
     chaveCliente: string;
@@ -44,12 +94,20 @@ export type SalvarConciliacaoData = {
     confirmouDivergencia: boolean;
   }>;
   chegaramAMais?: number;
+  chegaramAMaisLinhas?: LinhaChegaramAMaisSalva[];
 };
 
 export interface IIbcConciliacaoRepository {
   findPorCarga(cargaId: string): Promise<ExpedicaoParaConciliar | null>;
   listPedidosFechados(cargaId: string): Promise<unknown>;
   listMarcas(expedicaoIbcId: string): Promise<MarcaConciliacaoSalva[]>;
+  listChegaramAMais(expedicaoIbcId: string): Promise<LinhaChegaramAMaisSalva[]>;
+  listIbcsNoCiclo(ids: readonly string[]): Promise<IbcNoCiclo[]>;
+  findPorIdentificadores(identificadores: readonly string[]): Promise<Array<{ id: string; identificador: string }>>;
+  findStage(stageId: string): Promise<StageTrocaParaCadastro | null>;
+  listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
+  listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
+  vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean>;
   listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]>;
   save(data: SalvarConciliacaoData): Promise<void>;
   vincularEntradaTroca(alocacaoIbcId: string, ibcEntradaId: string): Promise<boolean>;
@@ -67,6 +125,7 @@ export type FecharViagemComando = {
   efeitos: EfeitoFechamentoIbc[];
   ficaram: FicouNaViagem[];
   stages: TrocaStageNoFechamento[];
+  abatimentos: AbatimentoNoFechamento[];
 };
 
 export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
@@ -93,14 +152,113 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
   }
 
   async listMarcas(expedicaoIbcId: string): Promise<MarcaConciliacaoSalva[]> {
-    const rows = await this.prisma.conciliacaoViagemIbc.findMany({ where: { expedicaoIbcId } });
+    const rows = await this.prisma.conciliacaoViagemIbc.findMany({
+      where: { expedicaoIbcId },
+      include: { ibcVoltou: { select: { identificador: true } } },
+    });
     return rows.map((row) => ({
       alocacaoIbcId: row.alocacaoIbcId,
       destino: row.destino,
       modalidade: row.modalidade,
       numPed: row.numPed,
       ibcEntradaId: row.ibcEntradaId,
+      classificacaoTroca: row.classificacaoTroca,
+      ibcVoltouId: row.ibcVoltouId,
+      identificadorVoltou: row.ibcVoltou?.identificador ?? null,
     }));
+  }
+
+  async listChegaramAMais(expedicaoIbcId: string): Promise<LinhaChegaramAMaisSalva[]> {
+    const rows = await this.prisma.conciliacaoChegaramAMais.findMany({
+      where: { expedicaoIbcId },
+      orderBy: { ordem: "asc" },
+      include: { ibc: { select: { identificador: true } } },
+    });
+    return rows.map((row) => ({
+      ibcId: row.ibcId,
+      semIdentificador: row.semIdentificador,
+      identificador: row.ibc?.identificador ?? null,
+    }));
+  }
+
+  async listIbcsNoCiclo(ids: readonly string[]): Promise<IbcNoCiclo[]> {
+    const unicos = [...new Set(ids)];
+    if (unicos.length === 0) return [];
+    const [rows, lancamentos] = await Promise.all([
+      this.prisma.ibc.findMany({
+        where: { id: { in: unicos } },
+        include: {
+          alocacoes: {
+            where: { encerradaEm: null },
+            orderBy: { alocadoEm: "desc" },
+            take: 1,
+            include: {
+              carga: {
+                include: {
+                  pedidosIbc: true,
+                  CargasFechadas: { orderBy: { createdAt: "desc" }, take: 1, select: { pedidos: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.ibcSaldoLancamento.findMany({
+        where: { ibcId: { in: unicos }, tipo: { in: ["DIVIDA", "CREDITO_RETORNO"] } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    const creditadas = new Set(
+      lancamentos
+        .filter((item) => item.tipo === "CREDITO_RETORNO" && item.ibcId && item.expedicaoIbcId)
+        .map((item) => `${item.expedicaoIbcId}:${item.ibcId}`),
+    );
+    return rows.map((row) => {
+      const alocacao = row.alocacoes[0];
+      const foto = alocacao?.numPed
+        ? alocacao.carga.pedidosIbc.find((pedido) => pedido.numPed === alocacao.numPed)
+        : undefined;
+      const pedidosFechados = alocacao?.carga.CargasFechadas[0]?.pedidos;
+      const divida = lancamentos.find((item) => (
+        item.tipo === "DIVIDA"
+        && item.ibcId === row.id
+        && item.expedicaoIbcId
+        && !creditadas.has(`${item.expedicaoIbcId}:${item.ibcId}`)
+      ));
+      return {
+        id: row.id,
+        identificador: row.identificador,
+        custodia: row.custodia,
+        motivoBaixa: row.motivoBaixa,
+        alocacaoAbertaId: alocacao?.id ?? null,
+        dividaAberta: divida?.expedicaoIbcId ? {
+          expedicaoIbcId: divida.expedicaoIbcId,
+          codRep: divida.codRep,
+          codCli: divida.codCli,
+          cliente: divida.cliente,
+          numPed: divida.numPed,
+          identificador: divida.identificador,
+          codCar: divida.codCar,
+        } : null,
+        codRepSaida: alocacao?.numPed ? resolverCodRepPedidoFechado(pedidosFechados, alocacao.numPed) : null,
+        codCliSaida: foto?.codCli ?? null,
+        clienteSaida: foto?.cliente ?? null,
+        numPedSaida: alocacao?.numPed ?? null,
+      };
+    });
+  }
+
+  async findPorIdentificadores(
+    identificadores: readonly string[],
+  ): Promise<Array<{ id: string; identificador: string }>> {
+    const chaves = [...new Set(identificadores.map((item) => item.trim()).filter((item) => item.length > 0))];
+    if (chaves.length === 0) return [];
+    return this.prisma.ibc.findMany({
+      where: {
+        OR: chaves.map((identificador) => ({ identificador: { equals: identificador, mode: "insensitive" } })),
+      },
+      select: { id: true, identificador: true },
+    });
   }
 
   async listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]> {
@@ -131,11 +289,26 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         data: { numPed: null },
       }),
     ];
-    if (data.chegaramAMais != null) {
+    const linhas = data.chegaramAMaisLinhas;
+    if (linhas) {
+      ops.push(this.prisma.conciliacaoChegaramAMais.deleteMany({ where: { expedicaoIbcId: data.expedicaoIbcId } }));
+      ops.push(
+        ...linhas.map((linha, ordem) => this.prisma.conciliacaoChegaramAMais.create({
+          data: {
+            expedicaoIbcId: data.expedicaoIbcId,
+            ordem,
+            ibcId: linha.ibcId,
+            semIdentificador: linha.semIdentificador,
+          },
+        })),
+      );
+    }
+    const quantidadeChegaram = linhas ? linhas.length : data.chegaramAMais;
+    if (quantidadeChegaram != null) {
       ops.push(
         this.prisma.expedicaoIbc.update({
           where: { id: data.expedicaoIbcId },
-          data: { chegaramAMais: data.chegaramAMais },
+          data: { chegaramAMais: quantidadeChegaram },
         }),
       );
     }
@@ -149,12 +322,16 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
             destino: marca.destino,
             modalidade: marca.modalidade,
             numPed: marca.numPed,
+            classificacaoTroca: marca.destino === "TROCA" ? marca.classificacaoTroca ?? null : null,
+            ibcVoltouId: marca.destino === "TROCA" ? marca.ibcVoltouId ?? null : null,
             lancadoPorId: data.lancadoPorId,
           },
           update: {
             destino: marca.destino,
             modalidade: marca.modalidade,
             numPed: marca.numPed,
+            classificacaoTroca: marca.destino === "TROCA" ? marca.classificacaoTroca ?? null : null,
+            ibcVoltouId: marca.destino === "TROCA" ? marca.ibcVoltouId ?? null : null,
             lancadoPorId: data.lancadoPorId,
           },
         }),
@@ -210,8 +387,26 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
             alocacaoIbcId: stage.alocacaoIbcId,
             ibcId: stage.ibcId,
             numPed: stage.numPed,
+            codCli: stage.codCli,
+            cliente: stage.cliente,
+            identificadorFicou: stage.identificadorFicou,
+            origem: stage.origem,
           })),
         });
+      }
+      for (const abatimento of cmd.abatimentos) {
+        if (abatimento.limparMotivoBaixa) {
+          await tx.ibc.update({
+            where: { id: abatimento.ibcId },
+            data: { motivoBaixa: null, baixaViagemEm: null },
+          });
+        }
+        if (abatimento.alocacaoId) {
+          await tx.alocacaoIbc.update({
+            where: { id: abatimento.alocacaoId },
+            data: { encerradaEm: cmd.now },
+          });
+        }
       }
       await abrirEntradas(tx);
       for (const efeito of cmd.efeitos) {
@@ -252,4 +447,176 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       });
     });
   }
+
+  async findStage(stageId: string): Promise<StageTrocaParaCadastro | null> {
+    const row = await this.prisma.conciliacaoTrocaStage.findUnique({ where: { id: stageId } });
+    if (!row) return null;
+    return { id: row.id, ibcId: row.ibcId, ibcCadastradoId: row.ibcCadastradoId };
+  }
+
+  async listStagesSemCadastro(): Promise<StageTrocaPendente[]> {
+    const rows = await this.prisma.conciliacaoTrocaStage.findMany({
+      where: { ibcCadastradoId: null },
+      include: {
+        expedicao: {
+          include: {
+            carga: {
+              include: {
+                pedidosIbc: { select: { numPed: true, codCli: true, cliente: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return rows.flatMap((row) => {
+      const fechadaEm = row.expedicao.viagemFechadaEm;
+      if (!fechadaEm) return [];
+      const identificado = identificarClienteDoStage(
+        { cliente: row.cliente, codCli: row.codCli, numPed: row.numPed },
+        row.expedicao.carga.pedidosIbc,
+      );
+      return [{
+        id: row.id,
+        codCar: row.expedicao.carga.codCar,
+        destino: row.expedicao.carga.destino,
+        situacao: row.expedicao.carga.situacao,
+        previsaoSaida: row.expedicao.carga.previsaoSaida,
+        viagemFechadaEm: fechadaEm,
+        identificadorFicou: row.identificadorFicou,
+        cliente: identificado.cliente,
+        codCli: identificado.codCli,
+        numPed: row.numPed,
+        origem: row.origem,
+      }];
+    });
+  }
+
+  async listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]> {
+    const pedidos = codClisUnicos(codClis);
+    if (pedidos.length === 0) return [];
+    const permitidos = new Set(pedidos);
+    const rows = await this.prisma.ibc.findMany({
+      where: {
+        custodia: "CLIENTE",
+        motivoBaixa: null,
+        baixadoEm: null,
+        convertedToContainerId: null,
+        alocacoes: {
+          some: {
+            encerradaEm: null,
+            carga: { pedidosIbc: { some: { codCli: { in: pedidos } } } },
+          },
+        },
+      },
+      select: ibcNoClienteSelect,
+    });
+
+    const vistos = new Set<string>();
+    const lidos: IbcNoClienteLido[] = [];
+    for (const row of rows) {
+      const placa = placaNoCliente(row);
+      for (const alocacao of row.alocacoes) {
+        const codCli = codCliDoPedidoAberto(alocacao, permitidos);
+        if (!codCli) continue;
+        const chave = `${codCli}\u0000${placa.identificador}`;
+        if (vistos.has(chave)) continue;
+        vistos.add(chave);
+        lidos.push({ ...placa, codCli });
+      }
+    }
+    return lidos;
+  }
+
+  async vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const stage = await tx.conciliacaoTrocaStage.updateMany({
+        where: { id: stageId, ibcCadastradoId: null },
+        data: { ibcCadastradoId: ibcNovoId },
+      });
+      if (stage.count !== 1) return false;
+      if (!ibcFicouId) return true;
+      const link = await tx.ibc.updateMany({
+        where: { id: ibcFicouId, trocaEntradaId: null },
+        data: { trocaEntradaId: ibcNovoId },
+      });
+      if (link.count !== 1) {
+        await tx.conciliacaoTrocaStage.update({ where: { id: stageId }, data: { ibcCadastradoId: null } });
+        return false;
+      }
+      return true;
+    });
+  }
+}
+
+const ibcNoClienteSelect = {
+  identificador: true,
+  prefixo: true,
+  produto: { select: { universal: true, grupoCodigo: true, corHex: true } },
+  alocacoes: {
+    where: { encerradaEm: null },
+    select: {
+      numPed: true,
+      carga: { select: { pedidosIbc: { select: { numPed: true, codCli: true } } } },
+    },
+  },
+} satisfies Prisma.IbcSelect;
+
+type IbcNoClienteRow = Prisma.IbcGetPayload<{ select: typeof ibcNoClienteSelect }>;
+
+type PedidoDaCarga = { numPed: string; codCli: string | null; cliente: string };
+
+function textoOuNull(value: string | null | undefined): string | null {
+  const texto = value?.trim() ?? "";
+  return texto.length > 0 ? texto : null;
+}
+
+function codClisUnicos(codClis: readonly string[]): string[] {
+  return [...new Set(codClis.flatMap((codCli) => {
+    const texto = textoOuNull(codCli);
+    return texto ? [texto] : [];
+  }))];
+}
+
+/**
+ * Nome e código vazios no stage saem do pedido da mesma carga (`CargaPedidoIbc`),
+ * quando o stage tem `numPed`. Valor já preenchido no stage permanece.
+ */
+function identificarClienteDoStage(
+  stage: { cliente: string | null; codCli: string | null; numPed: string | null },
+  pedidos: readonly PedidoDaCarga[],
+): { cliente: string | null; codCli: string | null } {
+  const cliente = textoOuNull(stage.cliente);
+  const codCli = textoOuNull(stage.codCli);
+  if (stage.numPed == null || (cliente != null && codCli != null)) {
+    return { cliente, codCli };
+  }
+  const pedido = pedidos.find((item) => item.numPed === stage.numPed);
+  return {
+    cliente: cliente ?? textoOuNull(pedido?.cliente),
+    codCli: codCli ?? textoOuNull(pedido?.codCli),
+  };
+}
+
+function placaNoCliente(row: IbcNoClienteRow): Omit<IbcNoClienteLido, "codCli"> {
+  const universal = row.produto?.universal === true;
+  const prefixo = resolveIbcPrefixo(row);
+  return {
+    identificador: row.identificador,
+    universal,
+    grupoCodigo: universal ? null : (row.produto?.grupoCodigo ?? null),
+    corHex: row.produto?.corHex.toUpperCase() ?? null,
+    homologado: prefixo != null && isHomologadoPrefixo(prefixo),
+  };
+}
+
+function codCliDoPedidoAberto(
+  alocacao: IbcNoClienteRow["alocacoes"][number],
+  permitidos: ReadonlySet<string>,
+): string | null {
+  if (alocacao.numPed == null) return null;
+  const pedido = alocacao.carga.pedidosIbc.find((item) => item.numPed === alocacao.numPed);
+  const codCli = textoOuNull(pedido?.codCli);
+  if (!codCli || !permitidos.has(codCli)) return null;
+  return codCli;
 }

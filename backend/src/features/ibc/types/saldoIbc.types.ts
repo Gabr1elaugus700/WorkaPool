@@ -1,4 +1,4 @@
-export const IBC_SALDO_TIPOS = ["DIVIDA", "CREDITO_RETORNO", "ABATIMENTO", "AJUSTE"] as const;
+export const IBC_SALDO_TIPOS = ["DIVIDA", "CREDITO_RETORNO", "ABATIMENTO", "AJUSTE", "CREDITO_CONTAINER"] as const;
 
 export type IbcSaldoTipo = (typeof IBC_SALDO_TIPOS)[number];
 

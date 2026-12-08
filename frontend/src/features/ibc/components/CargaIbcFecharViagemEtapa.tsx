@@ -1,8 +1,10 @@
-import { useMemo } from "react";
-import { AlertCircle, Minus, PackagePlus, Plus, Truck, Undo2, Warehouse, type LucideIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertCircle, PackagePlus, Truck, Undo2, Warehouse, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type {
+  ChegaramAMaisLinhaDTO,
+  ClassificacaoTroca,
   ConciliacaoViagemDTO,
   DestinoConciliacao,
   PedidoConciliacaoDTO,
@@ -12,11 +14,7 @@ import { conciliacaoVolta } from "../utils/conciliacaoVolta.utils";
 import { ibcProdutoCompatibilidade } from "../utils/ibcProdutoCompatibilidade";
 import ConciliacaoClienteBloco from "./ConciliacaoClienteBloco";
 import IbcContainerChip from "./IbcContainerChip";
-
-function inteiroNaoNegativo(valor: string): number {
-  const lido = Number.parseInt(valor, 10);
-  return Number.isFinite(lido) && lido >= 0 ? lido : 0;
-}
+import TrocaClassificacaoDialog from "./TrocaClassificacaoDialog";
 
 function QuantidadeViagem({
   status,
@@ -50,7 +48,8 @@ function QuantidadeViagem({
 type Props = {
   viagem: ConciliacaoViagemDTO;
   grupos: readonly PlacaGrupoPaletaDTO[];
-  chegaramAMais: string;
+  chegaramAMaisLinhas: readonly ChegaramAMaisLinhaDTO[];
+  trocaAberta: { identificador: string } | null;
   aviso: string | null;
   salvando: boolean;
   fechada: boolean;
@@ -60,7 +59,11 @@ type Props = {
   divergencias: readonly PedidoConciliacaoDTO[];
   pedindoConfirmacao: boolean;
   onAlternarDestino: (alocacaoIbcId: string, destino: DestinoConciliacao, numPed: string | null) => void;
-  onChegaramAMaisChange: (valor: string) => void;
+  onPedirTroca: (alocacaoIbcId: string, numPed: string, identificador: string) => void;
+  onConfirmarTroca: (classificacao: ClassificacaoTroca, identificadorVoltou: string) => void;
+  onCancelarTroca: () => void;
+  onAdicionarExcedente: (identificador: string | null) => void;
+  onRemoverExcedente: (indice: number) => void;
   onSalvar: () => void;
   onFechar: () => void;
   onConfirmarFechamento: () => void;
@@ -70,7 +73,8 @@ type Props = {
 export default function CargaIbcFecharViagemEtapa({
   viagem,
   grupos,
-  chegaramAMais,
+  chegaramAMaisLinhas,
+  trocaAberta,
   aviso,
   salvando,
   fechada,
@@ -80,17 +84,22 @@ export default function CargaIbcFecharViagemEtapa({
   divergencias,
   pedindoConfirmacao,
   onAlternarDestino,
-  onChegaramAMaisChange,
+  onPedirTroca,
+  onConfirmarTroca,
+  onCancelarTroca,
+  onAdicionarExcedente,
+  onRemoverExcedente,
   onSalvar,
   onFechar,
   onConfirmarFechamento,
   onCancelarConfirmacao,
 }: Props) {
+  const [excedente, setExcedente] = useState("");
   const bloqueada = fechada || salvando || pedindoConfirmacao;
   const visao = useMemo(() => conciliacaoVolta.montarVisao(viagem, grupos), [viagem, grupos]);
   const voltaram = visao.retornaram.length;
   const ficaram = viagem.itens.filter((item) => item.destino === "FICOU").length;
-  const extras = inteiroNaoNegativo(chegaramAMais);
+  const extras = chegaramAMaisLinhas.length;
   const vieramNoCaminhao = voltaram + extras;
 
   return (
@@ -137,35 +146,59 @@ export default function CargaIbcFecharViagemEtapa({
               <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Excedente</span>
               <span className="block text-sm text-foreground">Chegaram a mais</span>
             </span>
-            <div className="ml-auto inline-flex items-center rounded-md border border-border" role="group" aria-labelledby="chegaram-a-mais-rotulo">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-r-none"
-                disabled={bloqueada || extras <= 0}
-                aria-label="Diminuir containers extras"
-                onClick={() => onChegaramAMaisChange(String(extras - 1))}
-              >
-                <Minus className="h-4 w-4" />
-              </Button>
-              <span id="chegaram-a-mais" className="w-8 text-center text-sm font-medium tabular-nums text-foreground" aria-live="polite">
-                {extras}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-l-none"
-                disabled={bloqueada}
-                aria-label="Aumentar containers extras"
-                onClick={() => onChegaramAMaisChange(String(extras + 1))}
-              >
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
+            <span id="chegaram-a-mais" className="ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground" aria-live="polite">
+              {extras}
+            </span>
           </div>
         </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="excedente-identificador">Identificador do excedente</label>
+          <input
+            id="excedente-identificador"
+            className="h-8 min-w-[12rem] flex-1 rounded-md border border-border bg-background px-2 text-sm"
+            value={excedente}
+            disabled={bloqueada}
+            placeholder="Identificador"
+            onChange={(event) => setExcedente(event.target.value)}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bloqueada || excedente.trim().length === 0}
+            aria-label="Adicionar excedente identificado"
+            onClick={() => {
+              onAdicionarExcedente(excedente.trim());
+              setExcedente("");
+            }}
+          >
+            Adicionar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={bloqueada}
+            aria-label="Adicionar excedente sem identificador"
+            onClick={() => onAdicionarExcedente(null)}
+          >
+            Sem identificador
+          </Button>
+        </div>
+        {chegaramAMaisLinhas.length === 0 ? null : (
+          <ul className="mt-3 space-y-2">
+            {chegaramAMaisLinhas.map((linha, indice) => (
+              <li key={`${linha.identificador ?? "sem"}-${indice}`} className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
+                <span>{linha.semIdentificador ? "Sem identificador" : linha.identificador}</span>
+                {bloqueada ? null : (
+                  <Button type="button" variant="outline" size="sm" aria-label={`Remover excedente ${indice + 1}`} onClick={() => onRemoverExcedente(indice)}>
+                    Remover
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
         {visao.retornaram.length === 0 ? null : (
           <ul className="mt-3 flex flex-wrap gap-2">
             {visao.retornaram.map((item) => (
@@ -183,7 +216,7 @@ export default function CargaIbcFecharViagemEtapa({
       </section>
       <div className="flex flex-col gap-4">
         {visao.clientes.map((bloco) => (
-          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} />
+          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} onPedirTroca={onPedirTroca} />
         ))}
       </div>
       {fechada ? null : pedindoConfirmacao ? (
@@ -217,6 +250,13 @@ export default function CargaIbcFecharViagemEtapa({
           </Button>
         </div>
       )}
+      {trocaAberta ? (
+        <TrocaClassificacaoDialog
+          identificadorLinha={trocaAberta.identificador}
+          onConfirmar={onConfirmarTroca}
+          onCancelar={onCancelarTroca}
+        />
+      ) : null}
     </section>
   );
 }

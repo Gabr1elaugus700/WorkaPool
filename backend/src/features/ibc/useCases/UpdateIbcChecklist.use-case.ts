@@ -6,6 +6,7 @@ import {
 } from "../repositories/IIbcChecklistRepository";
 import { IIbcChecklistItemRepository } from "../repositories/IIbcChecklistItemRepository";
 import { IbcChecklistRecord } from "../types/IbcChecklist.types";
+import { ibcChecklistMomento } from "../utils/ibcChecklistMomento";
 import { assertIbcChecklistItensElegiveis } from "./assertIbcChecklistItensElegiveis";
 import { ibcChecklistNotFound } from "./GetIbcChecklist.use-case";
 import { resolveIbcChecklistMinimas } from "./resolveIbcChecklistMinimas";
@@ -66,6 +67,9 @@ export class UpdateIbcChecklistUseCase {
       mediaMinima,
       ativo: input.ativo,
       itensIds: input.itensIds,
+      ...(input.momentos !== undefined
+        ? { momentos: ibcChecklistMomento.ordenar(input.momentos) }
+        : {}),
     });
   }
 }

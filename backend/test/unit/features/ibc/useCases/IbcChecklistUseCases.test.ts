@@ -59,6 +59,7 @@ const checklistSoda: IbcChecklistRecord = {
   notaMinimaCritico: 7,
   mediaMinima: 6,
   ativo: true,
+  momentos: [],
   createdAt: "2026-10-06T00:00:00.000Z",
   itens: [
     {
@@ -139,8 +140,35 @@ describe("IBC checklist use-cases", () => {
       itensIds: ["item-2", "item-1"],
     });
     assert.deepEqual(creates, [
-      { nome: "Checklist Soda", notaMinimaCritico: 7, mediaMinima: 6.5, itensIds: ["item-2", "item-1"] },
+      {
+        nome: "Checklist Soda",
+        notaMinimaCritico: 7,
+        mediaMinima: 6.5,
+        itensIds: ["item-2", "item-1"],
+        momentos: [],
+      },
     ]);
+  });
+
+  it("stores momentos in enum order and defaults to avulso", async () => {
+    const { checklists, itens, creates } = createRepositories({});
+    const useCase = new CreateIbcChecklistUseCase(checklists, itens);
+    await useCase.execute({
+      actorRole: Role.ALMOX,
+      nome: "Checklist Soda",
+      notaMinimaCritico: 7,
+      mediaMinima: 6,
+      itensIds: ["item-1"],
+      momentos: ["SAIDA_VIAGEM", "ENTRADA_PATIO"],
+    });
+    await useCase.execute({
+      actorRole: Role.ADMIN,
+      nome: "Avulso",
+      notaMinimaCritico: 7,
+      mediaMinima: 6,
+      itensIds: ["item-1"],
+    });
+    assert.deepEqual(creates.map((data) => data.momentos), [["ENTRADA_PATIO", "SAIDA_VIAGEM"], []]);
   });
 
   it("refuses inactive item on create", async () => {
@@ -215,6 +243,30 @@ describe("IBC checklist use-cases", () => {
     ]);
   });
 
+  it("replaces momentos when sent and keeps them when omitted", async () => {
+    const { checklists, itens, updates } = createRepositories({ checklist: checklistSoda });
+    const useCase = new UpdateIbcChecklistUseCase(checklists, itens);
+    await useCase.execute({
+      actorRole: Role.ALMOX,
+      id: "checklist-1",
+      momentos: ["CONVERSAO", "CADASTRO"],
+    });
+    await useCase.execute({
+      actorRole: Role.ALMOX,
+      id: "checklist-1",
+      nome: "Checklist Soda",
+    });
+    await useCase.execute({
+      actorRole: Role.ADMIN,
+      id: "checklist-1",
+      momentos: [],
+    });
+    assert.deepEqual(
+      updates.map((data) => data.momentos),
+      [["CADASTRO", "CONVERSAO"], undefined, []],
+    );
+  });
+
   it("returns 404 for missing checklist (including non-IBC ids)", async () => {
     const { checklists, itens, updates } = createRepositories({ checklist: null });
     await assert.rejects(
@@ -241,7 +293,13 @@ describe("IBC checklist use-cases", () => {
       itensIds: ["item-4"],
     });
     assert.deepEqual(creates, [
-      { nome: "Checklist Lacre", notaMinimaCritico: null, mediaMinima: null, itensIds: ["item-4"] },
+      {
+        nome: "Checklist Lacre",
+        notaMinimaCritico: null,
+        mediaMinima: null,
+        itensIds: ["item-4"],
+        momentos: [],
+      },
     ]);
   });
 

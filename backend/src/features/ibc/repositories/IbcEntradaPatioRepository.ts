@@ -12,7 +12,13 @@ import {
   IbcParaAbrirEntrada,
   InspecaoDaEntrada,
 } from "../types/IbcEntradaPatio.types";
+import { ibcChecklistMomento } from "../utils/ibcChecklistMomento";
 import { IIbcEntradaPatioRepository } from "./IIbcEntradaPatioRepository";
+
+const checklistAtivoDeEntrada = {
+  ativo: true,
+  momentos: { has: ibcChecklistMomento.entradaPatio },
+} satisfies Prisma.ChecklistModeloWhereInput;
 
 const ibcSelect = {
   id: true,
@@ -54,7 +60,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
             identificador: true,
             motivoInaptidao: true,
             checklistVinculos: {
-              where: { checklistModelo: { ativo: true } },
+              where: { checklistModelo: checklistAtivoDeEntrada },
               orderBy: { checklistModelo: { nome: "asc" } },
               select: { checklistModeloId: true, checklistModelo: { select: { nome: true } } },
             },
@@ -158,7 +164,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
     });
     const vinculos = entrada
       ? await tx.ibcChecklistVinculo.findMany({
-          where: { ibcId, checklistModelo: { ativo: true } },
+          where: { ibcId, checklistModelo: checklistAtivoDeEntrada },
           orderBy: { checklistModelo: { nome: "asc" } },
           select: { checklistModeloId: true, checklistModelo: { select: { nome: true } } },
         })

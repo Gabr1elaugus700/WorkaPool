@@ -67,6 +67,9 @@ function repos(overrides: {
       { chaveCliente: "B\u0000Beta", quantidadePapel: 1, confirmouDivergencia: false },
     ]),
     listPedidosFechados: mock.fn(async () => []),
+    listChegaramAMais: mock.fn(async () => []),
+    listIbcsNoCiclo: mock.fn(async () => []),
+    findPorIdentificadores: mock.fn(async () => []),
     ...overrides.conciliacao,
   };
   return { expedicoes, conciliacoes };
@@ -140,6 +143,7 @@ describe("GetConciliacaoViagemUseCase", () => {
           { alocacaoIbcId: "aloc-H0020", destino: "TROCA" as const, modalidade: "EMPRESTIMO" as const, numPed: "10", ibcEntradaId: null },
         ]),
         listRetornos: mock.fn(async () => []),
+        listChegaramAMais: mock.fn(async () => []),
       },
     });
     const view = await new GetConciliacaoViagemUseCase(expedicoes, conciliacoes).execute({
@@ -172,6 +176,7 @@ describe("GetConciliacaoViagemUseCase", () => {
           { alocacaoIbcId: "aloc-H0010", destino: "FICOU" as const, modalidade: "EMPRESTIMO" as const, numPed: null, ibcEntradaId: null },
         ]),
         listRetornos: mock.fn(async () => []),
+        listChegaramAMais: mock.fn(async () => []),
         listPedidosFechados: mock.fn(async () => [
           { numPed: "10", vendedor: " Carlos " },
           { numPed: "20", vendedor: "" },

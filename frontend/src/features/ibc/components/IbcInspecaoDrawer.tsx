@@ -28,6 +28,7 @@ import {
   listItensInspecao,
 } from "../utils/ibcInspecao.utils";
 import { IBC_OBSERVACAO_MAX } from "../utils/ibcMudanca.utils";
+import { vinculosAtivosParaInspecao } from "../utils/vinculosAtivosParaInspecao";
 import { toError } from "../utils/toError";
 import CadastroIbcSectionError from "./CadastroIbcSectionError";
 import CadastroIbcSectionSkeleton from "./CadastroIbcSectionSkeleton";
@@ -38,17 +39,36 @@ type Props = {
   open: boolean;
   ibc: IbcInspecionado | null;
   onClose: () => void;
+  /** Modelos permitidos. Omitido no cadastro, para a inspeção manual incluir avulso. */
+  checklistModeloIds?: readonly string[];
 };
 
-export default function IbcInspecaoDrawer({ open, ibc, onClose }: Props) {
+export default function IbcInspecaoDrawer({ open, ibc, onClose, checklistModeloIds }: Props) {
   return (
     <Sheet open={open && ibc != null} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent>{ibc ? <IbcInspecaoForm key={ibc.id} ibc={ibc} onClose={onClose} /> : null}</SheetContent>
+      <SheetContent>
+        {ibc ? (
+          <IbcInspecaoForm
+            key={ibc.id}
+            ibc={ibc}
+            onClose={onClose}
+            checklistModeloIds={checklistModeloIds}
+          />
+        ) : null}
+      </SheetContent>
     </Sheet>
   );
 }
 
-function IbcInspecaoForm({ ibc, onClose }: { ibc: IbcInspecionado; onClose: () => void }) {
+function IbcInspecaoForm({
+  ibc,
+  onClose,
+  checklistModeloIds,
+}: {
+  ibc: IbcInspecionado;
+  onClose: () => void;
+  checklistModeloIds?: readonly string[];
+}) {
   const vinculosState = useIbcChecklistVinculos(ibc.id);
   const [checklistId, setChecklistId] = useState<string | null>(null);
   const [rascunhos, setRascunhos] = useState<Record<string, InspecaoItemRascunho>>({});
@@ -56,7 +76,7 @@ function IbcInspecaoForm({ ibc, onClose }: { ibc: IbcInspecionado; onClose: () =
   const checklistQuery = useIbcChecklistDetalhe(checklistId);
   const inspecao = useRegistrarIbcInspecao();
 
-  const ativos = vinculosState.vinculos.filter((vinculo) => vinculo.ativo);
+  const ativos = vinculosAtivosParaInspecao(vinculosState.vinculos, checklistModeloIds);
   const checklist = checklistQuery.data;
   const itens = checklist ? listItensInspecao(checklist) : [];
   const checklistSemMinimas =
@@ -94,7 +114,9 @@ function IbcInspecaoForm({ ibc, onClose }: { ibc: IbcInspecionado; onClose: () =
           <CadastroIbcSectionError message={vinculosState.errorMessage} onRetry={vinculosState.retry} />
         ) : ativos.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Nenhum checklist ativo vinculado a este IBC. Vincule um pela ação Checklists do container.
+            {checklistModeloIds != null
+              ? "Nenhum checklist de Entrada no pátio vinculado a este IBC."
+              : "Nenhum checklist ativo vinculado a este IBC. Vincule um pela ação Checklists do container."}
           </p>
         ) : (
           <div className="space-y-5">

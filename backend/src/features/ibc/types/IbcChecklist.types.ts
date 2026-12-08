@@ -1,4 +1,7 @@
 import { ChecklistTipo } from "@prisma/client";
+import type { IbcChecklistMomento } from "../utils/ibcChecklistMomento";
+
+export type { IbcChecklistMomento };
 
 export type ChecklistItemTipo = "NUMERICO" | "SIM_NAO";
 export type ChecklistItemRespostaEsperada = "SIM" | "NAO";
@@ -30,6 +33,7 @@ export type IbcChecklistSummary = {
   notaMinimaCritico: number | null;
   mediaMinima: number | null;
   ativo: boolean;
+  momentos: IbcChecklistMomento[];
   createdAt: string;
   totalItens: number;
 };
