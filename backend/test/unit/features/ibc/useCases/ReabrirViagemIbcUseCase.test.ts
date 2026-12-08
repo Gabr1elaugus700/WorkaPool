@@ -231,7 +231,7 @@ function montar(estado: EstadoReabertura, actorRole: Role = Role.ADMIN) {
   return {
     marcasAntes,
     reabrirViagem,
-    run: () => useCase.execute({ codCar: 202, actorRole, actorId: "actor-1" }),
+    run: () => useCase.execute({ codCar: 202, actorRole }),
   };
 }
 
@@ -251,7 +251,7 @@ describe("ReabrirViagemIbcUseCase", () => {
       () => new ReabrirViagemIbcUseCase(
         {} as IIbcExpedicaoRepository,
         { reabrirViagem } as unknown as IIbcConciliacaoRepository,
-      ).execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1" }),
+      ).execute({ codCar: 202, actorRole: Role.ALMOX }),
       recusa("IBC_VIAGEM_REABERTURA_FORBIDDEN", 403),
     );
     assert.equal(reabrirViagem.mock.callCount(), 0);
@@ -400,8 +400,8 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.equal(saiu?.trocaEntradaId, null);
     assert.equal(estado.prazos.get("aloc-out"), null);
     assert.equal(voltou?.custodia, "CLIENTE");
-    assert.equal(voltou?.aptidao, "APTO");
-    assert.equal(voltou?.motivoInaptidao, null);
+    assert.equal(voltou?.aptidao, "INAPTO");
+    assert.equal(voltou?.motivoInaptidao, "AGUARDANDO_INSPECAO");
     assert.equal(estado.encerradaEm.get("aloc-in"), null);
     assert.deepEqual(estado.entradas, []);
     assert.deepEqual(estado.inspecoes, []);
@@ -416,6 +416,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     estado.containers = [container("ibc-ex", null, {
       custodia: "ENTRADA",
       alocacaoEncerradaId: "aloc-ex",
+      dataLimite: new Date("2026-12-08T00:00:00.000Z"),
     })];
     estado.encerradaEm.set("aloc-ex", FECHADA);
     estado.entradas = [entradaPendente("entrada-ex", "ibc-ex")];
@@ -430,7 +431,8 @@ describe("ReabrirViagemIbcUseCase", () => {
 
     const chegou = estado.containers[0];
     assert.equal(chegou?.custodia, "CLIENTE");
-    assert.equal(chegou?.aptidao, "APTO");
+    assert.equal(chegou?.aptidao, "INAPTO");
+    assert.equal(chegou?.motivoInaptidao, "AGUARDANDO_INSPECAO");
     assert.equal(estado.encerradaEm.get("aloc-ex"), null);
     assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-antigo"]);
     assert.deepEqual(estado.linhasChegaramAMais, linhasAntes);
@@ -458,6 +460,8 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.equal(chegou?.custodia, "CLIENTE");
     assert.equal(chegou?.motivoBaixa, "VENDA");
     assert.equal(chegou?.baixaViagemEm, null);
+    assert.equal(chegou?.aptidao, "INAPTO");
+    assert.equal(chegou?.motivoInaptidao, "AGUARDANDO_INSPECAO");
     assert.equal(estado.encerradaEm.get("aloc-venda"), FECHADA);
     assert.deepEqual(estado.saldos, []);
     assert.equal(estado.linhasChegaramAMais[0]?.ibcId, "ibc-venda");
@@ -659,6 +663,99 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.equal(estado.viagemFechadaEm, null);
   });
 
+  it("apaga o crédito de retorno do instante do fechamento, mantém o de expedição anterior e recusa movimento posterior", async () => {
+    const sucesso = estadoFechado();
+    sucesso.chegaramAMais = 1;
+    sucesso.linhasChegaramAMais = [{ ibcId: "ibc-ex", semIdentificador: false }];
+    sucesso.containers = [container("ibc-ex", null, {
+      custodia: "ENTRADA",
+      alocacaoEncerradaId: "aloc-ex",
+    })];
+    sucesso.encerradaEm.set("aloc-ex", FECHADA);
+    sucesso.entradas = [entradaPendente("entrada-ex", "ibc-ex")];
+    sucesso.saldos = [
+      saldo("credito-antigo", "CREDITO_RETORNO", "ibc-ex", "exp-antiga", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-deste", "CREDITO_RETORNO", "ibc-ex", "exp-antiga", FECHADA),
+    ];
+    await montar(sucesso).run();
+    assert.deepEqual(sucesso.saldos.map((item) => item.id), ["credito-antigo"]);
+    assert.equal(sucesso.containers[0]?.custodia, "CLIENTE");
+
+    const posterior = estadoFechado();
+    posterior.chegaramAMais = 1;
+    posterior.linhasChegaramAMais = [{ ibcId: "ibc-ex", semIdentificador: false }];
+    posterior.containers = [container("ibc-ex", null, {
+      custodia: "ENTRADA",
+      alocacaoEncerradaId: "aloc-ex",
+    })];
+    posterior.encerradaEm.set("aloc-ex", FECHADA);
+    posterior.entradas = [entradaPendente("entrada-ex", "ibc-ex")];
+    posterior.saldos = [
+      saldo("credito-antigo", "CREDITO_RETORNO", "ibc-ex", "exp-antiga", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-depois", "CREDITO_RETORNO", "ibc-ex", "exp-antiga", new Date(FECHADA.getTime() + 30_000)),
+    ];
+    const posteriorRun = montar(posterior);
+    await assert.rejects(() => posteriorRun.run(), recusa("IBC_REABERTURA_SALDO_POSTERIOR", 409));
+    assert.equal(posteriorRun.reabrirViagem.mock.callCount(), 0);
+    assert.deepEqual(posterior.saldos.map((item) => item.id), ["credito-antigo", "credito-depois"]);
+    assert.equal(posterior.viagemFechadaEm, FECHADA);
+    assert.equal(posterior.containers[0]?.custodia, "ENTRADA");
+  });
+
+  it("recusa carga existente sem expedição como viagem não fechada e não grava", async () => {
+    const reabrirViagem = mock.fn(async () => undefined);
+    await assert.rejects(
+      () => new ReabrirViagemIbcUseCase(
+        {
+          getCargaByCodCar: async () => ({
+            id: "carga-1",
+            codCar: 202,
+            destino: "Blumenau",
+            situacao: "FECHADA",
+            previsaoSaida: FECHADA,
+          }),
+          listPedidosIbcByCargaId: async () => [pedido()],
+        } as unknown as IIbcExpedicaoRepository,
+        {
+          findPorCarga: async () => null,
+          reabrirViagem,
+        } as unknown as IIbcConciliacaoRepository,
+        () => NOW,
+      ).execute({ codCar: 202, actorRole: Role.ADMIN }),
+      recusa("IBC_VIAGEM_NAO_FECHADA", 409),
+    );
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+  });
+
+  it("recusa container ausente da custódia deste fechamento como estado divergente e não grava", async () => {
+    const retornou = estadoRetornou();
+    retornou.containers = [];
+    const retornouRun = montar(retornou);
+    await assert.rejects(() => retornouRun.run(), recusa("IBC_REABERTURA_ESTADO_DIVERGENTE", 409));
+    assert.equal(retornouRun.reabrirViagem.mock.callCount(), 0);
+    assert.equal(retornou.viagemFechadaEm, FECHADA);
+    assert.equal(retornou.entradas[0]?.status, "PENDENTE");
+
+    const inbound = estadoFechado();
+    inbound.marcas = [{
+      ...marca("aloc-out", "TROCA"),
+      modalidade: "EMPRESTIMO",
+      classificacaoTroca: "REALIZADA",
+      ibcVoltouId: "ibc-in",
+    }];
+    inbound.containers = [container("ibc-out", "aloc-out", {
+      custodia: "CLIENTE",
+      aptidao: "APTO",
+      motivoInaptidao: null,
+    })];
+    inbound.entradas = [entradaPendente("entrada-in", "ibc-in")];
+    const inboundRun = montar(inbound);
+    await assert.rejects(() => inboundRun.run(), recusa("IBC_REABERTURA_ESTADO_DIVERGENTE", 409));
+    assert.equal(inboundRun.reabrirViagem.mock.callCount(), 0);
+    assert.equal(inbound.viagemFechadaEm, FECHADA);
+    assert.equal(inbound.containers[0]?.custodia, "CLIENTE");
+  });
+
   it("recusa LOGISTICA e os demais papéis sem gravar", async () => {
     for (const actorRole of [Role.LOGISTICA, Role.USER, Role.VENDAS, Role.MOTORISTA]) {
       const reabrirViagem = mock.fn(async () => undefined);
@@ -666,7 +763,7 @@ describe("ReabrirViagemIbcUseCase", () => {
         () => new ReabrirViagemIbcUseCase(
           {} as IIbcExpedicaoRepository,
           { reabrirViagem } as unknown as IIbcConciliacaoRepository,
-        ).execute({ codCar: 202, actorRole, actorId: "x" }),
+        ).execute({ codCar: 202, actorRole }),
         recusa("IBC_VIAGEM_REABERTURA_FORBIDDEN", 403),
       );
       assert.equal(reabrirViagem.mock.callCount(), 0);

@@ -33,9 +33,6 @@ const ibcWriteRoles: Role[] = [Role.ADMIN, Role.ALMOX];
 /** Colunas Em viagem e Entrada no pátio. A lista solta de entradas continua em writeAuth. */
 const ibcQuadroRoles: Role[] = [Role.ADMIN, Role.ALMOX, Role.GERENTE_DPTO];
 
-/** ALMOX entra no use case e recebe 403 de domínio. GERENTE_DPTO reabre. */
-const ibcReabrirViagemRoles: Role[] = [Role.ADMIN, Role.GERENTE_DPTO, Role.ALMOX];
-
 const readAuth = [authMiddleware, requireRoles(ibcReadRoles)];
 const writeAuth = [authMiddleware, requireRoles(ibcWriteRoles)];
 
@@ -255,7 +252,6 @@ router.post(
 router.post(
   "/expedicoes/:codCar/reabrir-viagem",
   authMiddleware,
-  requireRoles(ibcReabrirViagemRoles),
   IbcConciliacaoController.reabrirViagem,
 );
 

@@ -138,11 +138,11 @@ export class IbcConciliacaoController {
       }
       const parsed = IbcConciliacaoHttpSchemas.reabrir.safeParse(req.body ?? {});
       if (!parsed.success) throw invalidBody("IBC_REABRIR_VIAGEM_INVALID_BODY", parsed.error.format());
-      const { actorRole, actorId } = actor(req);
+      const { actorRole } = actor(req);
       const reabertura = await new ReabrirViagemIbcUseCase(
         new IbcExpedicaoRepository(),
         new IbcConciliacaoRepository(),
-      ).execute({ codCar, actorRole, actorId });
+      ).execute({ codCar, actorRole });
       return res.status(200).json(reabertura);
     } catch (err: unknown) {
       return respondAppError(res, err, "Erro ao reabrir a viagem");

@@ -203,7 +203,6 @@ export type EfeitoReaberturaIbc = {
 
 export type ReabrirViagemComando = {
   expedicaoId: string;
-  codCar: number;
   entradaIds: readonly string[];
   efeitos: readonly EfeitoReaberturaIbc[];
   stageIds: readonly string[];

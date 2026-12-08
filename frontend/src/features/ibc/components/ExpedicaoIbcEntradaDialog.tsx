@@ -34,12 +34,11 @@ type Props = {
 
 export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
   const { user } = useAuth();
-  const { concluir } = useEntradaPatio();
+  const { allowed: podeOperarEntrada, concluir } = useEntradaPatio();
   const reabrir = useReabrirViagem();
   const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
   const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
   const podeReabrir = user?.role === "ADMIN" || user?.role === "GERENTE_DPTO";
-  const podeOperarEntrada = user?.role !== "GERENTE_DPTO";
 
   return (
     <>

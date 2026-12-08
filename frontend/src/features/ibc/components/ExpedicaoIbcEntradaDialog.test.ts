@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import React, { useState, type ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -88,8 +88,13 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     ExpedicaoIbcEntradaDialog = (await import("./ExpedicaoIbcEntradaDialog")).default;
   });
 
+  beforeEach(() => {
+    localStorage.setItem("token", tokenDoPapel("ALMOX"));
+  });
+
   afterEach(() => {
     rtl.cleanup();
+    localStorage.removeItem("token");
   });
 
   after(() => {
@@ -265,6 +270,24 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
       assert.equal(almox.getAllByRole("button", { name: "Inspecionar" }).length, 2);
       assert.equal(almox.getAllByRole("button", { name: "Concluir entrada" }).length, 2);
       assert.equal(almox.queryByRole("button", { name: "Voltar para em viagem" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
+
+  it("esconde Inspecionar e Concluir entrada de quem não opera a entrada", async () => {
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      localStorage.setItem("token", tokenDoPapel("LOGISTICA"));
+      const logistica = render();
+      logistica.getByRole("heading", { name: "Entrada no pátio" });
+      assert.equal(logistica.queryByRole("button", { name: "Inspecionar" }), null);
+      assert.equal(logistica.queryByRole("button", { name: "Concluir entrada" }), null);
     } finally {
       globalThis.fetch = fetchOriginal;
       localStorage.removeItem("token");
