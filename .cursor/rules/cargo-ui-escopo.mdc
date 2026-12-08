@@ -1,0 +1,7 @@
+# Cargas: o que um pedido de UI não autoriza
+
+Filtro, ícone ou layout na Gestão de Cargas não muda criação, modal, API nem persistência.
+
+- Busca vazia, espaço ou só pontuação mostra todas as cargas, inclusive a que ainda não tem pedido.
+- Esconder carga só quando o texto digitado não combina com nenhum pedido dela.
+- Não alterar `NovaCargaModal`, `onCreated` / `onNovaCarga`, POST de carga, nem o contrato de criar carga, salvo pedido explícito.
