@@ -1,7 +1,6 @@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -23,12 +22,9 @@ export default function ExpedicaoIbcFecharViagemDialog({ codCar, destino, onClos
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[90vh] w-[min(1100px,calc(100vw-2rem))] max-w-none overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="max-h-[90vh] w-[min(1100px,calc(100vw-2rem))] max-w-none overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Fechar viagem</DialogTitle>
-          <DialogDescription>
-            {titulo}. Carga {codCar}. Concilie o retorno antes de fechar.
-          </DialogDescription>
+          <DialogTitle>{titulo}</DialogTitle>
         </DialogHeader>
         {viagem ? (
           <CargaIbcFecharViagemEtapa
@@ -39,8 +35,6 @@ export default function ExpedicaoIbcFecharViagemDialog({ codCar, destino, onClos
             aviso={conciliacao.aviso}
             salvando={conciliacao.salvando}
             fechada={conciliacao.fechada}
-            marcados={conciliacao.marcados}
-            total={conciliacao.total}
             podeFechar={conciliacao.podeFechar}
             divergencias={conciliacao.divergencias}
             pedindoConfirmacao={conciliacao.pedindoConfirmacao}

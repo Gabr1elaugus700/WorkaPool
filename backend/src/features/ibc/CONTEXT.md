@@ -69,8 +69,8 @@ The **Entrada no pátio** place for a container that came back on this trip with
 _Avoid_: Retornou no caminhão, inheriting the outbound's product, forcing Homologado, abating the outbound at cadastro, an inbound already named by identificador
 
 **Chegaram a mais**:
-An extra container that arrived on the trip, beyond the ones that went out on this carga. It takes **Entrada no pátio**. Identified and currently an **Abertura**, it abates that same container. Identified and already closed as **Venda**, it is a **Crédito de container**, not a refusal. Not identified, it waits there as a **Stage de troca**: cadastro, then inspeção.
-_Avoid_: Voltaram a mais, a bare count that opens nothing, refusing a sold container that came back
+Containers that arrived on the trip beyond the ones that went out on this carga. At **Fechar Viagem** they are only a quantity. Each unit is an anonymous place at **Entrada no pátio**. An identified return closes that same container's **Abertura** — the debt of the client where it stayed in custody — and is not a new cadastro. It cannot close another client's debt. An identified return that had been **Venda** is a **Crédito de container**. An unidentified unit is a new IBC, cadastrado at Entrada no pátio, and closes no **Abertura**.
+_Avoid_: identifying them at Fechar Viagem, Voltaram a mais, a count that opens nothing, Stage de troca, closing a debt of a client where this container did not stay, a new IBC closing a debt
 
 **Crédito de container**:
 A container that had been closed as **Venda** (embalagem inclusa) and comes back identified. It belongs to the representative of the Pedido of that saída. The seller can use it later to abate an open **Abertura** of theirs. Applying that abatement is not part of this return flow.
