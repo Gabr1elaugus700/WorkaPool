@@ -214,6 +214,13 @@ export function planejarFechamentoViagem(input: {
       });
     }
 
+    if (marca.destino === "TROCA" && modalidade === "VENDA" && marca.classificacaoTroca !== "SEM_IDENTIFICADOR") {
+      falha(422, "IBC_INCLUSO_SEM_TROCA", "Pedido de embalagem inclusa não aceita troca", {
+        alocacaoIbcId: alocacao.id,
+        numPed: pedido.numPed,
+      });
+    }
+
     if (marca.destino === "TROCA" && !marca.classificacaoTroca && marca.ibcEntradaId) {
       entradas.push({ ibcId: marca.ibcEntradaId, origem: "TROCA" });
       const emprestimo = modalidade === "EMPRESTIMO";
@@ -246,7 +253,8 @@ export function planejarFechamentoViagem(input: {
     }
 
     if (marca.destino === "TROCA" && marca.classificacaoTroca) {
-      const vence = conciliacaoViagem.vencimento(input.now);
+      const retornoNovo = modalidade === "VENDA" && marca.classificacaoTroca === "SEM_IDENTIFICADOR";
+      const vence = retornoNovo ? null : conciliacaoViagem.vencimento(input.now);
       let trocaEntradaId: string | null = null;
       if (marca.classificacaoTroca === "REALIZADA") {
         if (!marca.ibcVoltouId || marca.ibcVoltouId === alocacao.ibcId) {
@@ -281,16 +289,16 @@ export function planejarFechamentoViagem(input: {
         ibcId: alocacao.ibcId,
         alocacaoIbcId: alocacao.id,
         custodia: "CLIENTE",
-        motivoBaixa: null,
+        motivoBaixa: retornoNovo ? "VENDA" : null,
         trocaEntradaId,
         encerrarAlocacao: false,
-        emprestimoIniciadoEm: input.now,
+        emprestimoIniciadoEm: retornoNovo ? null : input.now,
         emprestimoVenceEm: vence,
       });
       ficaram.push({
         ibcId: alocacao.ibcId,
         identificador: alocacao.identificador,
-        modalidade: "EMPRESTIMO",
+        modalidade: retornoNovo ? "VENDA" : "EMPRESTIMO",
         codCli: pedido.codCli,
         cliente: pedido.cliente,
         numPed: pedido.numPed,

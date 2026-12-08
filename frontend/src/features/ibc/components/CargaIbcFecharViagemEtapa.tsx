@@ -60,6 +60,7 @@ type Props = {
   pedindoConfirmacao: boolean;
   onAlternarDestino: (alocacaoIbcId: string, destino: DestinoConciliacao, numPed: string | null) => void;
   onPedirTroca: (alocacaoIbcId: string, numPed: string, identificador: string) => void;
+  onMarcarContainerNovo: (alocacaoIbcId: string, numPed: string) => void;
   onConfirmarTroca: (classificacao: ClassificacaoTroca, identificadorVoltou: string) => void;
   onCancelarTroca: () => void;
   onAdicionarExcedente: (identificador: string | null) => void;
@@ -85,6 +86,7 @@ export default function CargaIbcFecharViagemEtapa({
   pedindoConfirmacao,
   onAlternarDestino,
   onPedirTroca,
+  onMarcarContainerNovo,
   onConfirmarTroca,
   onCancelarTroca,
   onAdicionarExcedente,
@@ -216,7 +218,7 @@ export default function CargaIbcFecharViagemEtapa({
       </section>
       <div className="flex flex-col gap-4">
         {visao.clientes.map((bloco) => (
-          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} onPedirTroca={onPedirTroca} />
+          <ConciliacaoClienteBloco key={bloco.chaveCliente} bloco={bloco} disabled={bloqueada} onAlternarDestino={onAlternarDestino} onPedirTroca={onPedirTroca} onMarcarContainerNovo={onMarcarContainerNovo} />
         ))}
       </div>
       {fechada ? null : pedindoConfirmacao ? (

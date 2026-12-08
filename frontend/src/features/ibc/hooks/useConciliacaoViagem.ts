@@ -58,6 +58,31 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
     setTrocaAberta({ alocacaoIbcId, numPed, identificador });
   };
 
+  const marcarContainerNovo = (alocacaoIbcId: string, numPed: string) => {
+    setPedindoConfirmacao(false);
+    setViagem((atual) => {
+      if (!atual) return atual;
+      const linha = atual.itens.find((item) => item.alocacaoIbcId === alocacaoIbcId);
+      if (linha?.destino === "TROCA" && linha.classificacaoTroca === "SEM_IDENTIFICADOR" && linha.numPed === numPed) {
+        return {
+          ...atual,
+          itens: conciliacaoVolta.alternarDestino(atual.itens, atual.pedidos, alocacaoIbcId, "TROCA", numPed),
+        };
+      }
+      return {
+        ...atual,
+        itens: conciliacaoVolta.classificarTroca(
+          atual.itens,
+          atual.pedidos,
+          alocacaoIbcId,
+          numPed,
+          "SEM_IDENTIFICADOR",
+          "",
+        ),
+      };
+    });
+  };
+
   const confirmarTroca = (classificacao: ClassificacaoTroca, identificadorVoltou: string) => {
     if (!trocaAberta) return;
     setViagem((atual) => (
@@ -181,6 +206,7 @@ export function useConciliacaoViagem(codCar: number | null, enabled: boolean, on
     podeFechar: !fechada && !salvando && marcados === total && total > 0,
     alternarDestino,
     pedirTroca,
+    marcarContainerNovo,
     confirmarTroca,
     cancelarTroca: () => setTrocaAberta(null),
     adicionarExcedente,
