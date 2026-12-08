@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
+import { isHomologadoPrefixo, resolveIbcPrefixo } from "../services/getIbcIdentifierPrefix";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
 import {
   AbatimentoNoFechamento,
@@ -48,8 +49,19 @@ export type StageTrocaPendente = {
   viagemFechadaEm: Date;
   identificadorFicou: string | null;
   cliente: string | null;
+  codCli: string | null;
   numPed: string | null;
   origem: "TROCA" | "CHEGARAM_A_MAIS";
+};
+
+/** IBC ainda no cliente, ligado ao pedido aberto daquele `codCli`. */
+export type IbcNoClienteLido = {
+  codCli: string;
+  identificador: string;
+  grupoCodigo: string | null;
+  homologado: boolean;
+  corHex: string | null;
+  universal: boolean;
 };
 
 export type RetornoSemIdSalvo = {
@@ -94,6 +106,7 @@ export interface IIbcConciliacaoRepository {
   findPorIdentificadores(identificadores: readonly string[]): Promise<Array<{ id: string; identificador: string }>>;
   findStage(stageId: string): Promise<StageTrocaParaCadastro | null>;
   listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
+  listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
   vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean>;
   listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]>;
   save(data: SalvarConciliacaoData): Promise<void>;
@@ -444,11 +457,25 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
   async listStagesSemCadastro(): Promise<StageTrocaPendente[]> {
     const rows = await this.prisma.conciliacaoTrocaStage.findMany({
       where: { ibcCadastradoId: null },
-      include: { expedicao: { include: { carga: true } } },
+      include: {
+        expedicao: {
+          include: {
+            carga: {
+              include: {
+                pedidosIbc: { select: { numPed: true, codCli: true, cliente: true } },
+              },
+            },
+          },
+        },
+      },
     });
     return rows.flatMap((row) => {
       const fechadaEm = row.expedicao.viagemFechadaEm;
       if (!fechadaEm) return [];
+      const identificado = identificarClienteDoStage(
+        { cliente: row.cliente, codCli: row.codCli, numPed: row.numPed },
+        row.expedicao.carga.pedidosIbc,
+      );
       return [{
         id: row.id,
         codCar: row.expedicao.carga.codCar,
@@ -457,11 +484,48 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         previsaoSaida: row.expedicao.carga.previsaoSaida,
         viagemFechadaEm: fechadaEm,
         identificadorFicou: row.identificadorFicou,
-        cliente: row.cliente,
+        cliente: identificado.cliente,
+        codCli: identificado.codCli,
         numPed: row.numPed,
         origem: row.origem,
       }];
     });
+  }
+
+  async listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]> {
+    const pedidos = codClisUnicos(codClis);
+    if (pedidos.length === 0) return [];
+    const permitidos = new Set(pedidos);
+    const rows = await this.prisma.ibc.findMany({
+      where: {
+        custodia: "CLIENTE",
+        motivoBaixa: null,
+        baixadoEm: null,
+        convertedToContainerId: null,
+        alocacoes: {
+          some: {
+            encerradaEm: null,
+            carga: { pedidosIbc: { some: { codCli: { in: pedidos } } } },
+          },
+        },
+      },
+      select: ibcNoClienteSelect,
+    });
+
+    const vistos = new Set<string>();
+    const lidos: IbcNoClienteLido[] = [];
+    for (const row of rows) {
+      const placa = placaNoCliente(row);
+      for (const alocacao of row.alocacoes) {
+        const codCli = codCliDoPedidoAberto(alocacao, permitidos);
+        if (!codCli) continue;
+        const chave = `${codCli}\u0000${placa.identificador}`;
+        if (vistos.has(chave)) continue;
+        vistos.add(chave);
+        lidos.push({ ...placa, codCli });
+      }
+    }
+    return lidos;
   }
 
   async vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean> {
@@ -483,4 +547,76 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       return true;
     });
   }
+}
+
+const ibcNoClienteSelect = {
+  identificador: true,
+  prefixo: true,
+  produto: { select: { universal: true, grupoCodigo: true, corHex: true } },
+  alocacoes: {
+    where: { encerradaEm: null },
+    select: {
+      numPed: true,
+      carga: { select: { pedidosIbc: { select: { numPed: true, codCli: true } } } },
+    },
+  },
+} satisfies Prisma.IbcSelect;
+
+type IbcNoClienteRow = Prisma.IbcGetPayload<{ select: typeof ibcNoClienteSelect }>;
+
+type PedidoDaCarga = { numPed: string; codCli: string | null; cliente: string };
+
+function textoOuNull(value: string | null | undefined): string | null {
+  const texto = value?.trim() ?? "";
+  return texto.length > 0 ? texto : null;
+}
+
+function codClisUnicos(codClis: readonly string[]): string[] {
+  return [...new Set(codClis.flatMap((codCli) => {
+    const texto = textoOuNull(codCli);
+    return texto ? [texto] : [];
+  }))];
+}
+
+/**
+ * Nome e código vazios no stage saem do pedido da mesma carga (`CargaPedidoIbc`),
+ * quando o stage tem `numPed`. Valor já preenchido no stage permanece.
+ */
+function identificarClienteDoStage(
+  stage: { cliente: string | null; codCli: string | null; numPed: string | null },
+  pedidos: readonly PedidoDaCarga[],
+): { cliente: string | null; codCli: string | null } {
+  const cliente = textoOuNull(stage.cliente);
+  const codCli = textoOuNull(stage.codCli);
+  if (stage.numPed == null || (cliente != null && codCli != null)) {
+    return { cliente, codCli };
+  }
+  const pedido = pedidos.find((item) => item.numPed === stage.numPed);
+  return {
+    cliente: cliente ?? textoOuNull(pedido?.cliente),
+    codCli: codCli ?? textoOuNull(pedido?.codCli),
+  };
+}
+
+function placaNoCliente(row: IbcNoClienteRow): Omit<IbcNoClienteLido, "codCli"> {
+  const universal = row.produto?.universal === true;
+  const prefixo = resolveIbcPrefixo(row);
+  return {
+    identificador: row.identificador,
+    universal,
+    grupoCodigo: universal ? null : (row.produto?.grupoCodigo ?? null),
+    corHex: row.produto?.corHex.toUpperCase() ?? null,
+    homologado: prefixo != null && isHomologadoPrefixo(prefixo),
+  };
+}
+
+function codCliDoPedidoAberto(
+  alocacao: IbcNoClienteRow["alocacoes"][number],
+  permitidos: ReadonlySet<string>,
+): string | null {
+  if (alocacao.numPed == null) return null;
+  const pedido = alocacao.carga.pedidosIbc.find((item) => item.numPed === alocacao.numPed);
+  const codCli = textoOuNull(pedido?.codCli);
+  if (!codCli || !permitidos.has(codCli)) return null;
+  return codCli;
 }

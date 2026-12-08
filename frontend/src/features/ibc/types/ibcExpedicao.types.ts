@@ -166,13 +166,25 @@ export type CargaAguardandoEntradaListItemDTO = {
   stages?: StageTrocaEntradaDTO[];
 };
 
+/** IBC ainda no cliente, só para preencher a placa do stage. Não vincula o identificador. */
+export type SugestaoStageTrocaDTO = {
+  identificador: string;
+  grupoCodigo: string | null;
+  homologado: boolean;
+  corHex: string | null;
+  universal: boolean;
+};
+
 export type StageTrocaEntradaDTO = {
   id: string;
   codCar: number;
   identificadorFicou: string | null;
   cliente: string | null;
+  codCli: string | null;
   numPed: string | null;
   origem: "TROCA" | "CHEGARAM_A_MAIS";
+  /** Ausente em payload antigo: o card trata como lista vazia. */
+  sugestoes?: SugestaoStageTrocaDTO[];
 };
 
 export type ListCargasAguardandoEntradaResponseDTO = {
