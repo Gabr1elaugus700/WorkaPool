@@ -19,7 +19,7 @@ type Props = {
 };
 
 export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
-  const { concluir } = useEntradaPatio();
+  const { allowed: podeOperarEntrada, concluir } = useEntradaPatio();
   const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
   const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
 
@@ -41,6 +41,7 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
               <EntradaPatioCard
                 key={item.id}
                 item={item}
+                operacao={podeOperarEntrada}
                 concluindo={concluir.isPending && concluir.variables === item.ibcId}
                 onInspecionar={setInspecionando}
                 onConcluir={(entrada) => {

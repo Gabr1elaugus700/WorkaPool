@@ -30,6 +30,9 @@ const ibcReadRoles: Role[] = [
 /** Mutações de preparação/expedição: somente ADMIN + ALMOX (LOGISTICA → 403). */
 const ibcWriteRoles: Role[] = [Role.ADMIN, Role.ALMOX];
 
+/** Colunas Em viagem e Entrada no pátio. A lista solta de entradas continua em writeAuth. */
+const ibcQuadroRoles: Role[] = [Role.ADMIN, Role.ALMOX, Role.GERENTE_DPTO];
+
 const readAuth = [authMiddleware, requireRoles(ibcReadRoles)];
 const writeAuth = [authMiddleware, requireRoles(ibcWriteRoles)];
 
@@ -194,14 +197,14 @@ router.delete(
 router.get(
   "/expedicoes/em-viagem",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasEmViagem,
 );
 
 router.get(
   "/expedicoes/aguardando-entrada",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasAguardandoEntrada,
 );
 
@@ -244,6 +247,12 @@ router.post(
   authMiddleware,
   requireRoles(ibcWriteRoles),
   IbcConciliacaoController.fecharViagem,
+);
+
+router.post(
+  "/expedicoes/:codCar/reabrir-viagem",
+  authMiddleware,
+  IbcConciliacaoController.reabrirViagem,
 );
 
 router.post(

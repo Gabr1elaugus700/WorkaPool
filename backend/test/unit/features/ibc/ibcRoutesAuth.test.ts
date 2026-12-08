@@ -79,7 +79,7 @@ test("IBC Routes - autenticação e autorização", async (t) => {
     },
   );
 
-  for (const role of ["USER", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const) {
+  for (const role of ["USER", "VENDAS", "LOGISTICA"] as const) {
     await t.test(
       `GET /expedicoes/em-viagem com role ${role} deve retornar 403`,
       async () => {
@@ -439,6 +439,15 @@ test("IBC Routes - autenticação e autorização", async (t) => {
         });
       assert.strictEqual(response.status, 403, role);
     }
+  });
+
+  await t.test("POST reabrir-viagem encaminha LOGISTICA ao use case com IBC_VIAGEM_REABERTURA_FORBIDDEN", async () => {
+    const response = await request(app)
+      .post("/api/ibc/expedicoes/202/reabrir-viagem")
+      .set("Authorization", `Bearer ${createToken("LOGISTICA")}`)
+      .send({});
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(response.body.code, "IBC_VIAGEM_REABERTURA_FORBIDDEN");
   });
 
   await t.test("PUT conciliação e POST fechar-viagem: 401 sem token, 403 para LOGISTICA, 400 com corpo inválido", async () => {

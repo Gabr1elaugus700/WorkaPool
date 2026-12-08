@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { after, afterEach, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
 import React, { useState, type ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "@/auth/AuthContext";
+import type CargaIbcCardType from "./CargaIbcCard";
 import type { CargaAguardandoEntradaListItemDTO } from "../types/ibcExpedicao.types";
 import type ExpedicaoIbcEntradaDialogType from "./ExpedicaoIbcEntradaDialog";
 
@@ -81,15 +83,22 @@ function client(): QueryClient {
 describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () => {
   let rtl: Rtl;
   let ExpedicaoIbcEntradaDialog: typeof ExpedicaoIbcEntradaDialogType;
+  let CargaIbcCard: typeof CargaIbcCardType;
 
   before(async () => {
     installDomGlobals();
     rtl = await import("@testing-library/react");
     ExpedicaoIbcEntradaDialog = (await import("./ExpedicaoIbcEntradaDialog")).default;
+    CargaIbcCard = (await import("./CargaIbcCard")).default;
+  });
+
+  beforeEach(() => {
+    localStorage.setItem("token", tokenDoPapel("ALMOX"));
   });
 
   afterEach(() => {
     rtl.cleanup();
+    localStorage.removeItem("token");
   });
 
   after(() => {
@@ -177,4 +186,154 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     await view.findByText("painel-fechado");
     assert.equal(view.queryByRole("heading", { name: "Entrada no pátio" }), null);
   });
+
+  it("o diálogo de entrada não oferece Voltar para em viagem", async () => {
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      localStorage.setItem("token", tokenDoPapel("ADMIN"));
+      const admin = render();
+      await admin.findByRole("button", { name: "Inspecionar" });
+      assert.ok(admin.getByRole("button", { name: "Concluir entrada" }));
+      assert.equal(admin.queryByRole("button", { name: "Voltar para em viagem" }), null);
+
+      rtl.cleanup();
+      localStorage.setItem("token", tokenDoPapel("ALMOX"));
+      const almox = render();
+      await almox.findByRole("button", { name: "Inspecionar" });
+      assert.equal(almox.queryByRole("button", { name: "Voltar para em viagem" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
+
+  it("GERENTE_DPTO não inspeciona nem conclui a entrada neste diálogo", async () => {
+    const carga: CargaAguardandoEntradaListItemDTO = {
+      ...CARGA,
+      quantidadeIbcs: 2,
+      entradas: [
+        CARGA.entradas[0],
+        {
+          ...CARGA.entradas[0],
+          id: "entrada-2",
+          ibcId: "ibc-2",
+          identificador: "HMH00009",
+        },
+      ],
+    };
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      localStorage.setItem("token", tokenDoPapel("GERENTE_DPTO"));
+      const gerente = rtl.render(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(ExpedicaoIbcEntradaDialog, { carga, onClose: () => undefined }),
+          ),
+        ),
+      );
+      gerente.getByRole("heading", { name: "Entrada no pátio" });
+      assert.equal(gerente.queryByRole("button", { name: "Inspecionar" }), null);
+      assert.equal(gerente.queryByRole("button", { name: "Concluir entrada" }), null);
+      assert.equal(gerente.queryByRole("button", { name: "Voltar para em viagem" }), null);
+
+      rtl.cleanup();
+      localStorage.setItem("token", tokenDoPapel("ALMOX"));
+      const almox = rtl.render(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(ExpedicaoIbcEntradaDialog, { carga, onClose: () => undefined }),
+          ),
+        ),
+      );
+      await almox.findAllByRole("button", { name: "Inspecionar" });
+      assert.equal(almox.getAllByRole("button", { name: "Inspecionar" }).length, 2);
+      assert.equal(almox.getAllByRole("button", { name: "Concluir entrada" }).length, 2);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
+
+  it("a seta do card confirma e reabre a viagem uma vez", async () => {
+    const chamadas: { url: string; method: string }[] = [];
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      chamadas.push({ url, method: init?.method ?? "GET" });
+      return new Response(JSON.stringify({ codCar: 384, expedicaoIbcId: "exp-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    try {
+      const view = rtl.render(
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(CargaIbcCard, { variant: "entrada", item: CARGA, podeReabrirViagem: true }),
+          ),
+        ),
+      );
+      const seta = view.getByRole("button", { name: "Voltar para em viagem" });
+      assert.equal(view.getAllByRole("button", { name: "Voltar para em viagem" }).length, 1);
+      rtl.fireEvent.click(seta);
+      await view.findByText("A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.");
+      rtl.fireEvent.click(view.getByRole("button", { name: "Confirmar" }));
+      await rtl.waitFor(() => {
+        assert.ok(chamadas.some((chamada) => (
+          chamada.method === "POST" && chamada.url.includes("/api/ibc/expedicoes/384/reabrir-viagem")
+        )));
+      });
+    } finally {
+      globalThis.fetch = fetchOriginal;
+    }
+  });
+
+  it("esconde Inspecionar e Concluir entrada de quem não opera a entrada", async () => {
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      localStorage.setItem("token", tokenDoPapel("LOGISTICA"));
+      const logistica = render();
+      logistica.getByRole("heading", { name: "Entrada no pátio" });
+      assert.equal(logistica.queryByRole("button", { name: "Inspecionar" }), null);
+      assert.equal(logistica.queryByRole("button", { name: "Concluir entrada" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+      localStorage.removeItem("token");
+    }
+  });
 });
+
+function tokenDoPapel(role: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(JSON.stringify({
+    id: "user-1",
+    role,
+    codRep: 1,
+    exp: Math.floor(Date.now() / 1000) + 60 * 60,
+  })).toString("base64url");
+  return `${header}.${payload}.sig`;
+}

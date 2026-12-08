@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useAuth } from "@/auth/AuthContext";
 import { Package } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import DefaultLayout from "@/layout/DefaultLayout";
@@ -35,7 +36,9 @@ function painelDaRota(etapa: string | undefined): Painel | null {
 }
 
 export default function ExpedicaoIbcBoardView() {
+  const { user } = useAuth();
   const { codCar: codCarParam, etapa } = useParams<{ codCar?: string; etapa?: string }>();
+  const podeReabrirViagem = user?.role === "ADMIN" || user?.role === "GERENTE_DPTO";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const codCar = parseCodCar(codCarParam);
@@ -117,7 +120,12 @@ export default function ExpedicaoIbcBoardView() {
           emptyNext="Ao fechar uma viagem, a carga fica aqui até a entrada no pátio terminar."
         >
           {cargasEntrada.map((item) => (
-            <CargaIbcCard key={item.codCar} variant="entrada" item={item} />
+            <CargaIbcCard
+              key={item.codCar}
+              variant="entrada"
+              item={item}
+              podeReabrirViagem={podeReabrirViagem}
+            />
           ))}
         </ExpedicaoIbcKanbanColumn>
       </div>

@@ -51,11 +51,12 @@ describe("navItems.utils", () => {
     assert.deepEqual(labels("LOGISTICA", "main"), ["Cargas", "Gestão de IBC", "Controle IBC"]);
   });
 
-  it("shows Gestão and Controle to GERENTE_DPTO, without Expedição", () => {
+  it("shows Expedição, Gestão and Controle to GERENTE_DPTO", () => {
     assert.deepEqual(labels("GERENTE_DPTO", "main"), [
       "CRM",
       "Pedidos Perdidos",
       "Cargas",
+      "Expedição IBC",
       "Gestão de IBC",
       "Controle IBC",
     ]);
@@ -140,5 +141,14 @@ describe("navItems.utils", () => {
     assert.deepEqual(mobileLabels("ALMOX"), ["Início", "Cargas", "Exp. IBC", "Gest. IBC", "Ctrl. IBC"]);
     assert.deepEqual(mobileLabels("VENDAS"), ["Início", "CRM", "Cargas", "Ctrl. IBC"]);
     assert.deepEqual(mobileLabels("LOGISTICA"), ["Início", "Cargas", "Gest. IBC", "Ctrl. IBC"]);
+    assert.deepEqual(mobileLabels("GERENTE_DPTO"), [
+      "Início",
+      "CRM",
+      "Perdidos",
+      "Cargas",
+      "Exp. IBC",
+      "Gest. IBC",
+      "Ctrl. IBC",
+    ]);
   });
 });

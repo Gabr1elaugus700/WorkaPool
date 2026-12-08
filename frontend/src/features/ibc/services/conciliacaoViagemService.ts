@@ -54,4 +54,11 @@ export const conciliacaoViagemService = {
       },
       "Não foi possível fechar a viagem.",
     ),
+
+  reabrir: (codCar: number): Promise<{ codCar: number; expedicaoIbcId: string }> =>
+    jsonOuConflito(
+      `/api/ibc/expedicoes/${encodeURIComponent(String(codCar))}/reabrir-viagem`,
+      { method: "POST", body: JSON.stringify({}) },
+      "Não foi possível reabrir a viagem.",
+    ),
 };

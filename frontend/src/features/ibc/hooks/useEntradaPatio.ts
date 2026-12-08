@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/auth/AuthContext";
 import { ibcCadastroLabels } from "../utils/ibcCadastroLabels";
-import { canAccessExpedicaoIbc } from "../utils/canAccessExpedicaoIbc";
 import { toError } from "../utils/toError";
 import { IBC_CARGAS_AGUARDANDO_ENTRADA_QUERY_KEY } from "../services/ibcRealtimeClient";
 import { IBC_ENTRADAS_PATIO_QUERY_KEY, ibcEntradaPatioService } from "../services/ibcEntradaPatioService";
@@ -16,7 +15,7 @@ function mensagemConclusao(result: EntradaPatioConcluida): string {
 
 export function useEntradaPatio() {
   const { user } = useAuth();
-  const allowed = canAccessExpedicaoIbc(user?.role);
+  const allowed = user?.role === "ADMIN" || user?.role === "ALMOX";
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: IBC_ENTRADAS_PATIO_QUERY_KEY,
