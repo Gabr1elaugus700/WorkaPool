@@ -3,6 +3,20 @@ import { departmentRepository } from "../repositories/departmentRepository";
 
 const prisma = new PrismaClient();
 
+type DepartmentUpdateData = {
+  name?: string;
+  recebe_os?: boolean;
+};
+
+function hasErrorCode(error: unknown, code: string): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === code
+  );
+}
+
 export const departmentService = {
   // CRUD básico
   create: async (data: { name: string; recebe_os?: boolean }) => {
@@ -27,7 +41,7 @@ export const departmentService = {
     return department;
   },
 
-  update: async (id: string, data: any) => {
+  update: async (id: string, data: DepartmentUpdateData) => {
     const exists = await departmentRepository.findById(id);
     if (!exists) {
       throw new Error("Departamento não encontrado");
@@ -78,8 +92,8 @@ export const departmentService = {
 
     try {
       return await departmentRepository.addUser(userId, departamentoId, funcao);
-    } catch (error: any) {
-      if (error.code === 'P2002') {
+    } catch (error: unknown) {
+      if (hasErrorCode(error, "P2002")) {
         throw new Error("Usuário já está vinculado a este departamento");
       }
       throw error;
@@ -89,8 +103,8 @@ export const departmentService = {
   removeUser: async (userId: string, departamentoId: string) => {
     try {
       return await departmentRepository.removeUser(userId, departamentoId);
-    } catch (error: any) {
-      if (error.code === 'P2025') {
+    } catch (error: unknown) {
+      if (hasErrorCode(error, "P2025")) {
         throw new Error("Usuário não está vinculado a este departamento");
       }
       throw error;
@@ -109,8 +123,8 @@ export const departmentService = {
   updateUserFunction: async (userId: string, departamentoId: string, novaFuncao: FuncaoDepartamento) => {
     try {
       return await departmentRepository.updateUserFunction(userId, departamentoId, novaFuncao);
-    } catch (error: any) {
-      if (error.code === 'P2025') {
+    } catch (error: unknown) {
+      if (hasErrorCode(error, "P2025")) {
         throw new Error("Usuário não está vinculado a este departamento");
       }
       throw error;

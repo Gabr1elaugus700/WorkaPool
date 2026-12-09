@@ -1,6 +1,6 @@
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
-import { PrismaClient, Role } from "@prisma/client";
+import { Prisma, PrismaClient, Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { userRepository } from "../repositories/userRepository";
 
@@ -108,7 +108,7 @@ export const userService = {
     return user;
   },
 
-  update: async (id: string, data: any) => {
+  update: async (id: string, data: Prisma.UserUpdateInput) => {
     console.log("Updating user with data: Service", data);
     return await userRepository.update(id, data);
   },

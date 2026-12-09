@@ -24,8 +24,12 @@ export default tseslint.config(
         sourceType: "module",
       },
     },
+    plugins: {
+      "@typescript-eslint": tseslint.plugin,
+    },
     rules: {
       "no-restricted-syntax": ["error", requireCall],
+      "@typescript-eslint/no-explicit-any": "error",
     },
   },
 );

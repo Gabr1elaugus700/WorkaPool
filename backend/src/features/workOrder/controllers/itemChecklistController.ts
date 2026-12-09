@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { thrownMessage } from "../../../utils/thrownMessage";
 import { itemChecklistService } from "../services/itemChecklistService";
 
 export const itemChecklistController = {
@@ -10,8 +11,8 @@ export const itemChecklistController = {
       const item = req.body;
       const createdItem = await itemChecklistService.create(item);
       return res.status(201).json(createdItem);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
   
@@ -19,8 +20,8 @@ export const itemChecklistController = {
     try {
       const ordens = await itemChecklistService.findAll();
       return res.json(ordens);
-    } catch (error: any) {
-      return res.status(500).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(500).json({ message: thrownMessage(error) });
     }
   },
 
@@ -29,8 +30,8 @@ export const itemChecklistController = {
       const id = String(req.params.id);
       const ordem = await itemChecklistService.findById(id);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(404).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(404).json({ message: thrownMessage(error) });
     }
   },
 
@@ -39,8 +40,8 @@ export const itemChecklistController = {
       const id = String(req.params.id);
       const ordem = await itemChecklistService.update(id, req.body);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 
@@ -49,8 +50,8 @@ export const itemChecklistController = {
       const id = String(req.params.id);
       await itemChecklistService.delete(id);
       return res.status(204).send();
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 };

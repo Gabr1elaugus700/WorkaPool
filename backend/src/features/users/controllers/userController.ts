@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { thrownMessage } from "../../../utils/thrownMessage";
 import { Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { mapAuthFailure } from "../services/mapAuthFailure";
@@ -103,8 +104,8 @@ export const userController = {
       const id = String(req.params.id);
       const user = await userService.findById(id);
       res.json(user);
-    } catch (err: any) {
-      res.status(404).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(404).json({ error: thrownMessage(err) });
     }
   },
 
@@ -135,8 +136,8 @@ export const userController = {
       const id = String(req.params.id);
       await userService.delete(id);
       res.status(204).send();
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -147,8 +148,8 @@ export const userController = {
 
       const departamentos = await userService.buscarDepartamentosDoUsuario(id);
       res.json(departamentos);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 

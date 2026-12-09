@@ -1,4 +1,5 @@
 
+import { thrownMessage } from "../../../utils/thrownMessage";
 import { osService } from "../services/osService";
 import { StatusOrdemServico, Prioridade } from "@prisma/client";
 import { Request, Response } from "express";
@@ -33,8 +34,8 @@ export const osController = {
       });
       console.log("Ordem de Serviço criada:", ordem);
       return res.status(201).json(ordem);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 
@@ -42,8 +43,8 @@ export const osController = {
     try {
       const ordens = await osService.findAll();
       return res.json(ordens);
-    } catch (error: any) {
-      return res.status(500).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(500).json({ message: thrownMessage(error) });
     }
   },
 
@@ -52,8 +53,8 @@ export const osController = {
       const id = String(req.params.id);
       const ordem = await osService.findById(id);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(404).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(404).json({ message: thrownMessage(error) });
     }
   },
 
@@ -62,8 +63,8 @@ export const osController = {
       const id = String(req.params.id);
       const ordem = await osService.update(id, req.body);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 
@@ -72,8 +73,8 @@ export const osController = {
       const id = String(req.params.id);
       await osService.delete(id);
       return res.status(204).send();
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 };
