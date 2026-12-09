@@ -9,11 +9,18 @@ import type { EntradaPatioFilaItem } from "../types/ibcEntradaPatio.types";
 type Props = {
   item: EntradaPatioFilaItem;
   concluindo: boolean;
+  operacao?: boolean;
   onInspecionar: (item: EntradaPatioFilaItem) => void;
   onConcluir: (item: EntradaPatioFilaItem) => void;
 };
 
-export default function EntradaPatioCard({ item, concluindo, onInspecionar, onConcluir }: Props) {
+export default function EntradaPatioCard({
+  item,
+  concluindo,
+  operacao = true,
+  onInspecionar,
+  onConcluir,
+}: Props) {
   const pronta = entradaProntaParaConcluir(item);
   const motivo = item.motivoInaptidao ? ibcCadastroLabels.motivoInaptidao[item.motivoInaptidao] : null;
 
@@ -29,14 +36,16 @@ export default function EntradaPatioCard({ item, concluindo, onInspecionar, onCo
         </div>
       }
       actions={
-        <>
-          <Button type="button" variant="outline" size="sm" onClick={() => onInspecionar(item)}>
-            Inspecionar
-          </Button>
-          <Button type="button" size="sm" disabled={!pronta || concluindo} onClick={() => onConcluir(item)}>
-            {concluindo ? "Concluindo…" : "Concluir entrada"}
-          </Button>
-        </>
+        operacao ? (
+          <>
+            <Button type="button" variant="outline" size="sm" onClick={() => onInspecionar(item)}>
+              Inspecionar
+            </Button>
+            <Button type="button" size="sm" disabled={!pronta || concluindo} onClick={() => onConcluir(item)}>
+              {concluindo ? "Concluindo…" : "Concluir entrada"}
+            </Button>
+          </>
+        ) : undefined
       }
     >
       {item.checklists.length === 0 ? (

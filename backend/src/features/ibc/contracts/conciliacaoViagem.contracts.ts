@@ -115,4 +115,68 @@ export const conciliacaoViagemContracts: RouteContract[] = [
       ...comum,
     },
   },
+  {
+    method: "post",
+    path: "/api/ibc/expedicoes/{codCar}/reabrir-viagem",
+    tags: ["IBC"],
+    security: bearer,
+    summary: "Reabre a viagem fechada da carga",
+    description:
+      "Comando sem corpo. Desfaz o fechamento a partir das marcas já gravadas e devolve a carga para Em viagem. Não reescreve a conciliação. ADMIN e GERENTE_DPTO. ALMOX recebe 403 IBC_VIAGEM_REABERTURA_FORBIDDEN.",
+    validationSchema: IbcConciliacaoHttpSchemas.reabrir,
+    request: { params: codCarParams, body: IbcConciliacaoHttpSchemas.reabrir },
+    responses: {
+      "200": {
+        description: "Viagem reaberta",
+        schema: z.object({ codCar: z.number(), expedicaoIbcId: z.string() }),
+        componentName: "ViagemIbcReaberta",
+      },
+      ...comum,
+      "403": {
+        description: "Papel sem reabertura (IBC_VIAGEM_REABERTURA_FORBIDDEN)",
+        schema: appErrorSchema,
+        componentName: "IbcViagemReaberturaForbiddenError",
+      },
+      "409": {
+        description:
+          "Viagem não fechada (IBC_VIAGEM_NAO_FECHADA), entrada deste fechamento já concluída, inclusive Chegaram a mais ligada ao card (IBC_REABERTURA_ENTRADA_CONCLUIDA), inspeção deste fechamento ainda gravada (IBC_REABERTURA_INSPECAO_NAO_CANCELADA), stage de troca já cadastrado (IBC_REABERTURA_STAGE_CADASTRADO), Chegaram a mais cadastrado como IBC novo (IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO), custódia diferente do fechamento (IBC_REABERTURA_ESTADO_DIVERGENTE) ou saldo posterior (IBC_REABERTURA_SALDO_POSTERIOR).",
+        schema: appErrorSchema,
+        componentName: "IbcReaberturaConflitoError",
+      },
+    },
+  },
+  {
+    method: "post",
+    path: "/api/ibc/expedicoes/{codCar}/cancelar-inspecao-entrada",
+    tags: ["IBC"],
+    security: bearer,
+    summary: "Cancela a inspeção e a entrada deste fechamento",
+    description:
+      "ADMIN e GERENTE_DPTO. O corpo exige confirmado: true. Desfaz a inspeção e a entrada deste fechamento, inclusive a entrada CHEGARAM_A_MAIS ligada ao card, para a reabertura voltar a ser possível. Chegaram a mais já concluído volta para Entrada, como Retornou, e não é tratado como Troca. Não limpa viagemFechadaEm, não devolve a carga para Em viagem e não restaura a quantidade. ALMOX recebe 403 IBC_CANCELAR_INSPECAO_ENTRADA_FORBIDDEN. Confirmação ausente ou falsa é 400 IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO, antes de gravar.",
+    validationSchema: IbcConciliacaoHttpSchemas.cancelarInspecaoEntrada,
+    request: { params: codCarParams, body: IbcConciliacaoHttpSchemas.cancelarInspecaoEntrada },
+    responses: {
+      "200": {
+        description: "Inspeção e entrada canceladas; a viagem continua fechada",
+        schema: z.object({ codCar: z.number(), expedicaoIbcId: z.string() }),
+        componentName: "InspecaoEntradaIbcCancelada",
+      },
+      ...comum,
+      "400": {
+        description: "Confirmação ausente ou falsa (IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO)",
+        schema: appErrorSchema,
+        componentName: "IbcCancelarInspecaoEntradaConfirmacaoError",
+      },
+      "403": {
+        description: "Papel sem cancelamento (IBC_CANCELAR_INSPECAO_ENTRADA_FORBIDDEN)",
+        schema: appErrorSchema,
+        componentName: "IbcCancelarInspecaoEntradaForbiddenError",
+      },
+      "409": {
+        description: "Viagem não fechada (IBC_VIAGEM_NAO_FECHADA)",
+        schema: appErrorSchema,
+        componentName: "IbcCancelarInspecaoEntradaConflitoError",
+      },
+    },
+  },
 ];

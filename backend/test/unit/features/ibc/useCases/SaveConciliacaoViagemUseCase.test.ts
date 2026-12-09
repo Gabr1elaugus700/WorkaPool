@@ -69,6 +69,7 @@ function harness(options: {
       chegaramAMais: 0,
     })),
     listMarcas: mock.fn(async () => marcas),
+    findPorIdentificadores: mock.fn(async () => [{ id: "ibc-99", identificador: "H0099" }]),
     listRetornos: mock.fn(async () => retornos),
     listPedidosFechados: mock.fn(async () => []),
     save,
@@ -176,6 +177,93 @@ describe("SaveConciliacaoViagemUseCase", () => {
     assert.deepEqual(semPedido.marcas, [{ alocacaoIbcId: "aloc-1", destino: "RETORNOU", modalidade: null, numPed: null }]);
     assert.equal(view.itens[0]?.numPed, null);
     assert.equal(view.pedidos[0]?.quantidadeApontada, 0);
+  });
+
+  it("recusa troca do pedido incluso e grava o retorno sem identificador", async () => {
+    const incluso = harness();
+    await assert.rejects(
+      () => incluso.useCase.execute({
+        ...input,
+        itens: [{ alocacaoIbcId: "aloc-1", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" }],
+        retornosSemId: [],
+      }),
+      hasCode("IBC_INCLUSO_SEM_TROCA", 422),
+    );
+    await assert.rejects(
+      () => incluso.useCase.execute({
+        ...input,
+        itens: [{
+          alocacaoIbcId: "aloc-1",
+          destino: "TROCA",
+          numPed: "10",
+          classificacaoTroca: "REALIZADA",
+          identificadorVoltou: "H0099",
+        }],
+        retornosSemId: [],
+      }),
+      hasCode("IBC_INCLUSO_SEM_TROCA", 422),
+    );
+    assert.equal(incluso.save.mock.callCount(), 0);
+
+    const mesmoIbc = await incluso.useCase.execute({
+      ...input,
+      itens: [{
+        alocacaoIbcId: "aloc-1",
+        destino: "TROCA",
+        numPed: "10",
+        classificacaoTroca: "REALIZADA",
+        identificadorVoltou: "H0010",
+      }],
+      retornosSemId: [],
+    });
+    const retornou = incluso.save.mock.calls[0]?.arguments[0] as SalvarConciliacaoData;
+    assert.deepEqual(retornou.marcas, [{ alocacaoIbcId: "aloc-1", destino: "RETORNOU", modalidade: null, numPed: null }]);
+    assert.equal(mesmoIbc.itens[0]?.destino, "RETORNOU");
+
+    const novo = harness();
+    await novo.useCase.execute({
+      ...input,
+      itens: [{ alocacaoIbcId: "aloc-1", destino: "TROCA", numPed: "10", classificacaoTroca: "SEM_IDENTIFICADOR" }],
+      retornosSemId: [],
+    });
+    const gravado = novo.save.mock.calls[0]?.arguments[0] as SalvarConciliacaoData;
+    assert.deepEqual(gravado.marcas, [{
+      alocacaoIbcId: "aloc-1",
+      destino: "TROCA",
+      modalidade: "VENDA",
+      numPed: "10",
+      classificacaoTroca: "SEM_IDENTIFICADOR",
+      ibcVoltouId: null,
+    }]);
+
+    const emprestimo: CargaPedidoIbcSnapshot = {
+      ...pedido(),
+      numPed: "20",
+      quantidadeEsperadaVenda: 0,
+      quantidadeEsperadaEmprestimo: 1,
+    };
+    const troca = harness({ pedidos: [pedido(), emprestimo] });
+    await troca.useCase.execute({
+      ...input,
+      itens: [{ alocacaoIbcId: "aloc-1", destino: "TROCA", numPed: "20", classificacaoTroca: "FUTURA" }],
+      retornosSemId: [],
+    });
+    const emprestimoGravado = troca.save.mock.calls[0]?.arguments[0] as SalvarConciliacaoData;
+    assert.equal(emprestimoGravado.marcas[0]?.destino, "TROCA");
+    assert.equal(emprestimoGravado.marcas[0]?.classificacaoTroca, "FUTURA");
+
+    const misto = harness({
+      pedidos: [{ ...pedido(), quantidadeEsperadaVenda: 1, quantidadeEsperadaEmprestimo: 1 }],
+    });
+    await assert.rejects(
+      () => misto.useCase.execute({
+        ...input,
+        itens: [{ alocacaoIbcId: "aloc-1", destino: "TROCA", numPed: "10", classificacaoTroca: "FUTURA" }],
+        retornosSemId: [],
+      }),
+      hasCode("IBC_CONCILIACAO_PEDIDO", 422),
+    );
+    assert.equal(misto.save.mock.callCount(), 0);
   });
 
   it("não grava viagem fechada, IBC de fora, modalidade inválida nem troca já vinculada", async () => {
@@ -292,15 +380,22 @@ describe("SaveConciliacaoViagemUseCase compatibilidade", () => {
   const soda = [comGrupos("10", ["SODA"])];
 
   it("recusa cloro como ficou ou troca em pedido de soda", async () => {
-    for (const destino of ["FICOU", "TROCA"] as const) {
+    const casos = [
+      { destino: "FICOU" as const, pedidos: soda },
+      {
+        destino: "TROCA" as const,
+        pedidos: [{ ...comGrupos("10", ["SODA"]), quantidadeEsperadaVenda: 0, quantidadeEsperadaEmprestimo: 1 }],
+      },
+    ];
+    for (const caso of casos) {
       const { useCase, save } = harness({
-        pedidos: soda,
+        pedidos: caso.pedidos,
         alocacoes: [linha("a1", "NHC00001")],
         ibcs: [container("a1", "NHC00001", "CLORO")],
         grupos: gruposDe(["SODA"]),
       });
       await assert.rejects(
-        () => useCase.execute({ ...input, itens: [{ alocacaoIbcId: "a1", destino, numPed: "10" }], retornosSemId: [] }),
+        () => useCase.execute({ ...input, itens: [{ alocacaoIbcId: "a1", destino: caso.destino, numPed: "10" }], retornosSemId: [] }),
         produtoIncompativel("NHC00001", "CLORO", ["SODA"]),
       );
       assert.equal(save.mock.callCount(), 0);
@@ -339,7 +434,10 @@ describe("SaveConciliacaoViagemUseCase compatibilidade", () => {
     }
 
     const dois = harness({
-      pedidos: [comGrupos("10", ["SODA"]), comGrupos("20", ["ACIDO"], "Gama")],
+      pedidos: [
+        comGrupos("10", ["SODA"]),
+        { ...comGrupos("20", ["ACIDO"], "Gama"), quantidadeEsperadaVenda: 0, quantidadeEsperadaEmprestimo: 1 },
+      ],
       alocacoes: [linha("soda", "HMS00001"), linha("acido", "NHA00001")],
       ibcs: [container("soda", "HMS00001", "SODA"), container("acido", "NHA00001", "ACIDO")],
       grupos: gruposDe(["SODA", "ACIDO"]),
@@ -393,7 +491,7 @@ describe("SaveConciliacaoViagemUseCase compatibilidade", () => {
     assert.equal(recusado.save.mock.callCount(), 0);
 
     const universal = harness({
-      pedidos: sem,
+      pedidos: [{ ...comGrupos("10", ["SEM"]), quantidadeEsperadaVenda: 0, quantidadeEsperadaEmprestimo: 1 }],
       alocacoes: [linha("a1", "NH00001")],
       ibcs: [container("a1", "NH00001", null, true)],
       grupos: gruposDe([]),

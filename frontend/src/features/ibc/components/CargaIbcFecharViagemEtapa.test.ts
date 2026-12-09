@@ -88,26 +88,20 @@ function html(patch: Partial<Props> = {}): string {
   const props: Props = {
     viagem: viagem(),
     grupos: [{ grupoCodigo: "HIPO", sigla: "H", corHex: "#2563EB", grupoDescricao: "Hipoclorito" }],
-    chegaramAMaisLinhas: [
-      { identificador: "HM1", semIdentificador: false },
-      { identificador: "HM2", semIdentificador: false },
-      { identificador: null, semIdentificador: true },
-    ],
     trocaAberta: null,
     aviso: null,
     salvando: false,
     fechada: false,
-    marcados: 2,
-    total: 3,
     podeFechar: false,
     divergencias: [],
     pedindoConfirmacao: false,
     onAlternarDestino: () => undefined,
     onPedirTroca: () => undefined,
+    onMarcarContainerNovo: () => undefined,
     onConfirmarTroca: () => undefined,
     onCancelarTroca: () => undefined,
-    onAdicionarExcedente: () => undefined,
-    onRemoverExcedente: () => undefined,
+    onAumentarChegaramAMais: () => undefined,
+    onDiminuirChegaramAMais: () => undefined,
     onSalvar: () => undefined,
     onFechar: () => undefined,
     onConfirmarFechamento: () => undefined,
@@ -134,7 +128,17 @@ describe("CargaIbcFecharViagemEtapa", () => {
     assert.match(markup, /Viajou e ficou/);
     assert.match(markup, /HMH00002/);
     assert.match(markup, /Chegaram a mais/);
+    assert.doesNotMatch(markup, /Status 01|Status 02|Identificador|Aponte o destino/);
     assert.doesNotMatch(markup, /<select|Retornos sem identificação|Registrar o IBC que entrou|Venda|Empréstimo/);
+  });
+
+  it("não oferece Troca no pedido incluso e mantém Troca no empréstimo", () => {
+    const markup = html();
+    const alpha = markup.slice(markup.indexOf("Pedido 10"));
+    const beta = markup.slice(0, markup.indexOf("Pedido 10"));
+    assert.match(alpha, /Container novo — NH00001/);
+    assert.doesNotMatch(alpha, /Troca —/);
+    assert.match(beta, /Troca — HMH00001/);
   });
 
   it("mantém Fechar viagem desabilitado quando falta destino e habilita quando completo", () => {
@@ -153,6 +157,25 @@ describe("CargaIbcFecharViagemEtapa", () => {
     assert.match(markup, /Este pedido aceita SODA/);
   });
 
+  it("edita Chegaram a mais só com + e − e soma esse total em Retornou no caminhão", () => {
+    const markup = html({
+      viagem: { ...viagem(), chegaramAMais: 5 },
+    });
+    const titulo = markup.slice(markup.indexOf("Retornou no caminhão"), markup.indexOf("Viajou e voltou"));
+    assert.match(titulo, />6</);
+    const ficou = markup.slice(markup.indexOf("Viajou e ficou"), markup.indexOf("Chegaram a mais"));
+    assert.match(ficou, />1</);
+    const extras = markup.slice(markup.indexOf('id="chegaram-a-mais"'), markup.indexOf("Aumentar Chegaram a mais"));
+    assert.match(extras, />5</);
+    assert.match(markup, /aria-label="Aumentar Chegaram a mais"/);
+    assert.match(markup, /aria-label="Diminuir Chegaram a mais"/);
+    assert.doesNotMatch(markup, /Excedente|Remover excedente|Incluir|>HM1</);
+
+    const noZero = html({ viagem: { ...viagem(), chegaramAMais: 0 } });
+    const menos = noZero.match(/<button[^>]*aria-label="Diminuir Chegaram a mais"[^>]*>/)?.[0] ?? "";
+    assert.match(menos, /disabled=""/);
+  });
+
   it("pede confirmação só da divergência e deixa a viagem fechada e Chegaram a mais só para consulta", () => {
     const divergente = html({
       pedindoConfirmacao: true,
@@ -166,11 +189,11 @@ describe("CargaIbcFecharViagemEtapa", () => {
       fechada: true,
       viagem: { ...viagem(), viagemFechadaEm: "2026-11-17T12:00:00.000Z" },
     });
-    assert.match(fechada, /só para consulta/);
-    for (const rotulo of ["Adicionar excedente identificado", "Adicionar excedente sem identificador"]) {
-      const botao = fechada.match(new RegExp(`<button[^>]*aria-label="${rotulo}"[^>]*>`))?.[0] ?? "";
-      assert.match(botao, /disabled=""/);
-    }
+    assert.doesNotMatch(fechada, /só para consulta|Aponte o destino|Excedente|Remover excedente|Incluir/);
+    const aumentar = fechada.match(/<button[^>]*aria-label="Aumentar Chegaram a mais"[^>]*>/)?.[0] ?? "";
+    const diminuir = fechada.match(/<button[^>]*aria-label="Diminuir Chegaram a mais"[^>]*>/)?.[0] ?? "";
+    assert.match(aumentar, /disabled=""/);
+    assert.match(diminuir, /disabled=""/);
     assert.doesNotMatch(fechada, /Salvar andamento|Fechar viagem<\/button>|Confirmar e fechar|Desmarcar/);
   });
 });

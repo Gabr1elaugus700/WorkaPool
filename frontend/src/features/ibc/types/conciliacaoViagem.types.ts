@@ -1,10 +1,5 @@
 export type DestinoConciliacao = "FICOU" | "RETORNOU" | "TROCA";
 export type ClassificacaoTroca = "REALIZADA" | "SEM_IDENTIFICADOR" | "FUTURA";
-export type ChegaramAMaisLinhaDTO = {
-  ibcId?: string | null;
-  identificador: string | null;
-  semIdentificador: boolean;
-};
 export type ModalidadeConciliacao = "VENDA" | "EMPRESTIMO";
 export type PedidoConciliacaoDTO = {
   numPed: string;
@@ -47,7 +42,6 @@ export type ConciliacaoViagemDTO = {
   expedicaoIbcId: string;
   viagemFechadaEm: string | null;
   chegaramAMais: number;
-  chegaramAMaisLinhas?: ChegaramAMaisLinhaDTO[];
   itens: ConciliacaoViagemItemDTO[];
   pedidos: PedidoConciliacaoDTO[];
   clientes: ConciliacaoViagemClienteDTO[];
@@ -61,7 +55,6 @@ export type SalvarConciliacaoInput = {
     identificadorVoltou?: string;
   }>;
   chegaramAMais?: number;
-  chegaramAMaisLinhas?: Array<{ identificador?: string; semIdentificador?: boolean }>;
 };
 export type FecharViagemInput = {
   confirmacoes?: Array<{ numPed: string }>;

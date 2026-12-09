@@ -227,6 +227,40 @@ describe("conciliacaoVolta", () => {
     assert.equal(porCliente.get("Gamma"), null);
   });
 
+  it("não marca troca no incluso e conta o container novo na quantidade, fora da barra de troca", () => {
+    const pedidos = [pedido({ numPed: "10", incluso: true, quantidadeEsperada: 1, gruposCodigo: ["HIPO"] })];
+    const base = [item({ alocacaoIbcId: "h1", identificador: "HMH00001", grupoCodigo: "HIPO" })];
+    const bloqueada = conciliacaoVolta.classificarTroca(base, pedidos, "h1", "10", "FUTURA", "");
+    assert.equal(bloqueada[0]?.destino, null);
+
+    const novo = conciliacaoVolta.classificarTroca(base, pedidos, "h1", "10", "SEM_IDENTIFICADOR", "");
+    assert.equal(novo[0]?.destino, "TROCA");
+    assert.equal(novo[0]?.classificacaoTroca, "SEM_IDENTIFICADOR");
+    assert.equal(novo[0]?.numPed, "10");
+    const visao = conciliacaoVolta.montarVisao({
+      codCar: 383,
+      expedicaoIbcId: "exp-1",
+      viagemFechadaEm: null,
+      chegaramAMais: 0,
+      clientes: [],
+      pedidos,
+      itens: novo,
+    });
+    assert.equal(visao.clientes[0]?.troca, 0);
+    assert.equal(conciliacaoVolta.barras(pedidos, novo)[0]?.quantidadeApontada, 1);
+
+    const emprestimo = conciliacaoVolta.classificarTroca(
+      base,
+      [pedido({ numPed: "10", incluso: false })],
+      "h1",
+      "10",
+      "FUTURA",
+      "",
+    );
+    assert.equal(emprestimo[0]?.destino, "TROCA");
+    assert.equal(emprestimo[0]?.classificacaoTroca, "FUTURA");
+  });
+
   it("interpreta Chegaram a mais vazio como zero e recusa negativo ou decimal", () => {
     assert.deepEqual(conciliacaoVolta.lerChegaramAMais(""), { ok: true, valor: 0 });
     assert.deepEqual(conciliacaoVolta.lerChegaramAMais("   "), { ok: true, valor: 0 });

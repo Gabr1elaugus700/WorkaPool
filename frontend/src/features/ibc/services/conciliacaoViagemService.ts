@@ -54,4 +54,18 @@ export const conciliacaoViagemService = {
       },
       "Não foi possível fechar a viagem.",
     ),
+
+  reabrir: (codCar: number): Promise<{ codCar: number; expedicaoIbcId: string }> =>
+    jsonOuConflito(
+      `/api/ibc/expedicoes/${encodeURIComponent(String(codCar))}/reabrir-viagem`,
+      { method: "POST", body: JSON.stringify({}) },
+      "Não foi possível reabrir a viagem.",
+    ),
+
+  cancelarInspecaoEntrada: (codCar: number): Promise<{ codCar: number; expedicaoIbcId: string }> =>
+    jsonOuConflito(
+      `/api/ibc/expedicoes/${encodeURIComponent(String(codCar))}/cancelar-inspecao-entrada`,
+      { method: "POST", body: JSON.stringify({ confirmado: true }) },
+      "Não foi possível cancelar a inspeção e a entrada.",
+    ),
 };

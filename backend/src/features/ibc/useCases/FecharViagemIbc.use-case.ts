@@ -49,11 +49,15 @@ export class FecharViagemIbcUseCase {
       this.conciliacoes.listMarcas(expedicao.id),
     ]);
     const now = this.now();
-    const chegaramAMais = await this.conciliacoes.listChegaramAMais(expedicao.id);
-    const idsNoCiclo = [
-      ...marcas.flatMap((marca) => (marca.ibcVoltouId ? [marca.ibcVoltouId] : [])),
-      ...chegaramAMais.flatMap((linha) => (linha.ibcId ? [linha.ibcId] : [])),
-    ];
+    if (!Number.isInteger(expedicao.chegaramAMais) || expedicao.chegaramAMais < 0) {
+      throw new AppError({
+        message: "Chegaram a mais é um inteiro maior ou igual a zero",
+        statusCode: 422,
+        code: "IBC_CHEGARAM_A_MAIS_INVALIDO",
+        details: { codCar: input.codCar, chegaramAMais: expedicao.chegaramAMais },
+      });
+    }
+    const idsNoCiclo = marcas.flatMap((marca) => (marca.ibcVoltouId ? [marca.ibcVoltouId] : []));
     const ibcsNoCiclo = idsNoCiclo.length > 0 ? await this.conciliacoes.listIbcsNoCiclo(idsNoCiclo) : [];
     const plano = planejarFechamentoViagem({
       now,
@@ -62,7 +66,6 @@ export class FecharViagemIbcUseCase {
       marcas,
       confirmacoes: input.confirmacoes,
       ibcsNoCiclo,
-      chegaramAMais,
       expedicaoIbcId: expedicao.id,
       codCar: carga.codCar,
     });
@@ -101,6 +104,7 @@ export class FecharViagemIbcUseCase {
         ficaram: plano.ficaram,
         stages: plano.stages,
         abatimentos: plano.abatimentos,
+        chegaramAMais: expedicao.chegaramAMais,
       },
       async (tx) => {
         for (const entrada of plano.entradas) {

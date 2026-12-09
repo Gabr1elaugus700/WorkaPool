@@ -85,9 +85,16 @@ function montarVisao(viagem: ConciliacaoViagemDTO, gruposPaleta: readonly PlacaG
     .sort((a, b) => compareOrdemEntrega(a.pedidos[0], b.pedidos[0]))
     .map(({ chaveCliente, pedidos }) => {
       const nums = new Set(pedidos.map((p) => p.numPed));
+      const inclusos = new Set(pedidos.filter((p) => p.incluso).map((p) => p.numPed));
       const noCliente = (d: "FICOU" | "TROCA") => viagem.itens.filter((i) => i.destino === d && i.numPed != null && nums.has(i.numPed)).length;
+      const troca = viagem.itens.filter((i) => (
+        i.destino === "TROCA"
+        && i.numPed != null
+        && nums.has(i.numPed)
+        && !(i.classificacaoTroca === "SEM_IDENTIFICADOR" && inclusos.has(i.numPed))
+      )).length;
       return {
-        chaveCliente, codCli: pedidos[0].codCli, cliente: pedidos[0].cliente, ficou: noCliente("FICOU"), troca: noCliente("TROCA"),
+        chaveCliente, codCli: pedidos[0].codCli, cliente: pedidos[0].cliente, ficou: noCliente("FICOU"), troca,
         subBlocos: pedidos.map((p) => ({
           numPed: p.numPed, incluso: p.incluso, quantidadeEsperada: p.quantidadeEsperada, vendedor: p.vendedor,
           secoes: agruparPorSecao(viagem.itens.filter((i) => (apontaPedido(i) && i.numPed === p.numPed) || (!fechada && !temDestino(i) && ehCompativel(i, p.gruposCodigo))), gruposPaleta),
@@ -124,6 +131,7 @@ function classificarTroca(
         identificadorVoltou: null,
       };
     }
+    if (pedido?.incluso && classificacao !== "SEM_IDENTIFICADOR") return item;
     return {
       ...item,
       destino: "TROCA",

@@ -79,7 +79,7 @@ test("IBC Routes - autenticação e autorização", async (t) => {
     },
   );
 
-  for (const role of ["USER", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const) {
+  for (const role of ["USER", "VENDAS", "LOGISTICA"] as const) {
     await t.test(
       `GET /expedicoes/em-viagem com role ${role} deve retornar 403`,
       async () => {
@@ -439,6 +439,39 @@ test("IBC Routes - autenticação e autorização", async (t) => {
         });
       assert.strictEqual(response.status, 403, role);
     }
+  });
+
+  await t.test("POST reabrir-viagem encaminha LOGISTICA ao use case com IBC_VIAGEM_REABERTURA_FORBIDDEN", async () => {
+    const response = await request(app)
+      .post("/api/ibc/expedicoes/202/reabrir-viagem")
+      .set("Authorization", `Bearer ${createToken("LOGISTICA")}`)
+      .send({});
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(response.body.code, "IBC_VIAGEM_REABERTURA_FORBIDDEN");
+  });
+
+  await t.test("POST cancelar-inspecao-entrada exige confirmação e recusa ALMOX antes de gravar", async () => {
+    const path = "/api/ibc/expedicoes/202/cancelar-inspecao-entrada";
+    const anonimo = await request(app).post(path).send({ confirmado: true });
+    assert.strictEqual(anonimo.status, 401);
+
+    const admin = createToken("ADMIN");
+    const semFlag = await request(app).post(path).set("Authorization", `Bearer ${admin}`).send({});
+    const falso = await request(app)
+      .post(path)
+      .set("Authorization", `Bearer ${admin}`)
+      .send({ confirmado: false });
+    assert.strictEqual(semFlag.status, 400);
+    assert.strictEqual(semFlag.body.code, "IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO");
+    assert.strictEqual(falso.status, 400);
+    assert.strictEqual(falso.body.code, "IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO");
+
+    const almox = await request(app)
+      .post(path)
+      .set("Authorization", `Bearer ${createToken("ALMOX")}`)
+      .send({ confirmado: true });
+    assert.strictEqual(almox.status, 403);
+    assert.strictEqual(almox.body.code, "IBC_CANCELAR_INSPECAO_ENTRADA_FORBIDDEN");
   });
 
   await t.test("PUT conciliação e POST fechar-viagem: 401 sem token, 403 para LOGISTICA, 400 com corpo inválido", async () => {

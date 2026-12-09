@@ -11,6 +11,7 @@ import { IbcController } from "../controllers/IbcController";
 import { IbcChecklistController } from "../controllers/IbcChecklistController";
 import { IbcInspecaoController } from "../controllers/IbcInspecaoController";
 import { IbcEntradaPatioController } from "../controllers/IbcEntradaPatioController";
+import { IbcChegaramAMaisController } from "../controllers/IbcChegaramAMaisController";
 import { IbcConciliacaoController } from "../controllers/IbcConciliacaoController";
 import { createIbcAvisoRoutes } from "./IbcAvisoRoute";
 import { createIbcConciliacaoErpRoutes } from "./IbcConciliacaoErpRoute";
@@ -29,6 +30,9 @@ const ibcReadRoles: Role[] = [
 
 /** Mutações de preparação/expedição: somente ADMIN + ALMOX (LOGISTICA → 403). */
 const ibcWriteRoles: Role[] = [Role.ADMIN, Role.ALMOX];
+
+/** Colunas Em viagem e Entrada no pátio. A lista solta de entradas continua em writeAuth. */
+const ibcQuadroRoles: Role[] = [Role.ADMIN, Role.ALMOX, Role.GERENTE_DPTO];
 
 const readAuth = [authMiddleware, requireRoles(ibcReadRoles)];
 const writeAuth = [authMiddleware, requireRoles(ibcWriteRoles)];
@@ -97,6 +101,14 @@ router.use("/avisos", createIbcAvisoRoutes());
 
 router.get("/entradas-patio", writeAuth, IbcEntradaPatioController.listar);
 
+// WOR-86
+router.get("/chegaram-a-mais/aberturas", writeAuth, IbcChegaramAMaisController.listarAberturas);
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/abertura",
+  writeAuth,
+  IbcChegaramAMaisController.apontarAbertura,
+);
+
 router.use("/conciliacao-erp", createIbcConciliacaoErpRoutes());
 
 router.use("/emprestimos-atrasados", createIbcEmprestimoAtrasadoRoutes());
@@ -123,6 +135,13 @@ router.delete("/:id/checklists/:checklistModeloId", writeAuth, IbcChecklistContr
 
 router.get("/:id/inspecoes", readAuth, IbcInspecaoController.listar);
 router.post("/:id/inspecoes", writeAuth, IbcInspecaoController.registrar);
+
+// WOR-88
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/cadastro",
+  writeAuth,
+  IbcEntradaPatioController.cadastrarChegaramAMais,
+);
 
 router.post("/:id/entrada-patio", writeAuth, IbcEntradaPatioController.abrir);
 router.post("/:id/entrada-patio/concluir", writeAuth, IbcEntradaPatioController.concluir);
@@ -194,14 +213,14 @@ router.delete(
 router.get(
   "/expedicoes/em-viagem",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasEmViagem,
 );
 
 router.get(
   "/expedicoes/aguardando-entrada",
   authMiddleware,
-  requireRoles(ibcWriteRoles),
+  requireRoles(ibcQuadroRoles),
   IbcController.listCargasAguardandoEntrada,
 );
 
@@ -239,11 +258,36 @@ router.post(
   IbcConciliacaoController.cadastrarStage,
 );
 
+// WOR-87
+router.get(
+  "/chegaram-a-mais/vendas",
+  writeAuth,
+  IbcChegaramAMaisController.buscarVendas,
+);
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/venda",
+  writeAuth,
+  IbcChegaramAMaisController.apontarVenda,
+);
+
 router.post(
   "/expedicoes/:codCar/fechar-viagem",
   authMiddleware,
   requireRoles(ibcWriteRoles),
   IbcConciliacaoController.fecharViagem,
+);
+
+router.post(
+  "/expedicoes/:codCar/reabrir-viagem",
+  authMiddleware,
+  IbcConciliacaoController.reabrirViagem,
+);
+
+// WOR-89
+router.post(
+  "/expedicoes/:codCar/cancelar-inspecao-entrada",
+  authMiddleware,
+  IbcConciliacaoController.cancelarInspecaoEntrada,
 );
 
 router.post(
