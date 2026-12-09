@@ -57,7 +57,11 @@ type EstadoReabertura = {
   marcas: MarcaConciliacaoSalva[];
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
-  entradasChegaramAMais: { id: string; resolucao?: "ABERTURA" | "VENDA" | "CADASTRO_NOVO" | null }[];
+  entradasChegaramAMais: {
+    id: string;
+    ibcId?: string | null;
+    resolucao?: "ABERTURA" | "VENDA" | "CADASTRO_NOVO" | null;
+  }[];
   stages: StageParaReabrir[];
   entradas: EntradaParaReabrir[];
   inspecoes: InspecaoViva[];
@@ -570,7 +574,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     const estado = estadoFechado();
     estado.entradasChegaramAMais = [
       { id: "card-aberto", resolucao: null },
-      { id: "card-novo", resolucao: "CADASTRO_NOVO" },
+      { id: "card-novo", resolucao: "CADASTRO_NOVO", ibcId: "ibc-novo" },
     ];
     const { reabrirViagem, run } = montar(estado);
 
@@ -584,17 +588,29 @@ describe("ReabrirViagemIbcUseCase", () => {
     );
   });
 
-  it("apaga só o card de Chegaram a mais que ainda não tem resolução", async () => {
+  it("tira só o card sem resolução e mantém o crédito da venda já apontada", async () => {
     const estado = estadoFechado();
+    estado.chegaramAMais = 2;
     estado.entradasChegaramAMais = [
-      { id: "card-aberto", resolucao: null },
-      { id: "card-venda", resolucao: "VENDA" },
+      { id: "card-aberto", resolucao: null, ibcId: null },
+      { id: "card-venda", resolucao: "VENDA", ibcId: "ibc-venda" },
+    ];
+    estado.containers = [container("ibc-venda", null, {
+      custodia: "ENTRADA",
+      motivoBaixa: null,
+    })];
+    estado.saldos = [
+      saldo("credito-venda", "CREDITO_CONTAINER", "ibc-venda", "exp-1", NOW),
     ];
     const { run } = montar(estado);
 
     await run();
 
     assert.deepEqual(estado.entradasChegaramAMais.map((card) => card.id), ["card-venda"]);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-venda"]);
+    assert.equal(estado.containers[0]?.custodia, "ENTRADA");
+    assert.equal(estado.containers[0]?.motivoBaixa, null);
+    assert.equal(estado.chegaramAMais, 2);
     assert.equal(estado.viagemFechadaEm, null);
   });
 

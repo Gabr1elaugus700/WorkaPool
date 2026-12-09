@@ -12,6 +12,7 @@ import { IbcChecklistController } from "../controllers/IbcChecklistController";
 import { IbcInspecaoController } from "../controllers/IbcInspecaoController";
 import { IbcEntradaPatioController } from "../controllers/IbcEntradaPatioController";
 import { IbcConciliacaoController } from "../controllers/IbcConciliacaoController";
+import { IbcChegaramAMaisController } from "../controllers/IbcChegaramAMaisController";
 import { createIbcAvisoRoutes } from "./IbcAvisoRoute";
 import { createIbcConciliacaoErpRoutes } from "./IbcConciliacaoErpRoute";
 import { createIbcEmprestimoAtrasadoRoutes } from "./IbcEmprestimoAtrasadoRoute";
@@ -247,6 +248,18 @@ router.post(
   "/stages-troca/:stageId/cadastro",
   writeAuth,
   IbcConciliacaoController.cadastrarStage,
+);
+
+// WOR-87
+router.get(
+  "/chegaram-a-mais/vendas",
+  writeAuth,
+  IbcChegaramAMaisController.buscarVendas,
+);
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/venda",
+  writeAuth,
+  IbcChegaramAMaisController.apontarVenda,
 );
 
 router.post(

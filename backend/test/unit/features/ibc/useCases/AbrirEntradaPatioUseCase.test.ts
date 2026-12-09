@@ -169,6 +169,25 @@ describe("AbrirEntradaPatioUseCase", () => {
     await assert.rejects(() => useCase.execute(input({ origem: "TROCA" })), hasCode("IBC_ENTRADA_NAO_E_TROCA", 422));
   });
 
+  it("abre Chegaram a mais de uma venda no cliente sem tratar como Troca", async () => {
+    const { useCase } = setup({
+      ibc: { ...ibcBase, custodia: "CLIENTE", aquisicao: "COMPRA", tipoCadastro: "NOVO" },
+    });
+    const entrada = await useCase.execute(input({ origem: "CHEGARAM_A_MAIS", aceitarCustodiaCliente: true }));
+    assert.equal(entrada.origem, "CHEGARAM_A_MAIS");
+    assert.equal(entrada.custodia, "ENTRADA");
+  });
+
+  it("não classifica Chegaram a mais fora do cliente como Troca", async () => {
+    const { useCase } = setup({
+      ibc: { ...ibcBase, custodia: "PATIO", aquisicao: "COMPRA", tipoCadastro: "NOVO" },
+    });
+    await assert.rejects(
+      () => useCase.execute(input({ origem: "CHEGARAM_A_MAIS", aceitarCustodiaCliente: true })),
+      hasCode("IBC_ENTRADA_CUSTODIA_INVALIDA", 409),
+    );
+  });
+
   it("recusa Troca que não está no pátio", async () => {
     const { useCase } = setup({
       ibc: { ...ibcBase, custodia: "EM_VIAGEM", aquisicao: "TROCA" },

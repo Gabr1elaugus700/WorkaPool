@@ -1,6 +1,7 @@
-import { useIbcProdutoConfig } from "../hooks/useIbcProdutoConfig";
 import { useCadastrarIbcChegaramAMais } from "../hooks/useCadastrarIbcChegaramAMais";
+import { useIbcProdutoConfig } from "../hooks/useIbcProdutoConfig";
 import { ibcPlacaCadastro } from "../utils/ibcPlacaCadastro";
+import ApontarVendaChegaramAMais from "./ApontarVendaChegaramAMais";
 import CadastroIbcChegaramAMais from "./CadastroIbcChegaramAMais";
 import IbcStationCard from "./IbcStationCard";
 
@@ -8,9 +9,15 @@ type Props = {
   cardId: string;
   codCar: number;
   ordem: number;
+  podeApontar?: boolean;
 };
 
-export default function ChegaramAMaisEntradaCard({ cardId, codCar, ordem }: Props) {
+export default function ChegaramAMaisEntradaCard({
+  cardId,
+  codCar,
+  ordem,
+  podeApontar = false,
+}: Props) {
   const configQuery = useIbcProdutoConfig(true);
   const cadastrar = useCadastrarIbcChegaramAMais(cardId);
   const grupos = ibcPlacaCadastro.grupos(configQuery.query.data);
@@ -24,6 +31,7 @@ export default function ChegaramAMaisEntradaCard({ cardId, codCar, ordem }: Prop
     >
       <p className="text-sm text-muted-foreground">Sem identificador.</p>
       <span className="sr-only">Card {ordem + 1}</span>
+      {podeApontar ? <ApontarVendaChegaramAMais cardId={cardId} /> : null}
       <CadastroIbcChegaramAMais
         idPrefix={cardId}
         grupos={grupos}
