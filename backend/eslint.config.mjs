@@ -32,4 +32,45 @@ export default tseslint.config(
       "@typescript-eslint/no-explicit-any": "error",
     },
   },
+  {
+    files: ["src/features/**/controllers/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@prisma/client",
+              importNames: ["PrismaClient"],
+              allowTypeImports: false,
+              message:
+                "Controller de feature não importa PrismaClient. A persistência fica no repositório.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      "src/features/**/useCases/**/*.ts",
+      "src/features/**/services/**/*.ts",
+      "src/features/**/repositories/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "express",
+              allowTypeImports: false,
+              message:
+                "Use case, service e repositório de feature não importam express.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );
