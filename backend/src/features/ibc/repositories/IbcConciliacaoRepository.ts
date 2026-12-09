@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { IbcMotivoInaptidao, Prisma, PrismaClient } from "@prisma/client";
 import type { EntradaPatioOrigem } from "../types/IbcEntradaPatio.types";
+import type { ResolucaoCardChegaramAMais } from "../types/resolucaoChegaramAMais";
 import type { NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 import type {
   ApontarVendaComando,
   CardChegaramAMaisParaApontar,
   IbcParaApontarVenda,
+  ResultadoClaimVenda,
 } from "../useCases/ApontarVendaChegaramAMais.use-case";
 import type { VendaChegaramAMaisListaItem } from "../useCases/ListVendasChegaramAMais.use-case";
 import prismaInstance from "../../../config/prisma";
@@ -62,7 +64,7 @@ export type StageTrocaPendente = {
   origem: "TROCA" | "CHEGARAM_A_MAIS";
 };
 
-export type ResolucaoCardChegaramAMais = "ABERTURA" | "VENDA" | "CADASTRO_NOVO";
+export type { ResolucaoCardChegaramAMais } from "../types/resolucaoChegaramAMais";
 
 /** Card anônimo lido para o cadastro sem origem. */
 export type CardChegaramAMaisParaCadastro = {
@@ -169,7 +171,7 @@ export interface IIbcConciliacaoRepository {
   ): Promise<void>;
   carregarParaReabrir(expedicaoId: string): Promise<FotoParaReabrirViagem>;
   reabrirViagem(cmd: ReabrirViagemComando): Promise<void>;
-  cancelarInspecaoEntrada(cmd: CancelarInspecaoEntradaComando): Promise<void>;
+  cancelarInspecaoEntrada(cmd: CancelarInspecaoEntradaComando): Promise<"aberta" | "cancelada">;
 }
 
 export type FecharViagemComando = {
@@ -783,9 +785,21 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
     const extrasIbc = extraIds.length === 0
       ? []
       : await this.prisma.ibc.findMany({ where: { id: { in: extraIds } }, select: ibcParaReabrirSelect });
+    const aberturaIds = expedicao.entradasChegaramAMais.flatMap((card) => (
+      card.resolucao === "ABERTURA" && card.ibcId ? [card.ibcId] : []
+    ));
     const alocacoesEncerradas = expedicao.viagemFechadaEm && extraIds.length > 0
       ? await this.prisma.alocacaoIbc.findMany({
-        where: { ibcId: { in: extraIds }, encerradaEm: expedicao.viagemFechadaEm },
+        where: {
+          ibcId: { in: extraIds },
+          OR: [
+            { encerradaEm: expedicao.viagemFechadaEm },
+            ...(aberturaIds.length > 0
+              ? [{ ibcId: { in: aberturaIds }, encerradaEm: { gt: expedicao.viagemFechadaEm } }]
+              : []),
+          ],
+        },
+        orderBy: { encerradaEm: "desc" },
         select: { id: true, ibcId: true },
       })
       : [];
@@ -820,7 +834,10 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       where: { eventType: "ViagemIbcFechada", aggregateType: "ExpedicaoIbc", aggregateId: expedicaoId },
       select: { id: true, publishedAt: true },
     });
-    const encerradaPorIbc = new Map(alocacoesEncerradas.map((row) => [row.ibcId, row.id]));
+    const encerradaPorIbc = new Map<string, string>();
+    for (const row of alocacoesEncerradas) {
+      if (!encerradaPorIbc.has(row.ibcId)) encerradaPorIbc.set(row.ibcId, row.id);
+    }
     return {
       marcas: expedicao.conciliacoes.map((row) => ({
         alocacaoIbcId: row.alocacaoIbcId,
@@ -893,7 +910,14 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       }
       if (cardIds.length > 0) {
         await tx.entradaChegaramAMais.deleteMany({
-          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId, resolucao: null },
+          where: {
+            id: { in: cardIds },
+            expedicaoIbcId: cmd.expedicaoId,
+            OR: [
+              { resolucao: null },
+              { resolucao: { in: ["ABERTURA", "VENDA"] } },
+            ],
+          },
         });
       }
       if (stageIds.length > 0) {
@@ -944,23 +968,16 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
     });
   }
 
-  async cancelarInspecaoEntrada(cmd: CancelarInspecaoEntradaComando): Promise<void> {
+  async cancelarInspecaoEntrada(cmd: CancelarInspecaoEntradaComando): Promise<"aberta" | "cancelada"> {
     const entradaIds = [...cmd.entradaIds];
     const ibcIds = [...cmd.ibcIdsDevolverEntrada];
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT "id" FROM "ExpedicaoIbc"
         WHERE "id" = ${cmd.expedicaoId} AND "viagemFechadaEm" IS NOT NULL
         FOR UPDATE
       `;
-      if (locked.length !== 1) {
-        throw new AppError({
-          message: "A viagem não está fechada",
-          statusCode: 409,
-          code: "IBC_VIAGEM_NAO_FECHADA",
-          details: { expedicaoId: cmd.expedicaoId },
-        });
-      }
+      if (locked.length !== 1) return "aberta";
       if (entradaIds.length > 0) {
         await tx.entradaChegaramAMais.updateMany({
           where: { expedicaoIbcId: cmd.expedicaoId, entradaPatioIbcId: { in: entradaIds } },
@@ -975,6 +992,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
           data: { custodia: "ENTRADA" },
         });
       }
+      return "cancelada";
     });
   }
 
@@ -1193,87 +1211,59 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
   async apontarVenda(
     cmd: ApontarVendaComando,
     abrirEntrada: (tx: Prisma.TransactionClient) => Promise<{ id: string }>,
-  ): Promise<{ entradaPatioIbcId: string }> {
-    return this.prisma.$transaction(async (tx) => {
-      const card = await tx.entradaChegaramAMais.findUnique({ where: { id: cmd.cardId } });
-      if (!card) {
-        throw new AppError({
-          message: "Card de Chegaram a mais não encontrado",
-          statusCode: 404,
-          code: "IBC_CHEGARAM_A_MAIS_NAO_ENCONTRADO",
-          details: { cardId: cmd.cardId },
+  ): Promise<ResultadoClaimVenda> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const card = await tx.entradaChegaramAMais.findUnique({ where: { id: cmd.cardId } });
+        if (!card) return "ausente";
+        if (card.resolucao != null || card.ibcId != null) return "resolvido";
+        const ocupado = await tx.entradaChegaramAMais.findFirst({
+          where: { ibcId: cmd.ibcId },
+          select: { id: true },
         });
-      }
-      if (card.resolucao != null || card.ibcId != null) {
-        throw new AppError({
-          message: "Este card já tem origem",
-          statusCode: 409,
-          code: "IBC_CHEGARAM_A_MAIS_JA_RESOLVIDO",
-          details: { cardId: card.id },
+        if (ocupado) return "ocupado";
+        const baixa = await tx.ibc.updateMany({
+          where: { id: cmd.ibcId, motivoBaixa: "VENDA", baixadoEm: null },
+          data: { motivoBaixa: null, baixaViagemEm: null },
         });
-      }
-      const ocupado = await tx.entradaChegaramAMais.findFirst({
-        where: { ibcId: cmd.ibcId },
-        select: { id: true },
-      });
-      if (ocupado) {
-        throw new AppError({
-          message: "Este container já está em outro card de Chegaram a mais",
-          statusCode: 409,
-          code: "IBC_CHEGARAM_A_MAIS_IBC_OCUPADO",
-          details: { ibcId: cmd.ibcId },
-        });
-      }
-      const baixa = await tx.ibc.updateMany({
-        where: { id: cmd.ibcId, motivoBaixa: "VENDA", baixadoEm: null },
-        data: { motivoBaixa: null, baixaViagemEm: null },
-      });
-      if (baixa.count !== 1) {
-        throw new AppError({
-          message: "Este identificador não é uma abertura nem uma venda",
-          statusCode: 422,
-          code: "IBC_CHEGARAM_A_MAIS_ORIGEM_INVALIDA",
-          details: { ibcId: cmd.ibcId },
-        });
-      }
-      if (cmd.alocacaoAbertaId) {
-        await tx.alocacaoIbc.update({
-          where: { id: cmd.alocacaoAbertaId },
-          data: { encerradaEm: cmd.now },
-        });
-      }
-      const entrada = await abrirEntrada(tx);
-      try {
-        await tx.ibcSaldoLancamento.create({ data: cmd.credito });
-        const claimed = await tx.entradaChegaramAMais.updateMany({
-          where: { id: cmd.cardId, resolucao: null, ibcId: null },
-          data: {
-            resolucao: "VENDA",
-            ibcId: cmd.ibcId,
-            entradaPatioIbcId: entrada.id,
-          },
-        });
-        if (claimed.count !== 1) {
-          throw new AppError({
-            message: "Este card já tem origem",
-            statusCode: 409,
-            code: "IBC_CHEGARAM_A_MAIS_JA_RESOLVIDO",
-            details: { cardId: cmd.cardId },
+        if (baixa.count !== 1) return "origem_invalida";
+        if (cmd.alocacaoAbertaId) {
+          await tx.alocacaoIbc.update({
+            where: { id: cmd.alocacaoAbertaId },
+            data: { encerradaEm: cmd.now },
           });
         }
-      } catch (err: unknown) {
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-          throw new AppError({
-            message: "Este container já está em outro card de Chegaram a mais",
-            statusCode: 409,
-            code: "IBC_CHEGARAM_A_MAIS_IBC_OCUPADO",
-            details: { ibcId: cmd.ibcId },
+        const entrada = await abrirEntrada(tx);
+        try {
+          await tx.ibcSaldoLancamento.create({ data: cmd.credito });
+          const claimed = await tx.entradaChegaramAMais.updateMany({
+            where: { id: cmd.cardId, resolucao: null, ibcId: null },
+            data: {
+              resolucao: "VENDA",
+              ibcId: cmd.ibcId,
+              entradaPatioIbcId: entrada.id,
+            },
           });
+          if (claimed.count !== 1) throw new ClaimVendaRecusada("resolvido");
+        } catch (err: unknown) {
+          if (err instanceof ClaimVendaRecusada) throw err;
+          if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+            throw new ClaimVendaRecusada("ocupado");
+          }
+          throw err;
         }
-        throw err;
-      }
-      return { entradaPatioIbcId: entrada.id };
-    });
+        return { entradaPatioIbcId: entrada.id };
+      });
+    } catch (err: unknown) {
+      if (err instanceof ClaimVendaRecusada) return err.codigo;
+      throw err;
+    }
+  }
+}
+
+class ClaimVendaRecusada extends Error {
+  constructor(readonly codigo: "resolvido" | "ocupado") {
+    super(codigo);
   }
 }
 

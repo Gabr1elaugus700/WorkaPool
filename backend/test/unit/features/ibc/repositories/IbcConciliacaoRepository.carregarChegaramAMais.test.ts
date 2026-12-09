@@ -54,4 +54,50 @@ describe("IbcConciliacaoRepository.carregarParaReabrir Chegaram a mais", () => {
     assert.equal(foto.entradasChegaramAMais[0]?.entradaPatioIbcId, "ent-1");
     assert.equal(foto.chegaramAMais, 1);
   });
+
+  it("traz a alocação que o ponto de Abertura encerrou depois do fechamento", async () => {
+    const fechada = new Date("2026-12-01T18:40:00.000Z");
+    const prisma = {
+      expedicaoIbc: {
+        findUnique: async () => ({
+          viagemFechadaEm: fechada,
+          chegaramAMais: 1,
+          conciliacoes: [],
+          chegaramAMaisLinhas: [],
+          entradasChegaramAMais: [{
+            id: "card-1",
+            ibcId: "ibc-1",
+            resolucao: "ABERTURA",
+            entradaPatioIbcId: "ent-1",
+          }],
+          trocaStages: [],
+          avisosRepresentante: [],
+        }),
+      },
+      ibc: {
+        findMany: async () => [{
+          id: "ibc-1",
+          dataLimite: null,
+          motivoInaptidao: null,
+          custodia: "ENTRADA",
+          motivoBaixa: null,
+          trocaEntradaId: null,
+        }],
+      },
+      alocacaoIbc: {
+        findMany: async (args: { where?: { OR?: unknown[] } }) => {
+          const pedidos = args.where?.OR ?? [];
+          const pedeADoPonto = JSON.stringify(pedidos).includes("gt");
+          return pedeADoPonto ? [{ id: "aloc-ponto", ibcId: "ibc-1" }] : [];
+        },
+      },
+      entradaPatioIbc: { findMany: async () => [] },
+      ibcInspecao: { findMany: async () => [] },
+      ibcSaldoLancamento: { findMany: async () => [] },
+      outboxEvent: { findMany: async () => [] },
+    };
+    const foto = await new IbcConciliacaoRepository(prisma as unknown as PrismaClient).carregarParaReabrir("exp-1");
+
+    assert.equal(foto.containers[0]?.alocacaoEncerradaId, "aloc-ponto");
+  });
 });

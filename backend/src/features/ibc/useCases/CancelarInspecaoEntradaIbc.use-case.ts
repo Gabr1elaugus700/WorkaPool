@@ -46,11 +46,19 @@ export class CancelarInspecaoEntradaIbcUseCase {
     }
     const foto = await this.conciliacoes.carregarParaReabrir(expedicao.id);
     const entradas = entradasDesteFechamento(foto, expedicao.viagemFechadaEm);
-    await this.conciliacoes.cancelarInspecaoEntrada({
+    const gravado = await this.conciliacoes.cancelarInspecaoEntrada({
       expedicaoId: expedicao.id,
       entradaIds: entradas.map((entrada) => entrada.id),
       ibcIdsDevolverEntrada: ibcsParaDevolverAEntrada(foto, entradas),
     });
+    if (gravado === "aberta") {
+      throw new AppError({
+        message: "A viagem não está fechada",
+        statusCode: 409,
+        code: "IBC_VIAGEM_NAO_FECHADA",
+        details: { codCar: input.codCar },
+      });
+    }
     return { codCar: carga.codCar, expedicaoIbcId: expedicao.id };
   }
 }
@@ -61,7 +69,7 @@ function ibcsParaDevolverAEntrada(
 ): string[] {
   const ids: string[] = [];
   for (const entrada of entradas) {
-    if (entrada.origem === "CHEGARAM_A_MAIS" || entrada.status !== "CONCLUIDA") continue;
+    if (entrada.status !== "CONCLUIDA") continue;
     const container = foto.containers.find((item) => item.ibcId === entrada.ibcId);
     if (container?.custodia === "PATIO") ids.push(entrada.ibcId);
   }

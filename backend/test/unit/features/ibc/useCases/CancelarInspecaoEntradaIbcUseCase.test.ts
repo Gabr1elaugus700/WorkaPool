@@ -167,7 +167,7 @@ describe("CancelarInspecaoEntradaIbcUseCase", () => {
     assert.deepEqual(estado.marcas, marcasAntes);
   });
 
-  it("desfaz a entrada do card sem reabrir, sem apagar crédito e sem mexer na custódia", async () => {
+  it("devolve o Chegaram a mais concluído para a Entrada, como Retornou, sem tratar como Troca", async () => {
     const estado = estadoRetornouConcluido();
     estado.chegaramAMais = 2;
     estado.entradas = [{
@@ -206,8 +206,9 @@ describe("CancelarInspecaoEntradaIbcUseCase", () => {
     assert.equal(estado.chegaramAMais, 2);
     assert.deepEqual(estado.entradas, []);
     assert.deepEqual(estado.inspecoes, []);
-    assert.equal(estado.containers[0]?.custodia, "PATIO");
+    assert.equal(estado.containers[0]?.custodia, "ENTRADA");
     assert.equal(estado.containers[0]?.motivoBaixa, "VENDA");
+    assert.equal(estado.containers[0]?.trocaEntradaId, null);
     assert.equal(estado.entradasChegaramAMais[0]?.resolucao, "VENDA");
     assert.equal(estado.entradasChegaramAMais[0]?.entradaPatioIbcId, null);
     assert.deepEqual(estado.saldos.map((saldo) => saldo.id), ["credito-retorno", "credito-container"]);

@@ -152,7 +152,7 @@ export const conciliacaoViagemContracts: RouteContract[] = [
     security: bearer,
     summary: "Cancela a inspeção e a entrada deste fechamento",
     description:
-      "ADMIN e GERENTE_DPTO. O corpo exige confirmado: true. Desfaz a inspeção e a entrada deste fechamento, inclusive a entrada CHEGARAM_A_MAIS ligada ao card, para a reabertura voltar a ser possível. Não limpa viagemFechadaEm, não devolve a carga para Em viagem e não restaura a quantidade. ALMOX recebe 403 IBC_CANCELAR_INSPECAO_ENTRADA_FORBIDDEN. Confirmação ausente ou falsa é 400 IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO, antes de gravar.",
+      "ADMIN e GERENTE_DPTO. O corpo exige confirmado: true. Desfaz a inspeção e a entrada deste fechamento, inclusive a entrada CHEGARAM_A_MAIS ligada ao card, para a reabertura voltar a ser possível. Chegaram a mais já concluído volta para Entrada, como Retornou, e não é tratado como Troca. Não limpa viagemFechadaEm, não devolve a carga para Em viagem e não restaura a quantidade. ALMOX recebe 403 IBC_CANCELAR_INSPECAO_ENTRADA_FORBIDDEN. Confirmação ausente ou falsa é 400 IBC_CANCELAR_INSPECAO_ENTRADA_CONFIRMACAO, antes de gravar.",
     validationSchema: IbcConciliacaoHttpSchemas.cancelarInspecaoEntrada,
     request: { params: codCarParams, body: IbcConciliacaoHttpSchemas.cancelarInspecaoEntrada },
     responses: {

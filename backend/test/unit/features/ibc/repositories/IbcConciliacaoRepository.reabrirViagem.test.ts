@@ -4,12 +4,12 @@ import { PrismaClient } from "@prisma/client";
 import { IbcConciliacaoRepository } from "../../../../../src/features/ibc/repositories/IbcConciliacaoRepository";
 
 describe("IbcConciliacaoRepository.reabrirViagem", () => {
-  it("apaga card de Chegaram a mais só quando a resolução ainda é nula", async () => {
-    const deletes: Array<{ where: { id: { in: string[] }; expedicaoIbcId: string; resolucao: null } }> = [];
+  it("apaga card de Chegaram a mais sem resolução e o ponto desfeito, sem apagar cadastro novo", async () => {
+    const deletes: Array<{ where: { id: { in: string[] }; expedicaoIbcId: string; OR: unknown[] } }> = [];
     const tx = {
       expedicaoIbc: { updateMany: async () => ({ count: 1 }) },
       entradaChegaramAMais: {
-        deleteMany: async (args: { where: { id: { in: string[] }; expedicaoIbcId: string; resolucao: null } }) => {
+        deleteMany: async (args: { where: { id: { in: string[] }; expedicaoIbcId: string; OR: unknown[] } }) => {
           deletes.push(args);
           return { count: 1 };
         },
@@ -32,7 +32,10 @@ describe("IbcConciliacaoRepository.reabrirViagem", () => {
       where: {
         id: { in: ["card-1", "card-2"] },
         expedicaoIbcId: "exp-1",
-        resolucao: null,
+        OR: [
+          { resolucao: null },
+          { resolucao: { in: ["ABERTURA", "VENDA"] } },
+        ],
       },
     }]);
   });

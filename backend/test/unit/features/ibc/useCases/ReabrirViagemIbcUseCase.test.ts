@@ -685,28 +685,88 @@ describe("ReabrirViagemIbcUseCase", () => {
     );
   });
 
-  it("tira só o card sem resolução e mantém o crédito da venda já apontada", async () => {
+  it("desfaz o ponto de Abertura, devolve o container ao cliente e estorna só o crédito deste ponto", async () => {
     const estado = estadoFechado();
     estado.chegaramAMais = 2;
+    estado.marcas = [marca("aloc-1")];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-ab", null, {
+        custodia: "ENTRADA",
+        alocacaoEncerradaId: "aloc-ab",
+      }),
+    ];
+    estado.encerradaEm.set("aloc-1", FECHADA);
+    estado.encerradaEm.set("aloc-ab", NOW);
+    estado.entradas = [
+      entradaPendente("entrada-1", "ibc-1"),
+      { ...entradaPendente("entrada-ab", "ibc-ab"), origem: "CHEGARAM_A_MAIS" },
+    ];
     estado.entradasChegaramAMais = [
-      { id: "card-aberto", resolucao: null, ibcId: null },
-      { id: "card-venda", resolucao: "VENDA", ibcId: "ibc-venda" },
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-ab", resolucao: "ABERTURA", ibcId: "ibc-ab", entradaPatioIbcId: "entrada-ab" },
     ];
-    estado.containers = [container("ibc-venda", null, {
-      custodia: "ENTRADA",
-      motivoBaixa: null,
-    })];
     estado.saldos = [
-      saldo("credito-venda", "CREDITO_CONTAINER", "ibc-venda", "exp-1", NOW),
+      saldo("credito-anterior", "CREDITO_RETORNO", "ibc-ab", "exp-outra", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-do-ponto", "CREDITO_RETORNO", "ibc-ab", "exp-divida", NOW),
     ];
+    const marcasAntes = estado.marcas.map((item) => ({ ...item }));
     const { run } = montar(estado);
 
     await run();
 
-    assert.deepEqual(estado.entradasChegaramAMais.map((card) => card.id), ["card-venda"]);
-    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-venda"]);
-    assert.equal(estado.containers[0]?.custodia, "ENTRADA");
-    assert.equal(estado.containers[0]?.motivoBaixa, null);
+    const abertura = estado.containers.find((item) => item.ibcId === "ibc-ab");
+    assert.equal(abertura?.custodia, "CLIENTE");
+    assert.equal(abertura?.motivoBaixa, null);
+    assert.equal(estado.encerradaEm.get("aloc-ab"), null);
+    assert.deepEqual(estado.entradas.map((entrada) => entrada.id), []);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-anterior"]);
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-1")?.custodia, "EM_VIAGEM");
+    assert.deepEqual(estado.marcas, marcasAntes);
+    assert.equal(estado.chegaramAMais, 2);
+    assert.equal(estado.viagemFechadaEm, null);
+  });
+
+  it("desfaz o ponto de Venda, restaura a baixa e estorna só o crédito desta expedição", async () => {
+    const estado = estadoFechado();
+    estado.chegaramAMais = 2;
+    estado.marcas = [marca("aloc-1")];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-venda", null, {
+        custodia: "ENTRADA",
+        motivoBaixa: null,
+        alocacaoEncerradaId: "aloc-venda",
+      }),
+    ];
+    estado.encerradaEm.set("aloc-venda", NOW);
+    estado.entradas = [
+      entradaPendente("entrada-1", "ibc-1"),
+      { ...entradaPendente("entrada-venda", "ibc-venda"), origem: "CHEGARAM_A_MAIS" },
+    ];
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-venda", resolucao: "VENDA", ibcId: "ibc-venda", entradaPatioIbcId: "entrada-venda" },
+    ];
+    estado.saldos = [
+      saldo("credito-outro", "CREDITO_CONTAINER", "ibc-venda", "exp-outra", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-do-ponto", "CREDITO_CONTAINER", "ibc-venda", "exp-1", NOW),
+    ];
+    const marcasAntes = estado.marcas.map((item) => ({ ...item }));
+    const { run } = montar(estado);
+
+    await run();
+
+    const venda = estado.containers.find((item) => item.ibcId === "ibc-venda");
+    assert.equal(venda?.custodia, "CLIENTE");
+    assert.equal(venda?.motivoBaixa, "VENDA");
+    assert.equal(venda?.baixaViagemEm, null);
+    assert.equal(estado.encerradaEm.get("aloc-venda"), NOW);
+    assert.deepEqual(estado.entradas, []);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-outro"]);
+    assert.deepEqual(estado.marcas, marcasAntes);
     assert.equal(estado.chegaramAMais, 2);
     assert.equal(estado.viagemFechadaEm, null);
   });

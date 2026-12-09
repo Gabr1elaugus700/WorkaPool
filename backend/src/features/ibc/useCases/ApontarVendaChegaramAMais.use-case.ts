@@ -1,16 +1,15 @@
 import type { Prisma, Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { assertCanFecharViagemIbc } from "../permissions/assertCanFecharViagemIbc";
+import type { ResolucaoCardChegaramAMais } from "../types/resolucaoChegaramAMais";
 import type { NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
 import type { AbrirEntradaPatioUseCase } from "./AbrirEntradaPatio.use-case";
-
-export type ResolucaoChegaramAMais = "ABERTURA" | "VENDA" | "CADASTRO_NOVO";
 
 export type CardChegaramAMaisParaApontar = {
   id: string;
   expedicaoIbcId: string;
   codCar: number;
-  resolucao: ResolucaoChegaramAMais | null;
+  resolucao: ResolucaoCardChegaramAMais | null;
   ibcId?: string | null;
   entradaPatioIbcId?: string | null;
 };
@@ -38,13 +37,20 @@ export type ApontarVendaComando = {
   credito: NovoLancamentoSaldoIbc;
 };
 
+export type ResultadoClaimVenda =
+  | { entradaPatioIbcId: string }
+  | "ausente"
+  | "resolvido"
+  | "ocupado"
+  | "origem_invalida";
+
 export interface ApontarVendaChegaramAMaisPort {
   findCard(cardId: string): Promise<CardChegaramAMaisParaApontar | null>;
   findIbcPorIdentificador(identificador: string): Promise<IbcParaApontarVenda | null>;
   apontarVenda(
     cmd: ApontarVendaComando,
     abrirEntrada: (tx: Prisma.TransactionClient) => Promise<{ id: string }>,
-  ): Promise<{ entradaPatioIbcId: string }>;
+  ): Promise<ResultadoClaimVenda>;
 }
 
 export type VendaApontadaNoCard = {
@@ -140,6 +146,25 @@ export class ApontarVendaChegaramAMaisUseCase {
         aceitarCustodiaCliente: true,
       }, tx),
     );
+    if (gravado === "ausente") {
+      falha(404, "IBC_CHEGARAM_A_MAIS_NAO_ENCONTRADO", "Card de Chegaram a mais não encontrado", {
+        cardId: input.cardId,
+      });
+    }
+    if (gravado === "resolvido") {
+      falha(409, "IBC_CHEGARAM_A_MAIS_JA_RESOLVIDO", "Este card já tem origem", { cardId: card.id });
+    }
+    if (gravado === "ocupado") {
+      falha(409, "IBC_CHEGARAM_A_MAIS_IBC_OCUPADO", "Este container já está em outro card de Chegaram a mais", {
+        ibcId: ibc.id,
+        identificador: ibc.identificador,
+      });
+    }
+    if (gravado === "origem_invalida") {
+      falha(422, "IBC_CHEGARAM_A_MAIS_ORIGEM_INVALIDA", "Este identificador não é uma abertura nem uma venda", {
+        identificador: ibc.identificador,
+      });
+    }
     return {
       cardId: card.id,
       ibcId: ibc.id,
