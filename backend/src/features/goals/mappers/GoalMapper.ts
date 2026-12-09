@@ -4,6 +4,7 @@ import { Goals as PrismaGoal } from "@prisma/client";
 export class GoalMapper {
   static toDomain(prismaGoal: PrismaGoal): Goal {
     const props: GoalProps = {
+      id: prismaGoal.id,
       product: prismaGoal.product,
       productGoal: prismaGoal.productGoal,
       codRep: prismaGoal.codRep,
@@ -15,9 +16,6 @@ export class GoalMapper {
       updatedAt: prismaGoal.updatedAt,
     };
 
-    const goal = new Goal(props);
-
-    (goal as any).id = prismaGoal.id; // Atribuir o ID diretamente
-    return goal;
+    return new Goal(props);
   }
 }

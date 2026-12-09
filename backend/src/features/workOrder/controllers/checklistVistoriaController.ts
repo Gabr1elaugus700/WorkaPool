@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { thrownMessage } from "../../../utils/thrownMessage";
 import { checklistVistoriaService } from "../services/checklistVistoriaService";
 
 export const checklistVistoriaController = {
@@ -7,8 +8,8 @@ export const checklistVistoriaController = {
       const { vistoria_id, checklistModeloId, ordemServicoId, itens } = req.body;
       const createdItems = await checklistVistoriaService.create({ vistoria_id, checklistModeloId, ordemServicoId, itens });
       return res.status(201).json(createdItems);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
   
@@ -16,8 +17,8 @@ export const checklistVistoriaController = {
     try {
       const ordens = await checklistVistoriaService.findAll();
       return res.json(ordens);
-    } catch (error: any) {
-      return res.status(500).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(500).json({ message: thrownMessage(error) });
     }
   },
 
@@ -26,8 +27,8 @@ export const checklistVistoriaController = {
       const id = String(req.params.id);
       const ordem = await checklistVistoriaService.findById(id);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(404).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(404).json({ message: thrownMessage(error) });
     }
   },
 
@@ -36,8 +37,8 @@ export const checklistVistoriaController = {
       const id = String(req.params.id);
       const ordem = await checklistVistoriaService.update(id, req.body);
       return res.json(ordem);
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 
@@ -46,8 +47,8 @@ export const checklistVistoriaController = {
       const id = String(req.params.id);
       await checklistVistoriaService.delete(id);
       return res.status(204).send();
-    } catch (error: any) {
-      return res.status(400).json({ message: error.message });
+    } catch (error: unknown) {
+      return res.status(400).json({ message: thrownMessage(error) });
     }
   },
 };

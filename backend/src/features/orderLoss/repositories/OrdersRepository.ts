@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { Order, OrderStatus } from "../entities/Order";
+import { LossReasonCode, Order, OrderStatus } from "../entities/Order";
 import { OrderProduct } from "../entities/OrderProduct";
 import { LossReason } from "../entities/LossReason";
 import {
@@ -121,7 +121,7 @@ export class OrdersRepository implements IOrdersRepository {
         ? new LossReason({
             id: order.lossReason.id,
             orderId: order.lossReason.orderId,
-            code: order.lossReason.code as any,
+            code: order.lossReason.code as LossReasonCode,
             description: order.lossReason.description,
             submittedBy: order.lossReason.submittedBy,
             submittedAt: order.lossReason.submittedAt,
@@ -272,7 +272,7 @@ export class OrdersRepository implements IOrdersRepository {
     return new LossReason({
       id: lossReason.id,
       orderId: lossReason.orderId,
-      code: lossReason.code as any,
+      code: lossReason.code as LossReasonCode,
       description: lossReason.description,
       submittedBy: lossReason.submittedBy,
       submittedAt: lossReason.submittedAt,
