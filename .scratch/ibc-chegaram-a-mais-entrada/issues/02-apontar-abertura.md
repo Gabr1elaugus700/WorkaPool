@@ -10,12 +10,12 @@
 
 **Blocked by:** 01 — Fechar viagem: quantidade + cards anônimos
 
-**Status:** blocked
+**Status:** done
 
 **Seam:** resolver card na Entrada — apontar Abertura. Testar o comando público que resolve o card, não o repositório.
 
-- [ ] O card lista/busca Aberturas em aberto em escopo empresa (não só clientes desta carga).
-- [ ] Apontar uma Abertura fecha a dívida daquele mesmo container e abre a Entrada dele para inspeção.
-- [ ] Não fecha dívida de outro cliente nem outra Abertura do mesmo cliente.
-- [ ] Um container ocupa no máximo um card; o segundo apontamento é recusado enquanto o primeiro mantém o claim.
-- [ ] Não há cadastro novo neste caminho.
+- [x] O card lista/busca Aberturas em aberto em escopo empresa (não só clientes desta carga).
+- [x] Apontar uma Abertura fecha a dívida daquele mesmo container e abre a Entrada dele para inspeção.
+- [x] Não fecha dívida de outro cliente nem outra Abertura do mesmo cliente.
+- [x] Um container ocupa no máximo um card; o segundo apontamento é recusado enquanto o primeiro mantém o claim.
+- [x] Não há cadastro novo neste caminho.

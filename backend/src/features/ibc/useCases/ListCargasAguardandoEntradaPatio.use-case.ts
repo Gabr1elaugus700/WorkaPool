@@ -63,6 +63,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
       listStagesSemCadastro: async () => [],
       listIbcsNoCliente: async () => [],
       listChegaramAMaisSemResolucao: async () => [],
+      listChegaramAMaisComEntrada: async () => [],
     },
   ) {
     this.expedicoes = expedicoes;
@@ -147,12 +148,12 @@ export class ListCargasAguardandoEntradaPatioUseCase {
     }
 
     for (const card of resolvidos) {
-      const item = porIbc.get(card.ibcId);
-      if (!item) continue;
+      const entrada = porIbc.get(card.ibcId);
+      if (!entrada) continue;
       const atual = porCarga.get(card.codCar);
       if (atual) {
-        if (atual.entradas.some((entrada) => entrada.ibcId === card.ibcId)) continue;
-        atual.entradas.push(item);
+        if (atual.entradas.some((item) => item.ibcId === entrada.ibcId)) continue;
+        atual.entradas.push(entrada);
         atual.quantidadeIbcs += 1;
         continue;
       }
@@ -163,7 +164,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
         previsaoSaida: card.previsaoSaida,
         viagemFechadaEm: card.viagemFechadaEm,
         quantidadeIbcs: 1,
-        entradas: [item],
+        entradas: [entrada],
         stages: [],
         chegaramAMais: [],
       });

@@ -1,6 +1,7 @@
 import { useCadastrarIbcChegaramAMais } from "../hooks/useCadastrarIbcChegaramAMais";
 import { useIbcProdutoConfig } from "../hooks/useIbcProdutoConfig";
 import { ibcPlacaCadastro } from "../utils/ibcPlacaCadastro";
+import ApontarAberturaChegaramAMais from "./ApontarAberturaChegaramAMais";
 import ApontarVendaChegaramAMais from "./ApontarVendaChegaramAMais";
 import CadastroIbcChegaramAMais from "./CadastroIbcChegaramAMais";
 import IbcStationCard from "./IbcStationCard";
@@ -31,7 +32,12 @@ export default function ChegaramAMaisEntradaCard({
     >
       <p className="text-sm text-muted-foreground">Sem identificador.</p>
       <span className="sr-only">Card {ordem + 1}</span>
-      {podeApontar ? <ApontarVendaChegaramAMais cardId={cardId} /> : null}
+      {podeApontar ? (
+        <>
+          <ApontarAberturaChegaramAMais cardId={cardId} />
+          <ApontarVendaChegaramAMais cardId={cardId} />
+        </>
+      ) : null}
       <CadastroIbcChegaramAMais
         idPrefix={cardId}
         grupos={grupos}

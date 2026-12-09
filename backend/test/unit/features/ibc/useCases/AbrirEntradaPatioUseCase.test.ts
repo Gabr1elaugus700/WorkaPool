@@ -14,6 +14,7 @@ import {
   IbcParaAbrirEntrada,
 } from "../../../../../src/features/ibc/types/IbcEntradaPatio.types";
 import { AppError } from "../../../../../src/utils/AppError";
+import { IbcEntradaPatioHttpSchemas } from "../../../../../src/features/ibc/http/schemas/IbcEntradaPatioSchema";
 
 const NOW = new Date("2026-10-13T15:00:00.000Z");
 
@@ -169,13 +170,23 @@ describe("AbrirEntradaPatioUseCase", () => {
     await assert.rejects(() => useCase.execute(input({ origem: "TROCA" })), hasCode("IBC_ENTRADA_NAO_E_TROCA", 422));
   });
 
-  it("abre Chegaram a mais de uma venda no cliente sem tratar como Troca", async () => {
+  it("abre Chegaram a mais de uma abertura ou venda no cliente sem tratar como Troca", async () => {
     const { useCase } = setup({
       ibc: { ...ibcBase, custodia: "CLIENTE", aquisicao: "COMPRA", tipoCadastro: "NOVO" },
     });
     const entrada = await useCase.execute(input({ origem: "CHEGARAM_A_MAIS", aceitarCustodiaCliente: true }));
     assert.equal(entrada.origem, "CHEGARAM_A_MAIS");
     assert.equal(entrada.custodia, "ENTRADA");
+  });
+
+  it("não aceita Chegaram a mais como Troca só porque o IBC foi cadastrado no pátio", async () => {
+    const { useCase } = setup({
+      ibc: { ...ibcBase, custodia: "PATIO", aquisicao: "TROCA", tipoCadastro: "TROCA" },
+    });
+    await assert.rejects(
+      () => useCase.execute(input({ origem: "CHEGARAM_A_MAIS" })),
+      hasCode("IBC_ENTRADA_CUSTODIA_INVALIDA", 409),
+    );
   });
 
   it("não classifica Chegaram a mais fora do cliente como Troca", async () => {
@@ -196,6 +207,14 @@ describe("AbrirEntradaPatioUseCase", () => {
       () => useCase.execute(input({ origem: "TROCA" })),
       hasCode("IBC_ENTRADA_CUSTODIA_INVALIDA", 409),
     );
+  });
+});
+
+describe("IbcEntradaPatioHttpSchemas.abrir", () => {
+  it("não aceita CHEGARAM_A_MAIS no abrir entrada genérico", () => {
+    assert.equal(IbcEntradaPatioHttpSchemas.abrir.safeParse({ origem: "CHEGARAM_A_MAIS" }).success, false);
+    assert.equal(IbcEntradaPatioHttpSchemas.abrir.safeParse({ origem: "RETORNO" }).success, true);
+    assert.equal(IbcEntradaPatioHttpSchemas.abrir.safeParse({ origem: "TROCA" }).success, true);
   });
 });
 

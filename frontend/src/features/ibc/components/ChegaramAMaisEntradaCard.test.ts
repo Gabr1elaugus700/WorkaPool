@@ -27,13 +27,14 @@ describe("ChegaramAMaisEntradaCard", () => {
     assert.match(html, /Homologação/);
     assert.match(html, /Grupo/);
     assert.match(html, /Cadastrar IBC/);
-    assert.doesNotMatch(html, /Stage de troca|Identificador|Inspecionar|Concluir entrada|Excedente|Buscar venda/);
+    assert.doesNotMatch(html, /Stage de troca|Identificador|Inspecionar|Concluir entrada|Excedente|Buscar venda|Abertura em aberto/);
     assert.doesNotMatch(html, /dívida|qual abertura|fechar abertura/i);
   });
 
-  it("deixa apontar uma venda sem trocar o título do card", () => {
+  it("deixa apontar abertura e venda sem trocar o título do card", () => {
     const html = markup({ codCar: 384, ordem: 0, cardId: "card-1", podeApontar: true });
     assert.match(html, /Chegaram a mais/);
+    assert.match(html, /Abertura em aberto/);
     assert.match(html, /Buscar venda/);
     assert.match(html, /Crédito de container do representante da saída/);
     assert.match(html, /Não abre cadastro/);
