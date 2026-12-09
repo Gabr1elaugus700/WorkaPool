@@ -90,7 +90,8 @@ function assertOrigemCompativel(
     });
   }
   if (origem === "CHEGARAM_A_MAIS") {
-    if (!aceitarCustodiaCliente && ibc.custodia === "PATIO") return;
+    const troca = ibc.aquisicao === "TROCA" || ibc.tipoCadastro === "TROCA";
+    if (!aceitarCustodiaCliente && ibc.custodia === "PATIO" && !troca) return;
     if (aceitarCustodiaCliente && ibc.custodia === "CLIENTE") return;
     throw new AppError({
       message: aceitarCustodiaCliente
