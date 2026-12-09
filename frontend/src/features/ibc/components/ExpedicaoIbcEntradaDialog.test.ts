@@ -342,13 +342,12 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
           React.createElement(
             QueryClientProvider,
             { client: client() },
-            React.createElement(CargaIbcCard, { variant: "entrada", item: CARGA, podeReabrirViagem: true }),
+            React.createElement(CargaIbcCard, { variant: "entrada", item: CARGA, podeCancelarInspecaoEntrada: true }),
           ),
         ),
       );
       const cancelar = view.getByRole("button", { name: "Cancelar inspeção e entrada" });
-      assert.ok(view.getByRole("button", { name: "Voltar para em viagem" }));
-      assert.notEqual(cancelar, view.getByRole("button", { name: "Voltar para em viagem" }));
+      assert.equal(view.queryByRole("button", { name: "Voltar para em viagem" }), null);
       rtl.fireEvent.click(cancelar);
       await view.findByText("A inspeção e a entrada deste fechamento serão desfeitas. A viagem continua fechada.");
       rtl.fireEvent.click(view.getByRole("button", { name: "Continuar" }));
@@ -363,44 +362,6 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
         assert.equal(post?.body, JSON.stringify({ confirmado: true }));
       });
       assert.equal(chamadas.filter((chamada) => chamada.method === "POST").length, 1);
-    } finally {
-      globalThis.fetch = fetchOriginal;
-    }
-  });
-
-  it("a seta do card confirma e reabre a viagem uma vez", async () => {
-    const chamadas: { url: string; method: string }[] = [];
-    const fetchOriginal = globalThis.fetch;
-    globalThis.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      chamadas.push({ url, method: init?.method ?? "GET" });
-      return new Response(JSON.stringify({ codCar: 384, expedicaoIbcId: "exp-1" }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    };
-    try {
-      const view = rtl.render(
-        React.createElement(
-          MemoryRouter,
-          null,
-          React.createElement(
-            QueryClientProvider,
-            { client: client() },
-            React.createElement(CargaIbcCard, { variant: "entrada", item: CARGA, podeReabrirViagem: true }),
-          ),
-        ),
-      );
-      const seta = view.getByRole("button", { name: "Voltar para em viagem" });
-      assert.equal(view.getAllByRole("button", { name: "Voltar para em viagem" }).length, 1);
-      rtl.fireEvent.click(seta);
-      await view.findByText("A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.");
-      rtl.fireEvent.click(view.getByRole("button", { name: "Confirmar" }));
-      await rtl.waitFor(() => {
-        assert.ok(chamadas.some((chamada) => (
-          chamada.method === "POST" && chamada.url.includes("/api/ibc/expedicoes/384/reabrir-viagem")
-        )));
-      });
     } finally {
       globalThis.fetch = fetchOriginal;
     }
