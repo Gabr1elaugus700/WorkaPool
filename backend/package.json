@@ -26,7 +26,8 @@
     "test:integration": "dotenv -e .env.test -- cross-env NODE_ENV=test tsx --import ./test/setup/silenceStdoutConsole.ts --test --test-concurrency=1 \"test/integration/**/*.test.ts\"",
     "test:all": "npm test && npm run test:integration",
     "test:coverage": "cross-env NODE_ENV=test c8 --all --src src --exclude \"test/**\" --reporter=text --reporter=json-summary tsx --import ./test/setup/silenceStdoutConsole.ts --test \"test/unit/**/*.test.ts\"",
-    "test:watch": "cross-env NODE_ENV=test tsx --import ./test/setup/silenceStdoutConsole.ts --test --watch \"test/unit/**/*.test.ts\""
+    "test:watch": "cross-env NODE_ENV=test tsx --import ./test/setup/silenceStdoutConsole.ts --test --watch \"test/unit/**/*.test.ts\"",
+    "lint": "eslint src/features"
   },
   "keywords": [],
   "author": "",
@@ -67,10 +68,12 @@
     "c8": "^12.0.0",
     "cross-env": "^7.0.3",
     "dotenv-cli": "^10.0.0",
+    "eslint": "^9.39.5",
     "prisma": "^6.8.2",
     "supertest": "^7.1.4",
     "ts-node-dev": "^2.0.0",
     "tsx": "^4.23.15",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

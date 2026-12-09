@@ -4,7 +4,6 @@ import {
   GruposConfiguradosLookup,
   PedidoParaCompatibilidade,
 } from "./carregarCompatibilidadeDePedidos";
-import { createGruposConfiguradosLookup } from "./createGruposConfiguradosLookup";
 import { IbcCompatibilidade, isIbcCompativelComGrupos } from "./isIbcCompativelComGrupos";
 
 type MarcaVolta = {
@@ -78,11 +77,13 @@ function memoriaDeGrupos(
   lookup: GruposConfiguradosLookup | undefined,
   grupos: readonly string[],
 ): GruposConfiguradosLookup {
-  let fonte = lookup;
   let carregado: Promise<ReadonlySet<string>> | null = null;
   return {
     async listGruposConfigurados(_codigos: readonly string[]) {
-      carregado ??= (fonte ??= createGruposConfiguradosLookup())
+      if (!lookup) {
+        throw new Error("Lookup de grupos configurados é obrigatório");
+      }
+      carregado ??= lookup
         .listGruposConfigurados(grupos)
         .then((rows) => new Set(rows.map((grupo) => grupo.trim()).filter((grupo) => grupo.length > 0)));
       return [...(await carregado)];
