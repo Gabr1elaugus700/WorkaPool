@@ -309,6 +309,7 @@ model ExpedicaoIbc {
   conciliacoes     ConciliacaoViagemIbc[]
   retornosSemId    ConciliacaoRetornoSemId[]
   chegaramAMaisLinhas ConciliacaoChegaramAMais[]
+  entradasChegaramAMais EntradaChegaramAMais[]
   trocaStages      ConciliacaoTrocaStage[]
   avisosRepresentante AvisoRepresentanteIbc[]
   saldoLancamentos    IbcSaldoLancamento[]
@@ -351,7 +352,7 @@ model ConciliacaoRetornoSemId {
   @@unique([expedicaoIbcId, chaveCliente])
 }
 
-/// Container que chegou além dos que saíram nesta carga. Uma linha por container.
+/// Legado do identificador no Fechar viagem. O fluxo novo grava só a quantidade e abre EntradaChegaramAMais.
 model ConciliacaoChegaramAMais {
   id             String  @id @default(uuid())
   expedicaoIbcId String
@@ -361,6 +362,19 @@ model ConciliacaoChegaramAMais {
 
   expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
   ibc       Ibc?         @relation(fields: [ibcId], references: [id])
+
+  @@unique([expedicaoIbcId, ordem])
+  @@index([expedicaoIbcId])
+}
+
+/// Um card anônimo de Chegaram a mais na Entrada no pátio desta carga. Sem IBC: a resolução fica para a Entrada.
+model EntradaChegaramAMais {
+  id             String   @id @default(uuid())
+  expedicaoIbcId String
+  ordem          Int
+  criadoEm       DateTime @default(now())
+
+  expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
 
   @@unique([expedicaoIbcId, ordem])
   @@index([expedicaoIbcId])

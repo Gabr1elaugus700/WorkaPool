@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import ChegaramAMaisEntradaCard from "./ChegaramAMaisEntradaCard";
 import EntradaPatioCard from "./EntradaPatioCard";
 import StageTrocaCard from "./StageTrocaCard";
 import IbcInspecaoDrawer from "./IbcInspecaoDrawer";
@@ -36,6 +37,9 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
           <div className="flex flex-col gap-3">
             {(carga.stages ?? []).map((stage) => (
               <StageTrocaCard key={stage.id} stage={stage} />
+            ))}
+            {(carga.chegaramAMais ?? []).map((card) => (
+              <ChegaramAMaisEntradaCard key={card.id} codCar={carga.codCar} ordem={card.ordem} />
             ))}
             {carga.entradas.map((item) => (
               <EntradaPatioCard

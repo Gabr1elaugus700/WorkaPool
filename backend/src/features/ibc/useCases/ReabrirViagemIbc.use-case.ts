@@ -77,6 +77,7 @@ export class ReabrirViagemIbcUseCase {
       entradaIds: entradasDesteFechamento.map((entrada) => entrada.id),
       efeitos,
       stageIds: foto.stages.map((stage) => stage.id),
+      entradaChegaramAMaisIds: foto.entradasChegaramAMais.map((card) => card.id),
       saldoIds: saldosDeste.map((saldo) => saldo.id),
       avisoIds: foto.avisoIds,
       outboxIds: foto.outbox.filter((evento) => evento.publishedAt == null).map((evento) => evento.id),

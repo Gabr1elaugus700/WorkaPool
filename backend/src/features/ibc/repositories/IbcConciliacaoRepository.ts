@@ -54,6 +54,18 @@ export type StageTrocaPendente = {
   origem: "TROCA" | "CHEGARAM_A_MAIS";
 };
 
+/** Card anônimo de Chegaram a mais ainda sem resolução na Entrada no pátio. */
+export type CardChegaramAMaisPendente = {
+  id: string;
+  ordem: number;
+  criadoEm: Date;
+  codCar: number;
+  destino: string;
+  situacao: string;
+  previsaoSaida: Date;
+  viagemFechadaEm: Date;
+};
+
 /** IBC ainda no cliente, ligado ao pedido aberto daquele `codCli`. */
 export type IbcNoClienteLido = {
   codCli: string;
@@ -106,6 +118,7 @@ export interface IIbcConciliacaoRepository {
   findPorIdentificadores(identificadores: readonly string[]): Promise<Array<{ id: string; identificador: string }>>;
   findStage(stageId: string): Promise<StageTrocaParaCadastro | null>;
   listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
+  listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
   listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
   vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean>;
   listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]>;
@@ -128,6 +141,7 @@ export type FecharViagemComando = {
   ficaram: FicouNaViagem[];
   stages: TrocaStageNoFechamento[];
   abatimentos: AbatimentoNoFechamento[];
+  chegaramAMais: number;
 };
 
 export type EntradaParaReabrir = {
@@ -177,6 +191,7 @@ export type FotoParaReabrirViagem = {
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
   stages: StageParaReabrir[];
+  entradasChegaramAMais: { id: string }[];
   entradas: EntradaParaReabrir[];
   containers: ContainerParaReabrir[];
   saldos: SaldoParaReabrir[];
@@ -209,6 +224,7 @@ export type ReabrirViagemComando = {
   saldoIds: readonly string[];
   avisoIds: readonly string[];
   outboxIds: readonly string[];
+  entradaChegaramAMaisIds: readonly string[];
 };
 
 export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
@@ -372,26 +388,12 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         data: { numPed: null },
       }),
     ];
-    const linhas = data.chegaramAMaisLinhas;
-    if (linhas) {
+    if (data.chegaramAMais != null) {
       ops.push(this.prisma.conciliacaoChegaramAMais.deleteMany({ where: { expedicaoIbcId: data.expedicaoIbcId } }));
-      ops.push(
-        ...linhas.map((linha, ordem) => this.prisma.conciliacaoChegaramAMais.create({
-          data: {
-            expedicaoIbcId: data.expedicaoIbcId,
-            ordem,
-            ibcId: linha.ibcId,
-            semIdentificador: linha.semIdentificador,
-          },
-        })),
-      );
-    }
-    const quantidadeChegaram = linhas ? linhas.length : data.chegaramAMais;
-    if (quantidadeChegaram != null) {
       ops.push(
         this.prisma.expedicaoIbc.update({
           where: { id: data.expedicaoIbcId },
-          data: { chegaramAMais: quantidadeChegaram },
+          data: { chegaramAMais: data.chegaramAMais },
         }),
       );
     }
@@ -462,6 +464,14 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       });
       if (locked.count !== 1) {
         throw new AppError({ message: "A viagem já foi fechada", statusCode: 409, code: "IBC_VIAGEM_JA_FECHADA", details: { expedicaoId: cmd.expedicaoId } });
+      }
+      if (cmd.chegaramAMais > 0) {
+        await tx.entradaChegaramAMais.createMany({
+          data: Array.from({ length: cmd.chegaramAMais }, (_, ordem) => ({
+            expedicaoIbcId: cmd.expedicaoId,
+            ordem,
+          })),
+        });
       }
       if (cmd.stages.length > 0) {
         await tx.conciliacaoTrocaStage.createMany({
@@ -539,7 +549,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
 
   async listStagesSemCadastro(): Promise<StageTrocaPendente[]> {
     const rows = await this.prisma.conciliacaoTrocaStage.findMany({
-      where: { ibcCadastradoId: null },
+      where: { ibcCadastradoId: null, origem: "TROCA" },
       include: {
         expedicao: {
           include: {
@@ -571,6 +581,27 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         codCli: identificado.codCli,
         numPed: row.numPed,
         origem: row.origem,
+      }];
+    });
+  }
+
+  async listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]> {
+    const rows = await this.prisma.entradaChegaramAMais.findMany({
+      include: { expedicao: { include: { carga: true } } },
+      orderBy: [{ expedicaoIbcId: "asc" }, { ordem: "asc" }],
+    });
+    return rows.flatMap((row) => {
+      const fechadaEm = row.expedicao.viagemFechadaEm;
+      if (!fechadaEm) return [];
+      return [{
+        id: row.id,
+        ordem: row.ordem,
+        criadoEm: row.criadoEm,
+        codCar: row.expedicao.carga.codCar,
+        destino: row.expedicao.carga.destino,
+        situacao: row.expedicao.carga.situacao,
+        previsaoSaida: row.expedicao.carga.previsaoSaida,
+        viagemFechadaEm: fechadaEm,
       }];
     });
   }
@@ -650,6 +681,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
           },
         },
         chegaramAMaisLinhas: { select: { ibcId: true, semIdentificador: true } },
+        entradasChegaramAMais: { select: { id: true }, orderBy: { ordem: "asc" } },
         trocaStages: { select: { id: true, ibcCadastradoId: true } },
         avisosRepresentante: { select: { id: true } },
       },
@@ -705,6 +737,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       })),
       chegaramAMais: expedicao.chegaramAMais,
       linhasChegaramAMais: expedicao.chegaramAMaisLinhas,
+      entradasChegaramAMais: expedicao.entradasChegaramAMais,
       stages: expedicao.trocaStages,
       entradas,
       containers: [
@@ -720,6 +753,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
   async reabrirViagem(cmd: ReabrirViagemComando): Promise<void> {
     const entradaIds = [...cmd.entradaIds];
     const stageIds = [...cmd.stageIds];
+    const cardIds = [...cmd.entradaChegaramAMaisIds];
     const saldoIds = [...cmd.saldoIds];
     const avisoIds = [...cmd.avisoIds];
     const outboxIds = [...cmd.outboxIds];
@@ -753,6 +787,11 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         }
         await tx.ibcInspecao.deleteMany({ where: { entradaPatioId: { in: entradaIds } } });
         await tx.entradaPatioIbc.deleteMany({ where: { id: { in: entradaIds } } });
+      }
+      if (cardIds.length > 0) {
+        await tx.entradaChegaramAMais.deleteMany({
+          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId },
+        });
       }
       if (stageIds.length > 0) {
         const cadastrado = await tx.conciliacaoTrocaStage.count({
@@ -836,6 +875,7 @@ function fotoVaziaParaReabrir(): FotoParaReabrirViagem {
     marcas: [],
     chegaramAMais: 0,
     linhasChegaramAMais: [],
+    entradasChegaramAMais: [],
     stages: [],
     entradas: [],
     containers: [],

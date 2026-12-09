@@ -71,7 +71,6 @@ function plano(input: {
   marcas: MarcaConciliacaoSalva[];
   confirmacoes?: readonly string[];
   ibcsNoCiclo?: Parameters<typeof planejarFechamentoViagem>[0]["ibcsNoCiclo"];
-  chegaramAMais?: Parameters<typeof planejarFechamentoViagem>[0]["chegaramAMais"];
   expedicaoIbcId?: string;
   codCar?: number;
 }) {
@@ -417,66 +416,18 @@ describe("planejarFechamentoViagem", () => {
     }]);
   });
 
-  it("abate a abertura que chegou a mais e não conta o extra no pedido", () => {
+  it("não abre stage, abatimento nem crédito de container para Chegaram a mais", () => {
     const fechado = plano({
       alocacoes: [alocacao("ficou", "30")],
       pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
       marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
       ibcsNoCiclo: [voltou],
-      chegaramAMais: [{ ibcId: "ibc-10", semIdentificador: false }],
-      expedicaoIbcId: "exp-1",
-      codCar: 202,
     });
     assert.equal(fechado.ficaram[0]?.modalidade, "VENDA");
-    assert.equal(fechado.abatimentos[0]?.creditoRetorno?.ibcId, "ibc-10");
-    assert.equal(fechado.creditosContainer.length, 0);
-    assert.deepEqual(fechado.entradas, [{ ibcId: "ibc-10", origem: "RETORNO", aceitarCustodiaCliente: true }]);
     assert.equal(fechado.stages.length, 0);
-  });
-
-  it("nomeia crédito de container da venda que voltou, sem abater dívida", () => {
-    const fechado = plano({
-      alocacoes: [alocacao("ficou", "30")],
-      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
-      marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
-      ibcsNoCiclo: [{
-        ...voltou,
-        id: "ibc-venda",
-        identificador: "55",
-        motivoBaixa: "VENDA",
-        dividaAberta: null,
-        codRepSaida: 4,
-      }],
-      chegaramAMais: [{ ibcId: "ibc-venda", semIdentificador: false }],
-      expedicaoIbcId: "exp-1",
-      codCar: 202,
-    });
-    assert.equal(fechado.abatimentos[0]?.creditoRetorno, null);
-    assert.equal(fechado.abatimentos[0]?.limparMotivoBaixa, true);
-    assert.equal(fechado.creditosContainer[0]?.tipo, "CREDITO_CONTAINER");
-    assert.equal(fechado.creditosContainer[0]?.codRep, 4);
-    assert.equal(fechado.creditosContainer[0]?.ibcId, "ibc-venda");
-    assert.equal(fechado.ficaram.some((item) => item.ibcId === "ibc-venda"), false);
-  });
-
-  it("cria stage sem abertura quando chegaram a mais não tem identificador", () => {
-    const fechado = plano({
-      alocacoes: [alocacao("ficou", "30")],
-      pedidos: [pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })],
-      marcas: [marca({ alocacaoIbcId: "ficou", destino: "FICOU", numPed: "10" })],
-      chegaramAMais: [{ ibcId: null, semIdentificador: true }],
-    });
-    assert.deepEqual(fechado.stages, [{
-      alocacaoIbcId: null,
-      ibcId: null,
-      numPed: null,
-      codCli: null,
-      cliente: null,
-      identificadorFicou: null,
-      origem: "CHEGARAM_A_MAIS",
-    }]);
     assert.equal(fechado.abatimentos.length, 0);
     assert.equal(fechado.creditosContainer.length, 0);
+    assert.equal(fechado.entradas.length, 0);
   });
 
   it("não deixa a dívida em aberto impedir o fechamento", () => {
@@ -550,6 +501,60 @@ describe("FecharViagemIbcUseCase", () => {
       origem: "RETORNO",
     });
     assert.equal(result.viagemFechadaEm, NOW);
+  });
+
+  it("grava o inteiro e abre N cards anônimos sem stage nem abatimento de Chegaram a mais", async () => {
+    const fecharViagem = mock.fn(async (cmd: FecharViagemComando, abrir: () => Promise<void>) => {
+      assert.equal(cmd.chegaramAMais, 3);
+      assert.equal(cmd.stages.some((stage) => stage.origem === "CHEGARAM_A_MAIS"), false);
+      assert.equal(cmd.abatimentos.length, 0);
+      assert.equal(cmd.stages.filter((stage) => stage.origem === "TROCA").length, 0);
+      await abrir();
+    });
+    const execute = mock.fn(async () => ({ id: "entrada-retorno" }));
+    const conciliacoes = {
+      findPorCarga: async () => ({ id: "exp-1", viagemFechadaEm: null, viagemFechadaPorId: null, chegaramAMais: 3 }),
+      listChegaramAMais: async () => [
+        { ibcId: "ibc-10", semIdentificador: false },
+        { ibcId: null, semIdentificador: true },
+      ],
+      listIbcsNoCiclo: async () => [{
+        id: "ibc-10",
+        identificador: "10",
+        custodia: "CLIENTE",
+        motivoBaixa: null,
+        alocacaoAbertaId: "aloc-aberta",
+        dividaAberta: {
+          expedicaoIbcId: "exp-antiga",
+          codRep: 4,
+          codCli: "B",
+          cliente: "Beta",
+          numPed: "9",
+          identificador: "10",
+          codCar: 100,
+        },
+        codRepSaida: 4,
+        codCliSaida: "B",
+        clienteSaida: "Beta",
+        numPedSaida: "9",
+      }],
+      listMarcas: async () => [marca({ alocacaoIbcId: "ret", destino: "RETORNOU", numPed: null })],
+      fecharViagem,
+    } as unknown as IIbcConciliacaoRepository;
+    await new FecharViagemIbcUseCase(
+      expedicoes([pedido({ quantidadeEsperadaTotal: 1, quantidadeEsperadaVenda: 1 })], [alocacao("ret", "H3")]),
+      conciliacoes,
+      { execute } as unknown as AbrirEntradaPatioUseCase,
+      () => NOW,
+    ).execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1", confirmacoes: ["10"] });
+    assert.equal(fecharViagem.mock.callCount(), 1);
+    assert.equal(execute.mock.callCount(), 1);
+    assert.deepEqual(execute.mock.calls[0]?.arguments[0], {
+      actorRole: Role.ALMOX,
+      actorId: "almox-1",
+      ibcId: "ibc-ret",
+      origem: "RETORNO",
+    });
   });
 
   it("repassa stage e dívida da troca sem identificador", async () => {
@@ -946,6 +951,20 @@ describe("FecharViagemIbcUseCase compatibilidade", () => {
     });
     await universal.run();
     assert.equal(universal.fecharViagem.mock.callCount(), 1);
+  });
+});
+
+describe("IbcConciliacaoHttpSchemas.salvar Chegaram a mais", () => {
+  it("aceita só o inteiro não negativo e não guarda linhas de identificador", () => {
+    const parsed = IbcConciliacaoHttpSchemas.salvar.parse({
+      chegaramAMais: 4,
+      chegaramAMaisLinhas: [{ identificador: "HM1" }, { semIdentificador: true }],
+    });
+    assert.equal(parsed.chegaramAMais, 4);
+    assert.equal("chegaramAMaisLinhas" in parsed, false);
+    assert.equal(IbcConciliacaoHttpSchemas.salvar.safeParse({ chegaramAMais: 0 }).success, true);
+    assert.equal(IbcConciliacaoHttpSchemas.salvar.safeParse({ chegaramAMais: -1 }).success, false);
+    assert.equal(IbcConciliacaoHttpSchemas.salvar.safeParse({ chegaramAMais: 2.5 }).success, false);
   });
 });
 
