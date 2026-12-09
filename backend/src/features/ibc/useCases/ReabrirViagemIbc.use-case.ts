@@ -61,6 +61,14 @@ export class ReabrirViagemIbcUseCase {
         details: { codCar: input.codCar },
       });
     }
+    if (foto.entradasChegaramAMais.some((card) => card.resolucao === "CADASTRO_NOVO")) {
+      throw new AppError({
+        message: "Um Chegaram a mais desta viagem já foi cadastrado como IBC novo",
+        statusCode: 409,
+        code: "IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO",
+        details: { codCar: input.codCar },
+      });
+    }
     const efeitos = efeitosDaReabertura(foto, expedicao.id, input.codCar, this.now());
     const aberturas = idsQueVoltaramEmAbertura(foto, expedicao.id);
     const saldosDeste = saldosDesteFechamento(foto, expedicao.id, fechadaEm, aberturas);
@@ -77,7 +85,9 @@ export class ReabrirViagemIbcUseCase {
       entradaIds: entradasDesteFechamento.map((entrada) => entrada.id),
       efeitos,
       stageIds: foto.stages.map((stage) => stage.id),
-      entradaChegaramAMaisIds: foto.entradasChegaramAMais.map((card) => card.id),
+      entradaChegaramAMaisIds: foto.entradasChegaramAMais
+        .filter((card) => card.resolucao == null)
+        .map((card) => card.id),
       saldoIds: saldosDeste.map((saldo) => saldo.id),
       avisoIds: foto.avisoIds,
       outboxIds: foto.outbox.filter((evento) => evento.publishedAt == null).map((evento) => evento.id),

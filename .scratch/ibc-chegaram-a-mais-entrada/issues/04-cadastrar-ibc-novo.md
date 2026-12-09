@@ -10,12 +10,12 @@
 
 **Blocked by:** 01 — Fechar viagem: quantidade + cards anônimos
 
-**Status:** blocked
+**Status:** done
 
 **Seam:** resolver card na Entrada — cadastro sem origem. Testar o comando público de cadastro no card.
 
-- [ ] O card oferece cadastro sem origem com data limite de uso, homologação e grupo (paridade Gestão de IBC).
-- [ ] Após o cadastro, o card vira a entrada do IBC novo e segue para inspeção.
-- [ ] O cadastro não fecha Abertura e não gera Crédito de container.
-- [ ] Com IBC novo cadastrado nesse fechamento, Reabrir viagem é recusado.
-- [ ] Não há modal pós-cadastro pedindo dívida para fechar.
+- [x] O card oferece cadastro sem origem com data limite de uso, homologação e grupo (paridade Gestão de IBC).
+- [x] Após o cadastro, o card vira a entrada do IBC novo e segue para inspeção.
+- [x] O cadastro não fecha Abertura e não gera Crédito de container.
+- [x] Com IBC novo cadastrado nesse fechamento, Reabrir viagem é recusado.
+- [x] Não há modal pós-cadastro pedindo dívida para fechar.

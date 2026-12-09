@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { IbcMotivoInaptidao, Prisma, PrismaClient } from "@prisma/client";
+import type { EntradaPatioOrigem } from "../types/IbcEntradaPatio.types";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
 import { isHomologadoPrefixo, resolveIbcPrefixo } from "../services/getIbcIdentifierPrefix";
@@ -52,6 +53,14 @@ export type StageTrocaPendente = {
   codCli: string | null;
   numPed: string | null;
   origem: "TROCA" | "CHEGARAM_A_MAIS";
+};
+
+export type ResolucaoCardChegaramAMais = "ABERTURA" | "VENDA" | "CADASTRO_NOVO";
+
+/** Card anônimo lido para o cadastro sem origem. */
+export type CardChegaramAMaisParaCadastro = {
+  id: string;
+  resolucao: ResolucaoCardChegaramAMais | null;
 };
 
 /** Card anônimo de Chegaram a mais ainda sem resolução na Entrada no pátio. */
@@ -119,6 +128,8 @@ export interface IIbcConciliacaoRepository {
   findStage(stageId: string): Promise<StageTrocaParaCadastro | null>;
   listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
   listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
+  findCardChegaramAMais(cardId: string): Promise<CardChegaramAMaisParaCadastro | null>;
+  resolverCadastroNovo(cardId: string, ibcId: string, entradaPatioIbcId: string): Promise<boolean>;
   listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
   vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean>;
   listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]>;
@@ -148,7 +159,7 @@ export type EntradaParaReabrir = {
   id: string;
   ibcId: string;
   status: "PENDENTE" | "CONCLUIDA";
-  origem: "RETORNO" | "TROCA";
+  origem: EntradaPatioOrigem;
   abertoEm: Date;
 };
 
@@ -191,7 +202,7 @@ export type FotoParaReabrirViagem = {
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
   stages: StageParaReabrir[];
-  entradasChegaramAMais: { id: string }[];
+  entradasChegaramAMais: { id: string; resolucao: ResolucaoCardChegaramAMais | null }[];
   entradas: EntradaParaReabrir[];
   containers: ContainerParaReabrir[];
   saldos: SaldoParaReabrir[];
@@ -607,6 +618,23 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
     });
   }
 
+  async findCardChegaramAMais(cardId: string): Promise<CardChegaramAMaisParaCadastro | null> {
+    const row = await this.prisma.entradaChegaramAMais.findUnique({
+      where: { id: cardId },
+      select: { id: true, resolucao: true },
+    });
+    if (!row) return null;
+    return { id: row.id, resolucao: row.resolucao };
+  }
+
+  async resolverCadastroNovo(cardId: string, ibcId: string, entradaPatioIbcId: string): Promise<boolean> {
+    const claimed = await this.prisma.entradaChegaramAMais.updateMany({
+      where: { id: cardId, resolucao: null },
+      data: { resolucao: "CADASTRO_NOVO", ibcId, entradaPatioIbcId },
+    });
+    return claimed.count === 1;
+  }
+
   async listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]> {
     const pedidos = codClisUnicos(codClis);
     if (pedidos.length === 0) return [];
@@ -682,7 +710,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
           },
         },
         chegaramAMaisLinhas: { select: { ibcId: true, semIdentificador: true } },
-        entradasChegaramAMais: { select: { id: true }, orderBy: { ordem: "asc" } },
+        entradasChegaramAMais: { select: { id: true, resolucao: true }, orderBy: { ordem: "asc" } },
         trocaStages: { select: { id: true, ibcCadastradoId: true } },
         avisosRepresentante: { select: { id: true } },
       },
@@ -791,7 +819,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       }
       if (cardIds.length > 0) {
         await tx.entradaChegaramAMais.deleteMany({
-          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId },
+          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId, resolucao: null },
         });
       }
       if (stageIds.length > 0) {

@@ -172,6 +172,15 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
                   },
                 },
               },
+              {
+                expedicaoIbc: {
+                  is: {
+                    entradasChegaramAMais: {
+                      some: { entradaPatio: { status: "PENDENTE" } },
+                    },
+                  },
+                },
+              },
             ],
           },
         ],
@@ -197,6 +206,11 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
                 },
               },
             },
+            entradasChegaramAMais: {
+              select: {
+                entradaPatio: { select: { ibcId: true, status: true } },
+              },
+            },
           },
         },
       },
@@ -212,6 +226,9 @@ export class IbcExpedicaoRepository implements IIbcExpedicaoRepository {
       for (const marca of carga.expedicaoIbc?.conciliacoes ?? []) {
         const ibc = marca.ibcEntrada;
         if (ibc && ibc.entradasPatio.length > 0) ibcIds.add(ibc.id);
+      }
+      for (const card of carga.expedicaoIbc?.entradasChegaramAMais ?? []) {
+        if (card.entradaPatio?.status === "PENDENTE") ibcIds.add(card.entradaPatio.ibcId);
       }
       if (ibcIds.size === 0) return [];
       return [
