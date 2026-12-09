@@ -31,7 +31,7 @@ export default function CancelarInspecaoEntradaButton({ codCar }: { codCar: numb
           size="sm"
           aria-label="Cancelar inspeção e entrada"
           disabled={cancelar.isPending}
-          className="h-8 shrink-0 px-2 text-xs"
+          className="h-8 shrink-0 border-amber-700 bg-amber-500/10 px-2 text-xs text-amber-700 hover:bg-amber-700 hover:text-amber-50"
         >
           Cancelar inspeção e entrada
         </Button>

@@ -145,17 +145,18 @@ describe("CargaIbcCard", () => {
     assert.doesNotMatch(markup, /BORGES E GARCIA|Cliente A/);
   });
 
-  it("mostra a seta de voltar para em viagem só quando a reabertura é permitida", () => {
+  it("mostra cancelar inspeção e entrada só quando o cancelamento é permitido", () => {
     const markup = renderCard(
       React.createElement(CargaIbcCard, {
         variant: "entrada",
         item: itemEntrada(),
-        podeReabrirViagem: true,
+        podeCancelarInspecaoEntrada: true,
       }),
     );
 
-    assert.match(markup, /aria-label="Voltar para em viagem"/);
     assert.match(markup, /aria-label="Cancelar inspeção e entrada"/);
+    assert.match(markup, /border-amber-700/);
+    assert.doesNotMatch(markup, /Voltar para em viagem/);
     assert.doesNotMatch(markup, /href="\/expedicao-ibc\/384\/fechar-viagem"/);
   });
 });

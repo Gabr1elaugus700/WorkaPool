@@ -8,20 +8,8 @@ import {
   User,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useReabrirViagem } from "../hooks/useReabrirViagem";
 import CancelarInspecaoEntradaButton from "./CancelarInspecaoEntradaButton";
 import { formatCount } from "@/utils/formatCount";
 import { formatIsoDateLabel, formatIsoDayMonthTimeLabel } from "@/utils/formatDate";
@@ -41,7 +29,7 @@ import {
 type Props =
   | { variant: "aguardando"; item: CargaExpedicaoListItemDTO }
   | { variant: "em-viagem"; item: CargaEmViagemListItemDTO }
-  | { variant: "entrada"; item: CargaAguardandoEntradaListItemDTO; podeReabrirViagem?: boolean };
+  | { variant: "entrada"; item: CargaAguardandoEntradaListItemDTO; podeCancelarInspecaoEntrada?: boolean };
 
 const HEADER_ICON_BUTTON =
   "h-8 w-8 shrink-0 border-2 bg-transparent shadow-none";
@@ -154,41 +142,6 @@ function Avancar({ to, label }: { to: string; label: string }) {
   );
 }
 
-function VoltarParaEmViagem({ codCar }: { codCar: number }) {
-  const reabrir = useReabrirViagem();
-
-  return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-label="Voltar para em viagem"
-          disabled={reabrir.isPending}
-          className={`${HEADER_ICON_BUTTON} border-amber-700 bg-amber-500/10 text-amber-700 hover:bg-amber-700 hover:text-amber-50`}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden />
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Voltar para em viagem?</AlertDialogTitle>
-          <AlertDialogDescription>
-            A viagem volta para Em viagem. As entradas pendentes são canceladas e a conciliação pode ser corrigida.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-          <AlertDialogAction disabled={reabrir.isPending} onClick={() => reabrir.mutate(codCar)}>
-            Confirmar
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
 function Voltar({ to, label }: { to: string; label: string }) {
   return (
     <Button
@@ -238,11 +191,8 @@ export default function CargaIbcCard(props: Props) {
           {props.variant === "em-viagem" ? (
             <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
           ) : null}
-          {props.variant === "entrada" && props.podeReabrirViagem ? (
-            <>
-              <CancelarInspecaoEntradaButton codCar={item.codCar} />
-              <VoltarParaEmViagem codCar={item.codCar} />
-            </>
+          {props.variant === "entrada" && props.podeCancelarInspecaoEntrada ? (
+            <CancelarInspecaoEntradaButton codCar={item.codCar} />
           ) : null}
           {props.variant === "em-viagem" ? (
             <ExportarRelatorioViagemButton

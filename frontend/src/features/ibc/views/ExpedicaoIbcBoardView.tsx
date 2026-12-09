@@ -38,7 +38,7 @@ function painelDaRota(etapa: string | undefined): Painel | null {
 export default function ExpedicaoIbcBoardView() {
   const { user } = useAuth();
   const { codCar: codCarParam, etapa } = useParams<{ codCar?: string; etapa?: string }>();
-  const podeReabrirViagem = user?.role === "ADMIN" || user?.role === "GERENTE_DPTO";
+  const podeCancelarInspecaoEntrada = user?.role === "ADMIN" || user?.role === "GERENTE_DPTO";
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const codCar = parseCodCar(codCarParam);
@@ -124,7 +124,7 @@ export default function ExpedicaoIbcBoardView() {
               key={item.codCar}
               variant="entrada"
               item={item}
-              podeReabrirViagem={podeReabrirViagem}
+              podeCancelarInspecaoEntrada={podeCancelarInspecaoEntrada}
             />
           ))}
         </ExpedicaoIbcKanbanColumn>
