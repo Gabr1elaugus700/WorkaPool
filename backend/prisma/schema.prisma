@@ -231,6 +231,7 @@ model Ibc {
   checklistVinculos      IbcChecklistVinculo[]
   inspecoes              IbcInspecao[]
   entradasPatio          EntradaPatioIbc[]
+  entradaChegaramAMaisClaim EntradaChegaramAMais? @relation("ChegaramAMaisClaim")
 
   @@unique([prefixo, sequencial])
   @@index([loteId])
@@ -367,14 +368,26 @@ model ConciliacaoChegaramAMais {
   @@index([expedicaoIbcId])
 }
 
-/// Um card anônimo de Chegaram a mais na Entrada no pátio desta carga. Sem IBC: a resolução fica para a Entrada.
-model EntradaChegaramAMais {
-  id             String   @id @default(uuid())
-  expedicaoIbcId String
-  ordem          Int
-  criadoEm       DateTime @default(now())
+enum EntradaChegaramAMaisResolucao {
+  ABERTURA
+  VENDA
+  CADASTRO_NOVO
+}
 
-  expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
+/// Um card anônimo de Chegaram a mais na Entrada no pátio desta carga.
+/// `resolucao` null: ainda sem origem. Um IBC ocupa no máximo um card (`ibcId` único).
+model EntradaChegaramAMais {
+  id                String                          @id @default(uuid())
+  expedicaoIbcId    String
+  ordem             Int
+  criadoEm          DateTime                        @default(now())
+  ibcId             String?                         @unique
+  resolucao         EntradaChegaramAMaisResolucao?
+  entradaPatioIbcId String?                         @unique
+
+  expedicao    ExpedicaoIbc     @relation(fields: [expedicaoIbcId], references: [id])
+  ibc          Ibc?             @relation("ChegaramAMaisClaim", fields: [ibcId], references: [id])
+  entradaPatio EntradaPatioIbc? @relation(fields: [entradaPatioIbcId], references: [id])
 
   @@unique([expedicaoIbcId, ordem])
   @@index([expedicaoIbcId])
@@ -860,6 +873,7 @@ model EntradaPatioIbc {
   abertoPor      User               @relation("EntradaPatioAbertaPor", fields: [abertoPorId], references: [id])
   concluidoPor   User?              @relation("EntradaPatioConcluidaPor", fields: [concluidoPorId], references: [id])
   inspecoes      IbcInspecao[]
+  chegouAMais    EntradaChegaramAMais?
 
   @@index([ibcId, status])
   @@index([status, abertoEm])

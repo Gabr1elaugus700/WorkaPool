@@ -587,6 +587,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
 
   async listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]> {
     const rows = await this.prisma.entradaChegaramAMais.findMany({
+      where: { resolucao: null },
       include: { expedicao: { include: { carga: true } } },
       orderBy: [{ expedicaoIbcId: "asc" }, { ordem: "asc" }],
     });
