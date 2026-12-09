@@ -3,7 +3,6 @@ import { AlertCircle, PackagePlus, Truck, Undo2, Warehouse, type LucideIcon } fr
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import type {
-  ChegaramAMaisLinhaDTO,
   ClassificacaoTroca,
   ConciliacaoViagemDTO,
   DestinoConciliacao,
@@ -45,7 +44,6 @@ function QuantidadeViagem({
 type Props = {
   viagem: ConciliacaoViagemDTO;
   grupos: readonly PlacaGrupoPaletaDTO[];
-  chegaramAMaisLinhas: readonly ChegaramAMaisLinhaDTO[];
   trocaAberta: { identificador: string } | null;
   aviso: string | null;
   salvando: boolean;
@@ -58,8 +56,8 @@ type Props = {
   onMarcarContainerNovo: (alocacaoIbcId: string, numPed: string) => void;
   onConfirmarTroca: (classificacao: ClassificacaoTroca, identificadorVoltou: string) => void;
   onCancelarTroca: () => void;
-  onAdicionarExcedente: (identificador: string | null) => void;
-  onRemoverExcedente: (indice: number) => void;
+  onAumentarChegaramAMais: () => void;
+  onDiminuirChegaramAMais: () => void;
   onSalvar: () => void;
   onFechar: () => void;
   onConfirmarFechamento: () => void;
@@ -69,7 +67,6 @@ type Props = {
 export default function CargaIbcFecharViagemEtapa({
   viagem,
   grupos,
-  chegaramAMaisLinhas,
   trocaAberta,
   aviso,
   salvando,
@@ -82,8 +79,8 @@ export default function CargaIbcFecharViagemEtapa({
   onMarcarContainerNovo,
   onConfirmarTroca,
   onCancelarTroca,
-  onAdicionarExcedente,
-  onRemoverExcedente,
+  onAumentarChegaramAMais,
+  onDiminuirChegaramAMais,
   onSalvar,
   onFechar,
   onConfirmarFechamento,
@@ -93,7 +90,7 @@ export default function CargaIbcFecharViagemEtapa({
   const visao = useMemo(() => conciliacaoVolta.montarVisao(viagem, grupos), [viagem, grupos]);
   const voltaram = visao.retornaram.length;
   const ficaram = viagem.itens.filter((item) => item.destino === "FICOU").length;
-  const extras = chegaramAMaisLinhas.length;
+  const extras = viagem.chegaramAMais;
   const vieramNoCaminhao = voltaram + extras;
 
   return (
@@ -134,7 +131,17 @@ export default function CargaIbcFecharViagemEtapa({
             <span className="min-w-0">
               <span className="block text-sm text-foreground">Chegaram a mais</span>
             </span>
-            <span id="chegaram-a-mais" className="ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground" aria-live="polite">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={bloqueada || extras <= 0}
+              aria-label="Diminuir Chegaram a mais"
+              onClick={onDiminuirChegaramAMais}
+            >
+              −
+            </Button>
+            <span id="chegaram-a-mais" className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground" aria-live="polite">
               {extras}
             </span>
             <Button
@@ -142,27 +149,13 @@ export default function CargaIbcFecharViagemEtapa({
               variant="outline"
               size="sm"
               disabled={bloqueada}
-              aria-label="Adicionar container que chegou a mais"
-              onClick={() => onAdicionarExcedente(null)}
+              aria-label="Aumentar Chegaram a mais"
+              onClick={onAumentarChegaramAMais}
             >
-              Incluir
+              +
             </Button>
           </div>
         </div>
-        {chegaramAMaisLinhas.length === 0 ? null : (
-          <ul className="mt-3 space-y-2">
-            {chegaramAMaisLinhas.map((linha, indice) => (
-              <li key={`${linha.identificador ?? "sem"}-${indice}`} className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
-                <span>{linha.semIdentificador ? "Excedente" : linha.identificador}</span>
-                {bloqueada ? null : (
-                  <Button type="button" variant="outline" size="sm" aria-label={`Remover excedente ${indice + 1}`} onClick={() => onRemoverExcedente(indice)}>
-                    Remover
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
         {visao.retornaram.length === 0 ? null : (
           <ul className="mt-3 flex flex-wrap gap-2">
             {visao.retornaram.map((item) => (

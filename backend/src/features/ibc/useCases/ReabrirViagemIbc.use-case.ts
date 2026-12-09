@@ -5,13 +5,13 @@ import {
   AptidaoReaberturaIbc,
   ContainerParaReabrir,
   EfeitoReaberturaIbc,
-  EntradaParaReabrir,
   FotoParaReabrirViagem,
   IIbcConciliacaoRepository,
   MarcaConciliacaoSalva,
   SaldoParaReabrir,
 } from "../repositories/IbcConciliacaoRepository";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
+import { entradasDesteFechamento } from "../services/entradasDesteFechamento";
 import { isDataLimiteDue } from "../utils/ibcDataLimite";
 import { loadCargaFotoExpedicao } from "./loadCargaFotoExpedicao";
 
@@ -44,12 +44,21 @@ export class ReabrirViagemIbcUseCase {
     }
     const foto = await this.conciliacoes.carregarParaReabrir(expedicao.id);
     const fechadaEm = expedicao.viagemFechadaEm;
-    const entradasDesteFechamento = entradasAbertasNesteFechamento(foto, fechadaEm);
-    if (entradasDesteFechamento.some((entrada) => entrada.status === "CONCLUIDA")) {
+    const entradasDesteFechamentoLista = entradasDesteFechamento(foto, fechadaEm);
+    if (entradasDesteFechamentoLista.some((entrada) => entrada.status === "CONCLUIDA")) {
       throw new AppError({
         message: "Uma entrada deste fechamento já foi concluída",
         statusCode: 409,
         code: "IBC_REABERTURA_ENTRADA_CONCLUIDA",
+        details: { codCar: input.codCar },
+      });
+    }
+    const entradasDesteFechamentoIds = new Set(entradasDesteFechamentoLista.map((entrada) => entrada.id));
+    if (foto.inspecoes.some((inspecao) => entradasDesteFechamentoIds.has(inspecao.entradaPatioId))) {
+      throw new AppError({
+        message: "Uma inspeção deste fechamento ainda não foi cancelada",
+        statusCode: 409,
+        code: "IBC_REABERTURA_INSPECAO_NAO_CANCELADA",
         details: { codCar: input.codCar },
       });
     }
@@ -61,10 +70,19 @@ export class ReabrirViagemIbcUseCase {
         details: { codCar: input.codCar },
       });
     }
+    if (foto.entradasChegaramAMais.some((card) => card.resolucao === "CADASTRO_NOVO")) {
+      throw new AppError({
+        message: "Um Chegaram a mais desta viagem já foi cadastrado como IBC novo",
+        statusCode: 409,
+        code: "IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO",
+        details: { codCar: input.codCar },
+      });
+    }
     const efeitos = efeitosDaReabertura(foto, expedicao.id, input.codCar, this.now());
     const aberturas = idsQueVoltaramEmAbertura(foto, expedicao.id);
-    const saldosDeste = saldosDesteFechamento(foto, expedicao.id, fechadaEm, aberturas);
-    if (temSaldoPosterior(foto, fechadaEm, saldosDeste, aberturas)) {
+    const pontos = pontosEmEntrada(foto);
+    const saldosDeste = saldosDesteFechamento(foto, expedicao.id, fechadaEm, aberturas, pontos);
+    if (temSaldoPosterior(foto, fechadaEm, saldosDeste, aberturas, pontos)) {
       throw new AppError({
         message: "Há movimento de saldo deste container depois do fechamento",
         statusCode: 409,
@@ -74,46 +92,19 @@ export class ReabrirViagemIbcUseCase {
     }
     await this.conciliacoes.reabrirViagem({
       expedicaoId: expedicao.id,
-      entradaIds: entradasDesteFechamento.map((entrada) => entrada.id),
+      entradaIds: entradasDesteFechamentoLista.map((entrada) => entrada.id),
       efeitos,
       stageIds: foto.stages.map((stage) => stage.id),
+      entradaChegaramAMaisIds: [
+        ...foto.entradasChegaramAMais.filter((card) => card.resolucao == null).map((card) => card.id),
+        ...pontos.map((card) => card.id),
+      ],
       saldoIds: saldosDeste.map((saldo) => saldo.id),
       avisoIds: foto.avisoIds,
       outboxIds: foto.outbox.filter((evento) => evento.publishedAt == null).map((evento) => evento.id),
     });
     return { codCar: carga.codCar, expedicaoIbcId: expedicao.id };
   }
-}
-
-function entradasAbertasNesteFechamento(foto: FotoParaReabrirViagem, fechadaEm: Date): EntradaParaReabrir[] {
-  const esperadas = entradasEsperadas(foto);
-  return foto.entradas.filter((entrada) => (
-    esperadas.some((esperada) => (
-      esperada.ibcId === entrada.ibcId
-      && esperada.origem === entrada.origem
-      && entrada.abertoEm.getTime() >= fechadaEm.getTime()
-    ))
-  ));
-}
-
-function entradasEsperadas(foto: FotoParaReabrirViagem): Array<{ ibcId: string; origem: "RETORNO" | "TROCA" }> {
-  const esperadas: Array<{ ibcId: string; origem: "RETORNO" | "TROCA" }> = [];
-  for (const marca of foto.marcas) {
-    if (marca.destino === "RETORNOU") {
-      const saiu = foto.containers.find((item) => item.alocacaoIbcId === marca.alocacaoIbcId);
-      if (saiu) esperadas.push({ ibcId: saiu.ibcId, origem: "RETORNO" });
-    }
-    if (marca.destino === "TROCA" && marca.classificacaoTroca === "REALIZADA" && marca.ibcVoltouId) {
-      esperadas.push({ ibcId: marca.ibcVoltouId, origem: "RETORNO" });
-    }
-    if (marca.destino === "TROCA" && !marca.classificacaoTroca && marca.ibcEntradaId) {
-      esperadas.push({ ibcId: marca.ibcEntradaId, origem: "TROCA" });
-    }
-  }
-  for (const linha of foto.linhasChegaramAMais) {
-    if (linha.ibcId) esperadas.push({ ibcId: linha.ibcId, origem: "RETORNO" });
-  }
-  return esperadas;
 }
 
 function efeitosDaReabertura(
@@ -180,7 +171,26 @@ function efeitosDaReabertura(
     }
     efeitos.push(efeitoClienteAbertura(chegou));
   }
+  for (const card of foto.entradasChegaramAMais) {
+    if ((card.resolucao !== "ABERTURA" && card.resolucao !== "VENDA") || !card.ibcId) continue;
+    const container = containerPorIbc(foto, card.ibcId);
+    if (container.custodia !== "ENTRADA") {
+      if (card.entradaPatioIbcId) exigirCustodia(container, "ENTRADA", codCar);
+      continue;
+    }
+    efeitos.push(card.resolucao === "VENDA" ? efeitoClienteVenda(container) : efeitoClienteAbertura(container));
+  }
   return efeitos;
+}
+
+type CardDoPonto = FotoParaReabrirViagem["entradasChegaramAMais"][number];
+
+function pontosEmEntrada(foto: FotoParaReabrirViagem): CardDoPonto[] {
+  return foto.entradasChegaramAMais.filter((card) => {
+    if ((card.resolucao !== "ABERTURA" && card.resolucao !== "VENDA") || !card.ibcId) return false;
+    const container = foto.containers.find((item) => item.ibcId === card.ibcId);
+    return container?.custodia === "ENTRADA";
+  });
 }
 
 function idsQueVoltaramEmAbertura(foto: FotoParaReabrirViagem, expedicaoId: string): Set<string> {
@@ -202,11 +212,15 @@ function saldosDesteFechamento(
   expedicaoId: string,
   fechadaEm: Date,
   aberturas: ReadonlySet<string>,
+  pontos: readonly CardDoPonto[],
 ): SaldoParaReabrir[] {
-  const proprios = foto.saldos.filter((row) => (
-    row.expedicaoIbcId === expedicaoId
-    && (row.tipo === "DIVIDA" || row.tipo === "CREDITO_CONTAINER")
-  ));
+  const creditoPreservado = ibcsComCreditoNoCard(foto);
+  const proprios = foto.saldos.filter((row) => {
+    if (row.expedicaoIbcId !== expedicaoId) return false;
+    if (row.tipo === "DIVIDA") return true;
+    if (row.tipo !== "CREDITO_CONTAINER") return false;
+    return row.ibcId == null || !creditoPreservado.has(row.ibcId);
+  });
   const instante = fechadaEm.getTime();
   const creditos = foto.saldos.filter((row) => (
     row.tipo === "CREDITO_RETORNO"
@@ -214,7 +228,25 @@ function saldosDesteFechamento(
     && aberturas.has(row.ibcId)
     && row.createdAt.getTime() === instante
   ));
-  return [...proprios, ...creditos];
+  return [...proprios, ...creditos, ...creditosRetornoDoPonto(foto, fechadaEm, pontos)];
+}
+
+function creditosRetornoDoPonto(
+  foto: FotoParaReabrirViagem,
+  fechadaEm: Date,
+  pontos: readonly CardDoPonto[],
+): SaldoParaReabrir[] {
+  const linhas: SaldoParaReabrir[] = [];
+  for (const card of pontos) {
+    if (card.resolucao !== "ABERTURA" || !card.ibcId) continue;
+    const posteriores = foto.saldos.filter((row) => (
+      row.tipo === "CREDITO_RETORNO"
+      && row.ibcId === card.ibcId
+      && row.createdAt.getTime() > fechadaEm.getTime()
+    ));
+    if (posteriores.length === 1) linhas.push(posteriores[0]!);
+  }
+  return linhas;
 }
 
 function temSaldoPosterior(
@@ -222,9 +254,13 @@ function temSaldoPosterior(
   fechadaEm: Date,
   desteFechamento: readonly SaldoParaReabrir[],
   aberturas: ReadonlySet<string>,
+  pontos: readonly CardDoPonto[],
 ): boolean {
   const ids = new Set(desteFechamento.map((row) => row.id));
   const afetados = new Set<string>(aberturas);
+  for (const card of pontos) {
+    if (card.ibcId) afetados.add(card.ibcId);
+  }
   for (const row of desteFechamento) {
     if (row.ibcId) afetados.add(row.ibcId);
   }
@@ -234,6 +270,15 @@ function temSaldoPosterior(
     && !ids.has(row.id)
     && row.createdAt.getTime() > fechadaEm.getTime()
   ));
+}
+
+function ibcsComCreditoNoCard(foto: FotoParaReabrirViagem): Set<string> {
+  const emEntrada = new Set(pontosEmEntrada(foto).flatMap((card) => (card.ibcId ? [card.ibcId] : [])));
+  const ids = new Set<string>();
+  for (const card of foto.entradasChegaramAMais) {
+    if (card.resolucao != null && card.ibcId && !emEntrada.has(card.ibcId)) ids.add(card.ibcId);
+  }
+  return ids;
 }
 
 function eraVendaNesteFechamento(foto: FotoParaReabrirViagem, expedicaoId: string, ibcId: string): boolean {

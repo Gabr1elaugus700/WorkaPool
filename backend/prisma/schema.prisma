@@ -231,6 +231,7 @@ model Ibc {
   checklistVinculos      IbcChecklistVinculo[]
   inspecoes              IbcInspecao[]
   entradasPatio          EntradaPatioIbc[]
+  entradaChegaramAMaisClaim EntradaChegaramAMais? @relation("ChegaramAMaisClaim")
 
   @@unique([prefixo, sequencial])
   @@index([loteId])
@@ -309,6 +310,7 @@ model ExpedicaoIbc {
   conciliacoes     ConciliacaoViagemIbc[]
   retornosSemId    ConciliacaoRetornoSemId[]
   chegaramAMaisLinhas ConciliacaoChegaramAMais[]
+  entradasChegaramAMais EntradaChegaramAMais[]
   trocaStages      ConciliacaoTrocaStage[]
   avisosRepresentante AvisoRepresentanteIbc[]
   saldoLancamentos    IbcSaldoLancamento[]
@@ -351,7 +353,7 @@ model ConciliacaoRetornoSemId {
   @@unique([expedicaoIbcId, chaveCliente])
 }
 
-/// Container que chegou além dos que saíram nesta carga. Uma linha por container.
+/// Legado do identificador no Fechar viagem. O fluxo novo grava só a quantidade e abre EntradaChegaramAMais.
 model ConciliacaoChegaramAMais {
   id             String  @id @default(uuid())
   expedicaoIbcId String
@@ -361,6 +363,31 @@ model ConciliacaoChegaramAMais {
 
   expedicao ExpedicaoIbc @relation(fields: [expedicaoIbcId], references: [id])
   ibc       Ibc?         @relation(fields: [ibcId], references: [id])
+
+  @@unique([expedicaoIbcId, ordem])
+  @@index([expedicaoIbcId])
+}
+
+enum EntradaChegaramAMaisResolucao {
+  ABERTURA
+  VENDA
+  CADASTRO_NOVO
+}
+
+/// Um card anônimo de Chegaram a mais na Entrada no pátio desta carga.
+/// `resolucao` null: ainda sem origem. Um IBC ocupa no máximo um card (`ibcId` único).
+model EntradaChegaramAMais {
+  id                String                          @id @default(uuid())
+  expedicaoIbcId    String
+  ordem             Int
+  criadoEm          DateTime                        @default(now())
+  ibcId             String?                         @unique
+  resolucao         EntradaChegaramAMaisResolucao?
+  entradaPatioIbcId String?                         @unique
+
+  expedicao    ExpedicaoIbc     @relation(fields: [expedicaoIbcId], references: [id])
+  ibc          Ibc?             @relation("ChegaramAMaisClaim", fields: [ibcId], references: [id])
+  entradaPatio EntradaPatioIbc? @relation(fields: [entradaPatioIbcId], references: [id])
 
   @@unique([expedicaoIbcId, ordem])
   @@index([expedicaoIbcId])
@@ -846,6 +873,7 @@ model EntradaPatioIbc {
   abertoPor      User               @relation("EntradaPatioAbertaPor", fields: [abertoPorId], references: [id])
   concluidoPor   User?              @relation("EntradaPatioConcluidaPor", fields: [concluidoPorId], references: [id])
   inspecoes      IbcInspecao[]
+  chegouAMais    EntradaChegaramAMais?
 
   @@index([ibcId, status])
   @@index([status, abertoEm])
@@ -854,6 +882,7 @@ model EntradaPatioIbc {
 enum EntradaPatioOrigem {
   RETORNO
   TROCA
+  CHEGARAM_A_MAIS
 }
 
 enum EntradaPatioStatus {

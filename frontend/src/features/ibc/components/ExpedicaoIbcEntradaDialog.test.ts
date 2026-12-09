@@ -187,6 +187,57 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     assert.equal(view.queryByRole("heading", { name: "Entrada no pátio" }), null);
   });
 
+  it("mostra os cards anônimos de Chegaram a mais e mantém a Troca futura no stage", async () => {
+    const carga: CargaAguardandoEntradaListItemDTO = {
+      ...CARGA,
+      entradas: [],
+      quantidadeIbcs: 3,
+      stages: [{
+        id: "stage-1",
+        codCar: 384,
+        identificadorFicou: "HMH00001",
+        cliente: "Beta",
+        codCli: "2",
+        numPed: "10",
+        origem: "TROCA",
+        sugestoes: [],
+      }],
+      chegaramAMais: [
+        { id: "card-1", ordem: 0, criadoEm: "2026-12-01T19:10:00.000Z" },
+        { id: "card-2", ordem: 1, criadoEm: "2026-12-01T19:10:00.000Z" },
+      ],
+    };
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      const view = rtl.render(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(ExpedicaoIbcEntradaDialog, { carga, onClose: () => undefined }),
+          ),
+        ),
+      );
+      assert.equal(view.getAllByRole("heading", { name: "Chegaram a mais" }).length, 2);
+      assert.equal(view.getAllByText("Data limite de uso").length, 2);
+      assert.equal(view.getAllByRole("button", { name: "Cadastrar IBC" }).length, 2);
+      assert.equal(view.queryByRole("heading", { name: /dívida|abertura/i }), null);
+      assert.ok(view.getByRole("heading", { name: "Stage · ficou HMH00001" }));
+      assert.equal(view.queryByRole("heading", { name: "Stage de troca" }), null);
+      const cadastrarStage = view.getAllByRole("button").filter((button) => button.textContent === "Cadastrar");
+      assert.equal(cadastrarStage.length, 1);
+      assert.equal(view.queryByRole("button", { name: "Inspecionar" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+    }
+  });
+
   it("o diálogo de entrada não oferece Voltar para em viagem", async () => {
     const fetchOriginal = globalThis.fetch;
     globalThis.fetch = async () => new Response(JSON.stringify([]), {
@@ -199,12 +250,14 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
       await admin.findByRole("button", { name: "Inspecionar" });
       assert.ok(admin.getByRole("button", { name: "Concluir entrada" }));
       assert.equal(admin.queryByRole("button", { name: "Voltar para em viagem" }), null);
+      assert.equal(admin.queryByRole("button", { name: "Cancelar inspeção e entrada" }), null);
 
       rtl.cleanup();
       localStorage.setItem("token", tokenDoPapel("ALMOX"));
       const almox = render();
       await almox.findByRole("button", { name: "Inspecionar" });
       assert.equal(almox.queryByRole("button", { name: "Voltar para em viagem" }), null);
+      assert.equal(almox.queryByRole("button", { name: "Cancelar inspeção e entrada" }), null);
     } finally {
       globalThis.fetch = fetchOriginal;
       localStorage.removeItem("token");
@@ -267,6 +320,51 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     } finally {
       globalThis.fetch = fetchOriginal;
       localStorage.removeItem("token");
+    }
+  });
+
+  it("o card pede confirmação duas vezes antes de cancelar inspeção e entrada", async () => {
+    const chamadas: { url: string; method: string; body: string }[] = [];
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      chamadas.push({ url, method: init?.method ?? "GET", body: typeof init?.body === "string" ? init.body : "" });
+      return new Response(JSON.stringify({ codCar: 384, expedicaoIbcId: "exp-1" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    try {
+      const view = rtl.render(
+        React.createElement(
+          MemoryRouter,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(CargaIbcCard, { variant: "entrada", item: CARGA, podeReabrirViagem: true }),
+          ),
+        ),
+      );
+      const cancelar = view.getByRole("button", { name: "Cancelar inspeção e entrada" });
+      assert.ok(view.getByRole("button", { name: "Voltar para em viagem" }));
+      assert.notEqual(cancelar, view.getByRole("button", { name: "Voltar para em viagem" }));
+      rtl.fireEvent.click(cancelar);
+      await view.findByText("A inspeção e a entrada deste fechamento serão desfeitas. A viagem continua fechada.");
+      rtl.fireEvent.click(view.getByRole("button", { name: "Continuar" }));
+      await view.findByText("Confirme outra vez para desfazer a inspeção e a entrada. A carga não volta para Em viagem.");
+      assert.equal(chamadas.some((chamada) => chamada.method === "POST"), false);
+      rtl.fireEvent.click(view.getByRole("button", { name: "Confirmar cancelamento" }));
+      await rtl.waitFor(() => {
+        const post = chamadas.find((chamada) => (
+          chamada.method === "POST" && chamada.url.includes("/api/ibc/expedicoes/384/cancelar-inspecao-entrada")
+        ));
+        assert.ok(post);
+        assert.equal(post?.body, JSON.stringify({ confirmado: true }));
+      });
+      assert.equal(chamadas.filter((chamada) => chamada.method === "POST").length, 1);
+    } finally {
+      globalThis.fetch = fetchOriginal;
     }
   });
 

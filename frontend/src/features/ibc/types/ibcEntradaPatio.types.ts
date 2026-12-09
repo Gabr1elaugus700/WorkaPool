@@ -1,6 +1,6 @@
 import type { IbcMotivoInaptidao } from "./ibcCadastro.types";
 
-export type EntradaPatioOrigem = "RETORNO" | "TROCA";
+export type EntradaPatioOrigem = "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
 
 export type EntradaPatioFilaItem = {
   id: string;

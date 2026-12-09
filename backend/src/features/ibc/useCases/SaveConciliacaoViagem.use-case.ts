@@ -5,7 +5,6 @@ import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository
 import {
   ClassificacaoTrocaSalva,
   IIbcConciliacaoRepository,
-  LinhaChegaramAMaisSalva,
   SalvarConciliacaoData,
 } from "../repositories/IbcConciliacaoRepository";
 import { assertIbcCompativelNaVolta } from "../services/assertIbcCompativelNaVolta";
@@ -29,7 +28,6 @@ export type SalvarConciliacaoInput = {
   }>;
   retornosSemId: Array<{ chaveCliente: string; quantidadePapel: number; confirmouDivergencia?: boolean }>;
   chegaramAMais?: number;
-  chegaramAMaisLinhas?: Array<{ identificador?: string | null; semIdentificador?: boolean }>;
 };
 
 function falha(statusCode: number, code: string, message: string, details: unknown): never {
@@ -61,10 +59,9 @@ export class SaveConciliacaoViagemUseCase {
     const chaves = new Set(conciliacaoViagem.clientes(pedidosIbc).map((cliente) => cliente.chaveCliente));
     const entradas = new Map(marcas.map((marca) => [marca.alocacaoIbcId, marca.ibcEntradaId]));
     const pedidos = new Map(pedidosIbc.map((pedido) => [pedido.numPed, pedido]));
-    const identificadores = [
-      ...(input.itens ?? []).flatMap((item) => item.identificadorVoltou?.trim() ? [item.identificadorVoltou.trim()] : []),
-      ...(input.chegaramAMaisLinhas ?? []).flatMap((linha) => linha.identificador?.trim() ? [linha.identificador.trim()] : []),
-    ];
+    const identificadores = (input.itens ?? []).flatMap((item) => (
+      item.identificadorVoltou?.trim() ? [item.identificadorVoltou.trim()] : []
+    ));
     const conhecidos = identificadores.length > 0
       ? await this.conciliacoes.findPorIdentificadores(identificadores)
       : [];
@@ -111,7 +108,7 @@ function normalizar(
   chaves: Set<string>,
   pedidos: Map<string, CargaPedidoIbcSnapshot>,
   ibcPorIdentificador: Map<string, string>,
-): Pick<SalvarConciliacaoData, "marcas" | "retornos" | "chegaramAMaisLinhas"> {
+): Pick<SalvarConciliacaoData, "marcas" | "retornos"> {
   const vistas = new Set<string>();
   const marcas = input.itens.map((item) => {
     if (vistas.has(item.alocacaoIbcId)) {
@@ -180,13 +177,7 @@ function normalizar(
       confirmouDivergencia: retorno.confirmouDivergencia ?? false,
     };
   });
-  return {
-    marcas,
-    retornos,
-    chegaramAMaisLinhas: input.chegaramAMaisLinhas
-      ? resolverChegaramAMais(input.chegaramAMaisLinhas, ibcPorIdentificador)
-      : undefined,
-  };
+  return { marcas, retornos };
 }
 
 function classificarTroca(
@@ -213,24 +204,4 @@ function classificarTroca(
     falha(422, "IBC_TROCA_VOLTOU_NAO_ENCONTRADO", "Não há IBC com esse identificador", { identificador });
   }
   return { destino: "TROCA", classificacaoTroca: "REALIZADA", ibcVoltouId };
-}
-
-function resolverChegaramAMais(
-  linhas: NonNullable<SalvarConciliacaoInput["chegaramAMaisLinhas"]>,
-  ibcPorIdentificador: Map<string, string>,
-): LinhaChegaramAMaisSalva[] {
-  const vistas = new Set<string>();
-  return linhas.map((linha) => {
-    if (linha.semIdentificador) return { ibcId: null, semIdentificador: true, identificador: null };
-    const identificador = linha.identificador?.trim() ?? "";
-    if (!identificador) {
-      falha(422, "IBC_CHEGARAM_A_MAIS_INVALIDO", "Cada excedente precisa de identificador ou de ficar sem identificador", {});
-    }
-    const chave = identificador.toUpperCase();
-    if (vistas.has(chave)) falha(422, "IBC_CICLO_IBC_REPETIDO", "Este container já foi informado", { identificador });
-    vistas.add(chave);
-    const ibcId = ibcPorIdentificador.get(chave);
-    if (!ibcId) falha(422, "IBC_TROCA_VOLTOU_NAO_ENCONTRADO", "Não há IBC com esse identificador", { identificador });
-    return { ibcId, semIdentificador: false, identificador };
-  });
 }

@@ -62,6 +62,7 @@ describe("IbcConciliacaoRepository.save", () => {
         update: () => Promise.resolve({}),
       },
       conciliacaoRetornoSemId: { upsert: () => Promise.resolve({}) },
+      conciliacaoChegaramAMais: { deleteMany: () => Promise.resolve({ count: 0 }) },
       expedicaoIbc: { update: () => Promise.resolve({}) },
       $transaction: async (batch: Array<Promise<unknown>>) => Promise.all(batch),
     };

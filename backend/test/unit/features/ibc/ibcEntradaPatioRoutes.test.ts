@@ -37,4 +37,28 @@ describe("rotas de entrada no pátio", () => {
     assert.equal(response.status, 400);
     assert.equal(response.body.code, "IBC_ENTRADA_INVALID_BODY");
   });
+
+  it("não publica CHEGARAM_A_MAIS na abertura manual", async () => {
+    const response = await request(app())
+      .post("/api/ibc/ibc-1/entrada-patio")
+      .set("Authorization", `Bearer ${token("ALMOX")}`)
+      .send({ origem: "CHEGARAM_A_MAIS" });
+    assert.equal(response.status, 400);
+    assert.equal(response.body.code, "IBC_ENTRADA_INVALID_BODY");
+  });
+
+  it("exige ALMOX ou ADMIN para buscar e apontar venda no card", async () => {
+    const server = app();
+    assert.equal((await request(server).get("/api/ibc/chegaram-a-mais/vendas?q=HM")).status, 401);
+    assert.equal((await request(server).post("/api/ibc/entrar-chegaram-a-mais/card-1/venda").send({ identificador: "HM-1" })).status, 401);
+
+    const auth = { Authorization: `Bearer ${token("LOGISTICA")}` };
+    assert.equal((await request(server).get("/api/ibc/chegaram-a-mais/vendas?q=HM").set(auth)).status, 403);
+    assert.equal((await request(server).post("/api/ibc/entrar-chegaram-a-mais/card-1/venda").set(auth).send({ identificador: "HM-1" })).status, 403);
+
+    const almox = { Authorization: `Bearer ${token("ALMOX")}` };
+    const vazio = await request(server).post("/api/ibc/entrar-chegaram-a-mais/card-1/venda").set(almox).send({});
+    assert.equal(vazio.status, 400);
+    assert.equal(vazio.body.code, "IBC_CHEGARAM_A_MAIS_INVALID_BODY");
+  });
 });

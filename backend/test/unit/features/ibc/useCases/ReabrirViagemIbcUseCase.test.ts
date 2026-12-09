@@ -57,6 +57,12 @@ type EstadoReabertura = {
   marcas: MarcaConciliacaoSalva[];
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
+  entradasChegaramAMais: {
+    id: string;
+    ibcId?: string | null;
+    resolucao?: "ABERTURA" | "VENDA" | "CADASTRO_NOVO" | null;
+    entradaPatioIbcId?: string | null;
+  }[];
   stages: StageParaReabrir[];
   entradas: EntradaParaReabrir[];
   inspecoes: InspecaoViva[];
@@ -108,6 +114,7 @@ function estadoFechado(): EstadoReabertura {
     marcas: [],
     chegaramAMais: 0,
     linhasChegaramAMais: [],
+    entradasChegaramAMais: [],
     stages: [],
     entradas: [],
     inspecoes: [],
@@ -128,6 +135,7 @@ function estadoRetornou(): EstadoReabertura {
     marcas: [marca("aloc-1"), marca("aloc-2")],
     chegaramAMais: 0,
     linhasChegaramAMais: [],
+    entradasChegaramAMais: [],
     stages: [],
     entradas: [
       entradaPendente("entrada-1", "ibc-1"),
@@ -141,8 +149,6 @@ function estadoRetornou(): EstadoReabertura {
       },
     ],
     inspecoes: [
-      { id: "insp-1", entradaPatioId: "entrada-1" },
-      { id: "insp-2", entradaPatioId: "entrada-2" },
       { id: "insp-antiga", entradaPatioId: "entrada-antiga" },
     ],
     containers,
@@ -182,6 +188,8 @@ function aplicarReabertura(estado: EstadoReabertura, cmd: ReabrirViagemComando):
   }
   const stages = new Set(cmd.stageIds);
   estado.stages = estado.stages.filter((stage) => !stages.has(stage.id));
+  const cards = new Set(cmd.entradaChegaramAMaisIds ?? []);
+  estado.entradasChegaramAMais = estado.entradasChegaramAMais.filter((card) => !cards.has(card.id));
   const saldos = new Set(cmd.saldoIds);
   estado.saldos = estado.saldos.filter((saldo) => !saldos.has(saldo.id));
   const avisos = new Set(cmd.avisoIds);
@@ -208,8 +216,10 @@ function montar(estado: EstadoReabertura, actorRole: Role = Role.ADMIN) {
       marcas: estado.marcas,
       chegaramAMais: estado.chegaramAMais,
       linhasChegaramAMais: estado.linhasChegaramAMais,
+      entradasChegaramAMais: estado.entradasChegaramAMais,
       stages: estado.stages,
       entradas: estado.entradas,
+      inspecoes: estado.inspecoes,
       containers: estado.containers,
       saldos: estado.saldos,
       avisoIds: estado.avisoIds,
@@ -304,9 +314,23 @@ describe("ReabrirViagemIbcUseCase", () => {
     );
   });
 
+  it("recusa reabrir quando a inspeção deste fechamento ainda está gravada", async () => {
+    const estado = estadoRetornou();
+    estado.inspecoes.push({ id: "insp-1", entradaPatioId: "entrada-1" });
+    const { reabrirViagem, run } = montar(estado);
+
+    await assert.rejects(() => run(), recusa("IBC_REABERTURA_INSPECAO_NAO_CANCELADA", 409));
+
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+    assert.equal(estado.viagemFechadaEm, FECHADA);
+    assert.equal(estado.inspecoes.some((inspecao) => inspecao.id === "insp-1"), true);
+    assert.equal(estado.containers[0]?.custodia, "ENTRADA");
+  });
+
   it("recusa quando uma entrada deste fechamento já foi concluída e não grava", async () => {
     const estado = estadoRetornou();
     estado.entradas[0] = { ...estado.entradas[0], status: "CONCLUIDA" };
+    estado.inspecoes.push({ id: "insp-1", entradaPatioId: "entrada-1" });
     const { reabrirViagem, run } = montar(estado);
 
     await assert.rejects(() => run(), recusa("IBC_REABERTURA_ENTRADA_CONCLUIDA", 409));
@@ -389,7 +413,6 @@ describe("ReabrirViagemIbcUseCase", () => {
     estado.prazos.set("aloc-out", new Date("2027-03-01T18:40:00.000Z"));
     estado.encerradaEm.set("aloc-in", FECHADA);
     estado.entradas = [entradaPendente("entrada-in", "ibc-in")];
-    estado.inspecoes = [{ id: "insp-in", entradaPatioId: "entrada-in" }];
     const { run } = montar(estado);
 
     await run();
@@ -499,7 +522,6 @@ describe("ReabrirViagemIbcUseCase", () => {
       { ...entradaPendente("entrada-patio", "ibc-patio"), origem: "TROCA" },
       { ...entradaPendente("entrada-limite", "ibc-limite"), origem: "TROCA" },
     ];
-    estado.inspecoes = [{ id: "insp-patio", entradaPatioId: "entrada-patio" }];
     const { run } = montar(estado);
 
     await run();
@@ -533,6 +555,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     })];
     estado.chegaramAMais = 2;
     estado.linhasChegaramAMais = [{ ibcId: null, semIdentificador: true }];
+    estado.entradasChegaramAMais = [{ id: "card-1" }, { id: "card-2" }];
     estado.stages = [{ id: "stage-1", ibcCadastradoId: null }];
     estado.saldos = [
       saldo("divida", "DIVIDA", "ibc-1", "exp-1", FECHADA),
@@ -544,7 +567,6 @@ describe("ReabrirViagemIbcUseCase", () => {
       { id: "out-publicado", publishedAt: FECHADA },
     ];
     const marcasAntes = estado.marcas.map((item) => ({ ...item }));
-    const linhasAntes = estado.linhasChegaramAMais.map((linha) => ({ ...linha }));
     const { run } = montar(estado);
 
     await run();
@@ -554,10 +576,199 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.deepEqual(estado.avisoIds, []);
     assert.deepEqual(estado.outbox.map((evento) => evento.id), ["out-publicado"]);
     assert.deepEqual(estado.marcas, marcasAntes);
-    assert.deepEqual(estado.linhasChegaramAMais, linhasAntes);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
     assert.equal(estado.chegaramAMais, 2);
     assert.equal(estado.viagemFechadaEm, null);
     assert.equal(estado.viagemFechadaPorId, null);
+  });
+
+  it("recusa a entrada concluída do card de Chegaram a mais e não a trata como Troca", async () => {
+    const estado = estadoFechado();
+    estado.chegaramAMais = 2;
+    estado.marcas = [{
+      alocacaoIbcId: "aloc-1",
+      destino: "RETORNOU",
+      modalidade: null,
+      numPed: null,
+      ibcEntradaId: null,
+    }];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-extra", null, { custodia: "PATIO" }),
+    ];
+    estado.entradas = [{
+      id: "entrada-extra",
+      ibcId: "ibc-extra",
+      status: "CONCLUIDA",
+      origem: "CHEGARAM_A_MAIS",
+      abertoEm: ABERTO_NESTE_FECHAMENTO,
+    }];
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-abertura", resolucao: "ABERTURA", ibcId: "ibc-extra", entradaPatioIbcId: "entrada-extra" },
+    ];
+    estado.saldos = [
+      saldo("credito-retorno", "CREDITO_RETORNO", "ibc-extra", "exp-1", FECHADA),
+      saldo("credito-container", "CREDITO_CONTAINER", "ibc-extra", "exp-1", FECHADA),
+    ];
+    const { reabrirViagem, run } = montar(estado);
+
+    await assert.rejects(() => run(), recusa("IBC_REABERTURA_ENTRADA_CONCLUIDA", 409));
+
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+    assert.equal(estado.viagemFechadaEm, FECHADA);
+    assert.equal(estado.chegaramAMais, 2);
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-extra")?.custodia, "PATIO");
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-1")?.custodia, "ENTRADA");
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-retorno", "credito-container"]);
+    assert.deepEqual(estado.entradasChegaramAMais.map((card) => card.id), ["card-aberto", "card-abertura"]);
+    assert.equal(estado.marcas[0]?.destino, "RETORNOU");
+  });
+
+  it("depois do cancelamento devolve a quantidade, tira o card sem resolução e mantém a marca", async () => {
+    const estado = estadoFechado();
+    estado.chegaramAMais = 3;
+    estado.marcas = [marca("aloc-1")];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-venda", null, { custodia: "PATIO", motivoBaixa: "VENDA" }),
+    ];
+    estado.encerradaEm.set("aloc-1", FECHADA);
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-venda", resolucao: "VENDA", ibcId: "ibc-venda", entradaPatioIbcId: null },
+    ];
+    estado.saldos = [saldo("credito-container", "CREDITO_CONTAINER", "ibc-venda", "exp-1", FECHADA)];
+    const marcasAntes = estado.marcas.map((item) => ({ ...item }));
+    const { run } = montar(estado);
+
+    await run();
+
+    assert.equal(estado.viagemFechadaEm, null);
+    assert.equal(estado.chegaramAMais, 3);
+    assert.deepEqual(estado.entradasChegaramAMais.map((card) => card.id), ["card-venda"]);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-container"]);
+    assert.deepEqual(estado.marcas, marcasAntes);
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-1")?.custodia, "EM_VIAGEM");
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-venda")?.custodia, "PATIO");
+  });
+
+  it("recusa o card cadastrado mesmo depois que a entrada foi cancelada", async () => {
+    const estado = estadoFechado();
+    estado.entradasChegaramAMais = [
+      { id: "card-novo", resolucao: "CADASTRO_NOVO", ibcId: "ibc-novo", entradaPatioIbcId: null },
+    ];
+    const { reabrirViagem, run } = montar(estado);
+
+    await assert.rejects(() => run(), recusa("IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO", 409));
+
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+    assert.equal(estado.viagemFechadaEm, FECHADA);
+    assert.deepEqual(estado.entradasChegaramAMais.map((card) => card.id), ["card-novo"]);
+  });
+
+  it("recusa reabrir quando um Chegaram a mais desta viagem já foi cadastrado como IBC novo", async () => {
+    const estado = estadoFechado();
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null },
+      { id: "card-novo", resolucao: "CADASTRO_NOVO", ibcId: "ibc-novo" },
+    ];
+    const { reabrirViagem, run } = montar(estado);
+
+    await assert.rejects(() => run(), recusa("IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO", 409));
+
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+    assert.equal(estado.viagemFechadaEm, FECHADA);
+    assert.deepEqual(
+      estado.entradasChegaramAMais.map((card) => card.id),
+      ["card-aberto", "card-novo"],
+    );
+  });
+
+  it("desfaz o ponto de Abertura, devolve o container ao cliente e estorna só o crédito deste ponto", async () => {
+    const estado = estadoFechado();
+    estado.chegaramAMais = 2;
+    estado.marcas = [marca("aloc-1")];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-ab", null, {
+        custodia: "ENTRADA",
+        alocacaoEncerradaId: "aloc-ab",
+      }),
+    ];
+    estado.encerradaEm.set("aloc-1", FECHADA);
+    estado.encerradaEm.set("aloc-ab", NOW);
+    estado.entradas = [
+      entradaPendente("entrada-1", "ibc-1"),
+      { ...entradaPendente("entrada-ab", "ibc-ab"), origem: "CHEGARAM_A_MAIS" },
+    ];
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-ab", resolucao: "ABERTURA", ibcId: "ibc-ab", entradaPatioIbcId: "entrada-ab" },
+    ];
+    estado.saldos = [
+      saldo("credito-anterior", "CREDITO_RETORNO", "ibc-ab", "exp-outra", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-do-ponto", "CREDITO_RETORNO", "ibc-ab", "exp-divida", NOW),
+    ];
+    const marcasAntes = estado.marcas.map((item) => ({ ...item }));
+    const { run } = montar(estado);
+
+    await run();
+
+    const abertura = estado.containers.find((item) => item.ibcId === "ibc-ab");
+    assert.equal(abertura?.custodia, "CLIENTE");
+    assert.equal(abertura?.motivoBaixa, null);
+    assert.equal(estado.encerradaEm.get("aloc-ab"), null);
+    assert.deepEqual(estado.entradas.map((entrada) => entrada.id), []);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-anterior"]);
+    assert.equal(estado.containers.find((item) => item.ibcId === "ibc-1")?.custodia, "EM_VIAGEM");
+    assert.deepEqual(estado.marcas, marcasAntes);
+    assert.equal(estado.chegaramAMais, 2);
+    assert.equal(estado.viagemFechadaEm, null);
+  });
+
+  it("desfaz o ponto de Venda, restaura a baixa e estorna só o crédito desta expedição", async () => {
+    const estado = estadoFechado();
+    estado.chegaramAMais = 2;
+    estado.marcas = [marca("aloc-1")];
+    estado.containers = [
+      container("ibc-1", "aloc-1"),
+      container("ibc-venda", null, {
+        custodia: "ENTRADA",
+        motivoBaixa: null,
+        alocacaoEncerradaId: "aloc-venda",
+      }),
+    ];
+    estado.encerradaEm.set("aloc-venda", NOW);
+    estado.entradas = [
+      entradaPendente("entrada-1", "ibc-1"),
+      { ...entradaPendente("entrada-venda", "ibc-venda"), origem: "CHEGARAM_A_MAIS" },
+    ];
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null, ibcId: null, entradaPatioIbcId: null },
+      { id: "card-venda", resolucao: "VENDA", ibcId: "ibc-venda", entradaPatioIbcId: "entrada-venda" },
+    ];
+    estado.saldos = [
+      saldo("credito-outro", "CREDITO_CONTAINER", "ibc-venda", "exp-outra", ABERTO_VIAGEM_ANTERIOR),
+      saldo("credito-do-ponto", "CREDITO_CONTAINER", "ibc-venda", "exp-1", NOW),
+    ];
+    const marcasAntes = estado.marcas.map((item) => ({ ...item }));
+    const { run } = montar(estado);
+
+    await run();
+
+    const venda = estado.containers.find((item) => item.ibcId === "ibc-venda");
+    assert.equal(venda?.custodia, "CLIENTE");
+    assert.equal(venda?.motivoBaixa, "VENDA");
+    assert.equal(venda?.baixaViagemEm, null);
+    assert.equal(estado.encerradaEm.get("aloc-venda"), NOW);
+    assert.deepEqual(estado.entradas, []);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
+    assert.deepEqual(estado.saldos.map((item) => item.id), ["credito-outro"]);
+    assert.deepEqual(estado.marcas, marcasAntes);
+    assert.equal(estado.chegaramAMais, 2);
+    assert.equal(estado.viagemFechadaEm, null);
   });
 
   it("recusa stage já cadastrado, custódia divergente ou saldo posterior e não grava", async () => {

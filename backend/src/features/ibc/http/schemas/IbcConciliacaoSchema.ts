@@ -18,6 +18,9 @@ export const IbcConciliacaoHttpSchemas = {
     confirmacoes: z.array(z.object({ numPed: z.string().min(1) })).max(200).optional(),
   }),
   reabrir: z.object({}),
+  cancelarInspecaoEntrada: z.object({
+    confirmado: z.literal(true),
+  }),
   salvar: z.object({
     itens: z
       .array(z.object({
@@ -39,9 +42,5 @@ export const IbcConciliacaoHttpSchemas = {
       .max(200)
       .optional(),
     chegaramAMais: z.number().int().min(0).optional(),
-    chegaramAMaisLinhas: z.array(z.object({
-      identificador: z.string().trim().min(1).optional(),
-      semIdentificador: z.boolean().optional(),
-    })).max(200).optional(),
   }),
 } as const;

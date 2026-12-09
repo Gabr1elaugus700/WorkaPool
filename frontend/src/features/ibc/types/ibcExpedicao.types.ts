@@ -154,6 +154,13 @@ export type ListCargasEmViagemResponseDTO = {
   cargas: CargaEmViagemListItemDTO[];
 };
 
+/** Card anônimo de Chegaram a mais. Ainda sem IBC e sem resolução. */
+export type EntradaChegaramAMaisDTO = {
+  id: string;
+  ordem: number;
+  criadoEm: string;
+};
+
 /** GET /api/ibc/expedicoes/aguardando-entrada — carga com entrada de pátio ainda pendente. */
 export type CargaAguardandoEntradaListItemDTO = {
   codCar: number;
@@ -164,6 +171,7 @@ export type CargaAguardandoEntradaListItemDTO = {
   quantidadeIbcs: number;
   entradas: EntradaPatioFilaItem[];
   stages?: StageTrocaEntradaDTO[];
+  chegaramAMais?: EntradaChegaramAMaisDTO[];
 };
 
 /** IBC ainda no cliente, só para preencher a placa do stage. Não vincula o identificador. */
