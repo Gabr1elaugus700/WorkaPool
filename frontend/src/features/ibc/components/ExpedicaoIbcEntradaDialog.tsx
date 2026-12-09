@@ -44,7 +44,7 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
                 cardId={card.id}
                 codCar={carga.codCar}
                 ordem={card.ordem}
-                operacao={podeOperarEntrada}
+                podeApontar={podeOperarEntrada}
               />
             ))}
             {carga.entradas.map((item) => (

@@ -10,12 +10,12 @@
 
 **Blocked by:** 01 — Fechar viagem: quantidade + cards anônimos
 
-**Status:** blocked
+**Status:** done
 
 **Seam:** resolver card na Entrada — apontar Venda. Testar o comando público que resolve o card.
 
-- [ ] O card permite apontar um IBC com motivo de baixa Venda (escopo empresa).
-- [ ] O apontamento gera Crédito de container do representante daquela saída e manda o IBC para inspeção.
-- [ ] Não abre cadastro novo e não abate Abertura neste caminho.
-- [ ] Identificador que não é Abertura nem Venda é recusado.
-- [ ] O mesmo IBC não pode ser claimado por dois cards ao mesmo tempo.
+- [x] O card permite apontar um IBC com motivo de baixa Venda (escopo empresa).
+- [x] O apontamento gera Crédito de container do representante daquela saída e manda o IBC para inspeção.
+- [x] Não abre cadastro novo e não abate Abertura neste caminho.
+- [x] Identificador que não é Abertura nem Venda é recusado.
+- [x] O mesmo IBC não pode ser claimado por dois cards ao mesmo tempo.

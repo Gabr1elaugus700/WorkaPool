@@ -251,6 +251,18 @@ router.post(
   IbcConciliacaoController.cadastrarStage,
 );
 
+// WOR-87
+router.get(
+  "/chegaram-a-mais/vendas",
+  writeAuth,
+  IbcChegaramAMaisController.buscarVendas,
+);
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/venda",
+  writeAuth,
+  IbcChegaramAMaisController.apontarVenda,
+);
+
 router.post(
   "/expedicoes/:codCar/fechar-viagem",
   authMiddleware,

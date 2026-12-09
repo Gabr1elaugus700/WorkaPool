@@ -4,6 +4,7 @@ import { IIbcEntradaPatioRepository } from "../repositories/IIbcEntradaPatioRepo
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
 import {
   CardChegaramAMaisPendente,
+  ChegaramAMaisComEntrada,
   IbcNoClienteLido,
   StageTrocaPendente,
 } from "../repositories/IbcConciliacaoRepository";
@@ -21,10 +22,6 @@ export type EntradaChegaramAMaisListaItem = {
   id: string;
   ordem: number;
   criadoEm: Date;
-};
-
-export type CardChegaramAMaisComEntrada = CardChegaramAMaisPendente & {
-  ibcId: string;
 };
 
 export type CargaAguardandoEntradaListaItem = {
@@ -51,7 +48,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
     listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
     listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
     listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
-    listChegaramAMaisComEntrada?(): Promise<CardChegaramAMaisComEntrada[]>;
+    listChegaramAMaisComEntrada?(): Promise<ChegaramAMaisComEntrada[]>;
   };
 
   constructor(
@@ -61,7 +58,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
       listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
       listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
       listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
-      listChegaramAMaisComEntrada?(): Promise<CardChegaramAMaisComEntrada[]>;
+      listChegaramAMaisComEntrada?(): Promise<ChegaramAMaisComEntrada[]>;
     } = {
       listStagesSemCadastro: async () => [],
       listIbcsNoCliente: async () => [],
