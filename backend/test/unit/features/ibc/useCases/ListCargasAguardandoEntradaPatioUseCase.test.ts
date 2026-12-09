@@ -52,6 +52,37 @@ describe("ListCargasAguardandoEntradaPatioUseCase", () => {
     assert.equal("linhas" in (result.cargas[0] ?? {}), false);
   });
 
+  it("abre N cards anônimos na entrada desta carga e deixa a Troca futura no stage", async () => {
+    const useCase = new ListCargasAguardandoEntradaPatioUseCase(
+      { listCargasAguardandoEntrada: mock.fn(async () => [carga({ ibcIdsPendentes: [] })]) },
+      { listPendentes: mock.fn(async () => []) },
+      {
+        listStagesSemCadastro: mock.fn(async () => [
+          stage({ id: "stage-troca", origem: "TROCA", identificadorFicou: "HMH00001" }),
+          stage({ id: "stage-antigo", codCli: null, cliente: null, numPed: null, origem: "CHEGARAM_A_MAIS" }),
+        ]),
+        listIbcsNoCliente: mock.fn(async () => []),
+        listChegaramAMaisSemResolucao: mock.fn(async () => [
+          cardChegaram("card-1", 0),
+          cardChegaram("card-2", 1),
+          cardChegaram("card-3", 2),
+        ]),
+      },
+    );
+
+    const result = await useCase.execute(Role.ALMOX);
+    assert.equal(result.cargas.length, 1);
+    assert.equal(result.cargas[0]?.codCar, 384);
+    assert.deepEqual(
+      result.cargas[0]?.chegaramAMais.map((item) => item.id),
+      ["card-1", "card-2", "card-3"],
+    );
+    assert.deepEqual(result.cargas[0]?.stages.map((item) => item.id), ["stage-troca"]);
+    assert.equal(result.cargas[0]?.stages[0]?.origem, "TROCA");
+    assert.equal(result.cargas[0]?.quantidadeIbcs, 4);
+    assert.equal(result.cargas[0]?.entradas.length, 0);
+  });
+
   it("omite carga cuja entrada pendente não está mais na fila", async () => {
     const useCase = new ListCargasAguardandoEntradaPatioUseCase(
       { listCargasAguardandoEntrada: mock.fn(async () => [carga({ ibcIdsPendentes: ["ibc-ausente"] })]) },
@@ -82,13 +113,16 @@ describe("ListCargasAguardandoEntradaPatioUseCase", () => {
           stage({ id: "stage-mais", codCli: null, cliente: null, numPed: null, origem: "CHEGARAM_A_MAIS" }),
         ]),
         listIbcsNoCliente,
+        listChegaramAMaisSemResolucao: mock.fn(async () => []),
       },
     );
 
     const result = await useCase.execute(Role.ALMOX);
     assert.deepEqual(listIbcsNoCliente.mock.calls[0]?.arguments[0], ["C1"]);
+    assert.equal(result.cargas[0]?.stages.length, 1);
+    assert.equal(result.cargas[0]?.stages[0]?.origem, "TROCA");
     assert.equal(result.cargas[0]?.stages[0]?.sugestoes[0]?.identificador, "HMH00008");
-    assert.deepEqual(result.cargas[0]?.stages[1]?.sugestoes, []);
+    assert.deepEqual(result.cargas[0]?.chegaramAMais, []);
   });
 
   it("não consulta IBCs no cliente quando nenhum stage tem codCli", async () => {
@@ -97,16 +131,31 @@ describe("ListCargasAguardandoEntradaPatioUseCase", () => {
       { listCargasAguardandoEntrada: mock.fn(async () => []) },
       { listPendentes: mock.fn(async () => []) },
       {
-        listStagesSemCadastro: mock.fn(async () => [stage({ codCli: null, numPed: null, origem: "CHEGARAM_A_MAIS" })]),
+        listStagesSemCadastro: mock.fn(async () => [stage({ codCli: null, numPed: null, origem: "TROCA" })]),
         listIbcsNoCliente,
+        listChegaramAMaisSemResolucao: mock.fn(async () => []),
       },
     );
 
     const result = await useCase.execute(Role.ALMOX);
     assert.equal(listIbcsNoCliente.mock.calls.length, 0);
     assert.deepEqual(result.cargas[0]?.stages[0]?.sugestoes, []);
+    assert.equal(result.cargas[0]?.stages[0]?.origem, "TROCA");
   });
 });
+
+function cardChegaram(id: string, ordem: number) {
+  return {
+    id,
+    ordem,
+    criadoEm: new Date("2026-12-01T19:10:00.000Z"),
+    codCar: 384,
+    destino: "Teste - Dezembro",
+    situacao: "FECHADA",
+    previsaoSaida: new Date("2026-12-05T00:00:00.000Z"),
+    viagemFechadaEm: new Date("2026-12-01T18:40:00.000Z"),
+  };
+}
 
 function stage(overrides: Partial<StageTrocaPendente> = {}): StageTrocaPendente {
   return {

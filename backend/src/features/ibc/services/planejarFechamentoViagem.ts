@@ -139,7 +139,6 @@ export function planejarFechamentoViagem(input: {
   marcas: MarcaConciliacaoSalva[];
   confirmacoes?: readonly string[];
   ibcsNoCiclo?: readonly IbcNoCiclo[];
-  chegaramAMais?: readonly LinhaChegaramAMais[];
   expedicaoIbcId?: string;
   codCar?: number;
 }): PlanoFechamentoViagem {
@@ -327,62 +326,6 @@ export function planejarFechamentoViagem(input: {
       numPed: pedido.numPed,
     });
     apontados.set(pedido.numPed, (apontados.get(pedido.numPed) ?? 0) + 1);
-  }
-
-  const expedicaoIbcId = input.expedicaoIbcId ?? "";
-  const codCar = input.codCar ?? 0;
-  for (const linha of input.chegaramAMais ?? []) {
-    if (linha.semIdentificador || !linha.ibcId) {
-      stages.push({
-        alocacaoIbcId: null,
-        ibcId: null,
-        numPed: null,
-        codCli: null,
-        cliente: null,
-        identificadorFicou: null,
-        origem: "CHEGARAM_A_MAIS",
-      });
-      continue;
-    }
-    const ibc = exigirNoCiclo(linha.ibcId);
-    reservar(ibc.id);
-    const abertura = ibc.custodia === "CLIENTE" && ibc.motivoBaixa == null;
-    const venda = ibc.motivoBaixa === "VENDA";
-    if (!abertura && !venda) {
-      falha(422, "IBC_CHEGARAM_A_MAIS_INVALIDO", "Chegaram a mais identificado precisa ser uma abertura ou uma venda", {
-        ibcId: ibc.id,
-        identificador: ibc.identificador,
-      });
-    }
-    entradas.push({ ibcId: ibc.id, origem: "RETORNO", aceitarCustodiaCliente: true });
-    if (abertura) {
-      abatimentos.push({
-        ibcId: ibc.id,
-        alocacaoId: ibc.alocacaoAbertaId,
-        limparMotivoBaixa: false,
-        creditoRetorno: ibc.dividaAberta ? creditoDaDivida(ibc.dividaAberta, ibc.id) : null,
-      });
-      continue;
-    }
-    abatimentos.push({
-      ibcId: ibc.id,
-      alocacaoId: ibc.alocacaoAbertaId,
-      limparMotivoBaixa: true,
-      creditoRetorno: null,
-    });
-    creditosContainer.push({
-      tipo: "CREDITO_CONTAINER",
-      quantidade: 1,
-      codRep: ibc.codRepSaida,
-      codCli: ibc.codCliSaida,
-      cliente: ibc.clienteSaida,
-      numPed: ibc.numPedSaida,
-      ibcId: ibc.id,
-      identificador: ibc.identificador,
-      expedicaoIbcId,
-      codCar,
-      motivo: "Crédito de container",
-    });
   }
 
   const divergencias = [...elegiveis.values()].flatMap((pedido) => {

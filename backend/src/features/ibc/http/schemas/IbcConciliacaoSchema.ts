@@ -39,9 +39,5 @@ export const IbcConciliacaoHttpSchemas = {
       .max(200)
       .optional(),
     chegaramAMais: z.number().int().min(0).optional(),
-    chegaramAMaisLinhas: z.array(z.object({
-      identificador: z.string().trim().min(1).optional(),
-      semIdentificador: z.boolean().optional(),
-    })).max(200).optional(),
   }),
 } as const;

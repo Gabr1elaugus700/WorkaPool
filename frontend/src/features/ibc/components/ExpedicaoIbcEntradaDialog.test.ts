@@ -187,6 +187,53 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
     assert.equal(view.queryByRole("heading", { name: "Entrada no pátio" }), null);
   });
 
+  it("mostra os cards anônimos de Chegaram a mais e mantém a Troca futura no stage", async () => {
+    const carga: CargaAguardandoEntradaListItemDTO = {
+      ...CARGA,
+      entradas: [],
+      quantidadeIbcs: 3,
+      stages: [{
+        id: "stage-1",
+        codCar: 384,
+        identificadorFicou: "HMH00001",
+        cliente: "Beta",
+        codCli: "2",
+        numPed: "10",
+        origem: "TROCA",
+        sugestoes: [],
+      }],
+      chegaramAMais: [
+        { id: "card-1", ordem: 0, criadoEm: "2026-12-01T19:10:00.000Z" },
+        { id: "card-2", ordem: 1, criadoEm: "2026-12-01T19:10:00.000Z" },
+      ],
+    };
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify([]), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+    try {
+      const view = rtl.render(
+        React.createElement(
+          AuthProvider,
+          null,
+          React.createElement(
+            QueryClientProvider,
+            { client: client() },
+            React.createElement(ExpedicaoIbcEntradaDialog, { carga, onClose: () => undefined }),
+          ),
+        ),
+      );
+      assert.equal(view.getAllByRole("heading", { name: "Chegaram a mais" }).length, 2);
+      assert.ok(view.getByRole("heading", { name: "Stage · ficou HMH00001" }));
+      assert.equal(view.queryByRole("heading", { name: "Stage de troca" }), null);
+      assert.equal(view.getAllByRole("button", { name: "Cadastrar" }).length, 1);
+      assert.equal(view.queryByRole("button", { name: "Inspecionar" }), null);
+    } finally {
+      globalThis.fetch = fetchOriginal;
+    }
+  });
+
   it("o diálogo de entrada não oferece Voltar para em viagem", async () => {
     const fetchOriginal = globalThis.fetch;
     globalThis.fetch = async () => new Response(JSON.stringify([]), {

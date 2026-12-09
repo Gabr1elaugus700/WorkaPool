@@ -57,6 +57,7 @@ type EstadoReabertura = {
   marcas: MarcaConciliacaoSalva[];
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
+  entradasChegaramAMais: { id: string }[];
   stages: StageParaReabrir[];
   entradas: EntradaParaReabrir[];
   inspecoes: InspecaoViva[];
@@ -108,6 +109,7 @@ function estadoFechado(): EstadoReabertura {
     marcas: [],
     chegaramAMais: 0,
     linhasChegaramAMais: [],
+    entradasChegaramAMais: [],
     stages: [],
     entradas: [],
     inspecoes: [],
@@ -128,6 +130,7 @@ function estadoRetornou(): EstadoReabertura {
     marcas: [marca("aloc-1"), marca("aloc-2")],
     chegaramAMais: 0,
     linhasChegaramAMais: [],
+    entradasChegaramAMais: [],
     stages: [],
     entradas: [
       entradaPendente("entrada-1", "ibc-1"),
@@ -182,6 +185,8 @@ function aplicarReabertura(estado: EstadoReabertura, cmd: ReabrirViagemComando):
   }
   const stages = new Set(cmd.stageIds);
   estado.stages = estado.stages.filter((stage) => !stages.has(stage.id));
+  const cards = new Set(cmd.entradaChegaramAMaisIds ?? []);
+  estado.entradasChegaramAMais = estado.entradasChegaramAMais.filter((card) => !cards.has(card.id));
   const saldos = new Set(cmd.saldoIds);
   estado.saldos = estado.saldos.filter((saldo) => !saldos.has(saldo.id));
   const avisos = new Set(cmd.avisoIds);
@@ -208,6 +213,7 @@ function montar(estado: EstadoReabertura, actorRole: Role = Role.ADMIN) {
       marcas: estado.marcas,
       chegaramAMais: estado.chegaramAMais,
       linhasChegaramAMais: estado.linhasChegaramAMais,
+      entradasChegaramAMais: estado.entradasChegaramAMais,
       stages: estado.stages,
       entradas: estado.entradas,
       containers: estado.containers,
@@ -533,6 +539,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     })];
     estado.chegaramAMais = 2;
     estado.linhasChegaramAMais = [{ ibcId: null, semIdentificador: true }];
+    estado.entradasChegaramAMais = [{ id: "card-1" }, { id: "card-2" }];
     estado.stages = [{ id: "stage-1", ibcCadastradoId: null }];
     estado.saldos = [
       saldo("divida", "DIVIDA", "ibc-1", "exp-1", FECHADA),
@@ -544,7 +551,6 @@ describe("ReabrirViagemIbcUseCase", () => {
       { id: "out-publicado", publishedAt: FECHADA },
     ];
     const marcasAntes = estado.marcas.map((item) => ({ ...item }));
-    const linhasAntes = estado.linhasChegaramAMais.map((linha) => ({ ...linha }));
     const { run } = montar(estado);
 
     await run();
@@ -554,7 +560,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.deepEqual(estado.avisoIds, []);
     assert.deepEqual(estado.outbox.map((evento) => evento.id), ["out-publicado"]);
     assert.deepEqual(estado.marcas, marcasAntes);
-    assert.deepEqual(estado.linhasChegaramAMais, linhasAntes);
+    assert.deepEqual(estado.entradasChegaramAMais, []);
     assert.equal(estado.chegaramAMais, 2);
     assert.equal(estado.viagemFechadaEm, null);
     assert.equal(estado.viagemFechadaPorId, null);

@@ -53,7 +53,6 @@ export class IbcConciliacaoController {
         itens: parsed.data.itens ?? [],
         retornosSemId: parsed.data.retornosSemId ?? [],
         chegaramAMais: parsed.data.chegaramAMais,
-        chegaramAMaisLinhas: parsed.data.chegaramAMaisLinhas,
       });
       return res.status(200).json(view);
     } catch (err: unknown) {
