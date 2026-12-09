@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { IbcMotivoInaptidao, Prisma, PrismaClient } from "@prisma/client";
+import type {
+  ApontarVendaComando,
+  CardChegaramAMaisParaApontar,
+  IbcParaApontarVenda,
+} from "../useCases/ApontarVendaChegaramAMais.use-case";
+import type { VendaChegaramAMaisListaItem } from "../useCases/ListVendasChegaramAMais.use-case";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
 import { isHomologadoPrefixo, resolveIbcPrefixo } from "../services/getIbcIdentifierPrefix";
@@ -64,6 +70,10 @@ export type CardChegaramAMaisPendente = {
   situacao: string;
   previsaoSaida: Date;
   viagemFechadaEm: Date;
+};
+
+export type ChegaramAMaisComEntrada = CardChegaramAMaisPendente & {
+  ibcId: string;
 };
 
 /** IBC ainda no cliente, ligado ao pedido aberto daquele `codCli`. */
@@ -148,7 +158,7 @@ export type EntradaParaReabrir = {
   id: string;
   ibcId: string;
   status: "PENDENTE" | "CONCLUIDA";
-  origem: "RETORNO" | "TROCA";
+  origem: "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
   abertoEm: Date;
 };
 
@@ -191,7 +201,11 @@ export type FotoParaReabrirViagem = {
   chegaramAMais: number;
   linhasChegaramAMais: LinhaChegaramAMaisParaReabrir[];
   stages: StageParaReabrir[];
-  entradasChegaramAMais: { id: string }[];
+  entradasChegaramAMais: {
+    id: string;
+    ibcId?: string | null;
+    resolucao?: "ABERTURA" | "VENDA" | "CADASTRO_NOVO" | null;
+  }[];
   entradas: EntradaParaReabrir[];
   containers: ContainerParaReabrir[];
   saldos: SaldoParaReabrir[];
@@ -682,7 +696,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
           },
         },
         chegaramAMaisLinhas: { select: { ibcId: true, semIdentificador: true } },
-        entradasChegaramAMais: { select: { id: true }, orderBy: { ordem: "asc" } },
+        entradasChegaramAMais: { select: { id: true, ibcId: true, resolucao: true }, orderBy: { ordem: "asc" } },
         trocaStages: { select: { id: true, ibcCadastradoId: true } },
         avisosRepresentante: { select: { id: true } },
       },
@@ -791,7 +805,7 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
       }
       if (cardIds.length > 0) {
         await tx.entradaChegaramAMais.deleteMany({
-          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId },
+          where: { id: { in: cardIds }, expedicaoIbcId: cmd.expedicaoId, resolucao: null },
         });
       }
       if (stageIds.length > 0) {
@@ -839,6 +853,207 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
           });
         }
       }
+    });
+  }
+
+  async findCard(cardId: string): Promise<CardChegaramAMaisParaApontar | null> {
+    const row = await this.prisma.entradaChegaramAMais.findUnique({
+      where: { id: cardId },
+      include: { expedicao: { select: { carga: { select: { codCar: true } } } } },
+    });
+    if (!row) return null;
+    return {
+      id: row.id,
+      expedicaoIbcId: row.expedicaoIbcId,
+      codCar: row.expedicao.carga.codCar,
+      resolucao: row.resolucao,
+      ibcId: row.ibcId,
+      entradaPatioIbcId: row.entradaPatioIbcId,
+    };
+  }
+
+  async findIbcPorIdentificador(identificador: string): Promise<IbcParaApontarVenda | null> {
+    const chave = identificador.trim();
+    if (chave.length === 0) return null;
+    const row = await this.prisma.ibc.findFirst({
+      where: { identificador: { equals: chave, mode: "insensitive" } },
+      select: { id: true, baixadoEm: true },
+    });
+    if (!row || row.baixadoEm) return null;
+    const [ciclo] = await this.listIbcsNoCiclo([row.id]);
+    if (!ciclo) return null;
+    const ocupado = await this.prisma.entradaChegaramAMais.findFirst({
+      where: { ibcId: ciclo.id },
+      select: { id: true },
+    });
+    return {
+      id: ciclo.id,
+      identificador: ciclo.identificador,
+      baixadoEm: row.baixadoEm,
+      custodia: ciclo.custodia,
+      motivoBaixa: ciclo.motivoBaixa,
+      alocacaoAbertaId: ciclo.alocacaoAbertaId,
+      codRepSaida: ciclo.codRepSaida,
+      codCliSaida: ciclo.codCliSaida,
+      clienteSaida: ciclo.clienteSaida,
+      numPedSaida: ciclo.numPedSaida,
+      ocupadoPorOutroCard: ocupado != null,
+    };
+  }
+
+  async listVendasPorIdentificador(termo: string): Promise<VendaChegaramAMaisListaItem[]> {
+    const q = termo.trim();
+    if (q.length === 0) return [];
+    const rows = await this.prisma.ibc.findMany({
+      where: {
+        baixadoEm: null,
+        motivoBaixa: "VENDA",
+        identificador: { contains: q, mode: "insensitive" },
+      },
+      orderBy: { identificador: "asc" },
+      take: 20,
+      include: {
+        alocacoes: {
+          where: { encerradaEm: null },
+          orderBy: { alocadoEm: "desc" },
+          take: 1,
+          include: {
+            carga: {
+              include: {
+                pedidosIbc: { select: { numPed: true, cliente: true } },
+                CargasFechadas: { orderBy: { createdAt: "desc" }, take: 1, select: { pedidos: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+    return rows.map((row) => {
+      const alocacao = row.alocacoes[0];
+      const foto = alocacao?.numPed
+        ? alocacao.carga.pedidosIbc.find((pedido) => pedido.numPed === alocacao.numPed)
+        : undefined;
+      const pedidosFechados = alocacao?.carga.CargasFechadas[0]?.pedidos;
+      return {
+        ibcId: row.id,
+        identificador: row.identificador,
+        cliente: foto?.cliente ?? null,
+        codRep: alocacao?.numPed ? resolverCodRepPedidoFechado(pedidosFechados, alocacao.numPed) : null,
+        numPed: alocacao?.numPed ?? null,
+      };
+    });
+  }
+
+  async listChegaramAMaisComEntrada(): Promise<ChegaramAMaisComEntrada[]> {
+    const rows = await this.prisma.entradaChegaramAMais.findMany({
+      where: {
+        resolucao: { not: null },
+        ibcId: { not: null },
+        entradaPatio: { is: { status: "PENDENTE" } },
+      },
+      include: { expedicao: { include: { carga: true } } },
+      orderBy: [{ expedicaoIbcId: "asc" }, { ordem: "asc" }],
+    });
+    return rows.flatMap((row) => {
+      const fechadaEm = row.expedicao.viagemFechadaEm;
+      if (!fechadaEm || !row.ibcId) return [];
+      return [{
+        id: row.id,
+        ordem: row.ordem,
+        criadoEm: row.criadoEm,
+        codCar: row.expedicao.carga.codCar,
+        destino: row.expedicao.carga.destino,
+        situacao: row.expedicao.carga.situacao,
+        previsaoSaida: row.expedicao.carga.previsaoSaida,
+        viagemFechadaEm: fechadaEm,
+        ibcId: row.ibcId,
+      }];
+    });
+  }
+
+  async apontarVenda(
+    cmd: ApontarVendaComando,
+    abrirEntrada: (tx: Prisma.TransactionClient) => Promise<{ id: string }>,
+  ): Promise<{ entradaPatioIbcId: string }> {
+    return this.prisma.$transaction(async (tx) => {
+      const card = await tx.entradaChegaramAMais.findUnique({ where: { id: cmd.cardId } });
+      if (!card) {
+        throw new AppError({
+          message: "Card de Chegaram a mais não encontrado",
+          statusCode: 404,
+          code: "IBC_CHEGARAM_A_MAIS_NAO_ENCONTRADO",
+          details: { cardId: cmd.cardId },
+        });
+      }
+      if (card.resolucao != null || card.ibcId != null) {
+        throw new AppError({
+          message: "Este card já tem origem",
+          statusCode: 409,
+          code: "IBC_CHEGARAM_A_MAIS_JA_RESOLVIDO",
+          details: { cardId: card.id },
+        });
+      }
+      const ocupado = await tx.entradaChegaramAMais.findFirst({
+        where: { ibcId: cmd.ibcId },
+        select: { id: true },
+      });
+      if (ocupado) {
+        throw new AppError({
+          message: "Este container já está em outro card de Chegaram a mais",
+          statusCode: 409,
+          code: "IBC_CHEGARAM_A_MAIS_IBC_OCUPADO",
+          details: { ibcId: cmd.ibcId },
+        });
+      }
+      const baixa = await tx.ibc.updateMany({
+        where: { id: cmd.ibcId, motivoBaixa: "VENDA", baixadoEm: null },
+        data: { motivoBaixa: null, baixaViagemEm: null },
+      });
+      if (baixa.count !== 1) {
+        throw new AppError({
+          message: "Este identificador não é uma abertura nem uma venda",
+          statusCode: 422,
+          code: "IBC_CHEGARAM_A_MAIS_ORIGEM_INVALIDA",
+          details: { ibcId: cmd.ibcId },
+        });
+      }
+      if (cmd.alocacaoAbertaId) {
+        await tx.alocacaoIbc.update({
+          where: { id: cmd.alocacaoAbertaId },
+          data: { encerradaEm: cmd.now },
+        });
+      }
+      const entrada = await abrirEntrada(tx);
+      try {
+        await tx.ibcSaldoLancamento.create({ data: cmd.credito });
+        const claimed = await tx.entradaChegaramAMais.updateMany({
+          where: { id: cmd.cardId, resolucao: null, ibcId: null },
+          data: {
+            resolucao: "VENDA",
+            ibcId: cmd.ibcId,
+            entradaPatioIbcId: entrada.id,
+          },
+        });
+        if (claimed.count !== 1) {
+          throw new AppError({
+            message: "Este card já tem origem",
+            statusCode: 409,
+            code: "IBC_CHEGARAM_A_MAIS_JA_RESOLVIDO",
+            details: { cardId: cmd.cardId },
+          });
+        }
+      } catch (err: unknown) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          throw new AppError({
+            message: "Este container já está em outro card de Chegaram a mais",
+            statusCode: 409,
+            code: "IBC_CHEGARAM_A_MAIS_IBC_OCUPADO",
+            details: { ibcId: cmd.ibcId },
+          });
+        }
+        throw err;
+      }
+      return { entradaPatioIbcId: entrada.id };
     });
   }
 }

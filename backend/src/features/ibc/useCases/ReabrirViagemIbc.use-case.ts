@@ -77,7 +77,9 @@ export class ReabrirViagemIbcUseCase {
       entradaIds: entradasDesteFechamento.map((entrada) => entrada.id),
       efeitos,
       stageIds: foto.stages.map((stage) => stage.id),
-      entradaChegaramAMaisIds: foto.entradasChegaramAMais.map((card) => card.id),
+      entradaChegaramAMaisIds: foto.entradasChegaramAMais
+        .filter((card) => card.resolucao == null)
+        .map((card) => card.id),
       saldoIds: saldosDeste.map((saldo) => saldo.id),
       avisoIds: foto.avisoIds,
       outboxIds: foto.outbox.filter((evento) => evento.publishedAt == null).map((evento) => evento.id),
@@ -204,10 +206,13 @@ function saldosDesteFechamento(
   fechadaEm: Date,
   aberturas: ReadonlySet<string>,
 ): SaldoParaReabrir[] {
-  const proprios = foto.saldos.filter((row) => (
-    row.expedicaoIbcId === expedicaoId
-    && (row.tipo === "DIVIDA" || row.tipo === "CREDITO_CONTAINER")
-  ));
+  const creditoPreservado = ibcsComCreditoNoCard(foto);
+  const proprios = foto.saldos.filter((row) => {
+    if (row.expedicaoIbcId !== expedicaoId) return false;
+    if (row.tipo === "DIVIDA") return true;
+    if (row.tipo !== "CREDITO_CONTAINER") return false;
+    return row.ibcId == null || !creditoPreservado.has(row.ibcId);
+  });
   const instante = fechadaEm.getTime();
   const creditos = foto.saldos.filter((row) => (
     row.tipo === "CREDITO_RETORNO"
@@ -235,6 +240,14 @@ function temSaldoPosterior(
     && !ids.has(row.id)
     && row.createdAt.getTime() > fechadaEm.getTime()
   ));
+}
+
+function ibcsComCreditoNoCard(foto: FotoParaReabrirViagem): Set<string> {
+  const ids = new Set<string>();
+  for (const card of foto.entradasChegaramAMais) {
+    if (card.resolucao != null && card.ibcId) ids.add(card.ibcId);
+  }
+  return ids;
 }
 
 function eraVendaNesteFechamento(foto: FotoParaReabrirViagem, expedicaoId: string, ibcId: string): boolean {

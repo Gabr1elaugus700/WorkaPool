@@ -39,7 +39,13 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
               <StageTrocaCard key={stage.id} stage={stage} />
             ))}
             {(carga.chegaramAMais ?? []).map((card) => (
-              <ChegaramAMaisEntradaCard key={card.id} codCar={carga.codCar} ordem={card.ordem} />
+              <ChegaramAMaisEntradaCard
+                key={card.id}
+                cardId={card.id}
+                codCar={carga.codCar}
+                ordem={card.ordem}
+                podeApontar={podeOperarEntrada}
+              />
             ))}
             {carga.entradas.map((item) => (
               <EntradaPatioCard
