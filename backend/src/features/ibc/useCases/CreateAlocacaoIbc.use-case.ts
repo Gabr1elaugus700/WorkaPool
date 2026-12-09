@@ -5,7 +5,6 @@ import {
   carregarCompatibilidadeDePedidos,
   GruposConfiguradosLookup,
 } from "../services/carregarCompatibilidadeDePedidos";
-import { createGruposConfiguradosLookup } from "../services/createGruposConfiguradosLookup";
 import { isIbcCompativelComGrupos } from "../services/isIbcCompativelComGrupos";
 import { pedidosNaSomaDaCarga } from "../services/pedidosNaSomaDaCarga";
 import { AlocacaoIbcRecord } from "../types/IbcExpedicao.types";
@@ -31,28 +30,22 @@ export class CreateAlocacaoIbcUseCase {
   private grupos?: GruposConfiguradosLookup;
 
   constructor(
-    repository?: IIbcExpedicaoRepository,
+    repository: IIbcExpedicaoRepository,
     grupos?: GruposConfiguradosLookup,
   ) {
-    this.repository = repository ?? this.createDefaultRepository();
+    this.repository = repository;
     this.grupos = grupos;
   }
 
   private resolveGrupos(): GruposConfiguradosLookup {
     return {
       listGruposConfigurados: (codigos) => {
-        const source = this.grupos ?? createGruposConfiguradosLookup();
-        this.grupos = source;
-        return source.listGruposConfigurados(codigos);
+        if (!this.grupos) {
+          throw new Error("Lookup de grupos configurados é obrigatório");
+        }
+        return this.grupos.listGruposConfigurados(codigos);
       },
     };
-  }
-
-  private createDefaultRepository(): IIbcExpedicaoRepository {
-    // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcExpedicaoRepository } = require("../repositories/IbcExpedicaoRepository");
-    return new IbcExpedicaoRepository();
   }
 
   async execute(input: CreateAlocacaoIbcInput): Promise<CreateAlocacaoIbcResult> {

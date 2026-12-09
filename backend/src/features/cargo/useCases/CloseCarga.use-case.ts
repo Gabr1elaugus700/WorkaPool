@@ -28,23 +28,14 @@ export class CloseCargaUseCase {
   private readonly pedidoStageWatchdogService: PedidoStageWatchdogService;
 
   constructor(
-    cargoRepository?: ICargoRepository,
+    cargoRepository: ICargoRepository,
     pedidoService?: PedidoService,
     pedidoStageWatchdogService?: PedidoStageWatchdogService,
   ) {
-    this.cargoRepository = cargoRepository ?? this.createDefaultRepository();
+    this.cargoRepository = cargoRepository;
     this.pedidoService = pedidoService ?? new PedidoService(new PedidosRepository());
     this.pedidoStageWatchdogService =
       pedidoStageWatchdogService ?? this.createDefaultStageWatchdogService();
-  }
-
-  private createDefaultRepository(): ICargoRepository {
-    // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { CargoRepository } = require("../repositories/CargoRepository");
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { PedidosRepository: PedidosRepo } = require("../../pedidos/repositories/PedidosRepository");
-    return new CargoRepository(new PedidosRepo());
   }
 
   private createDefaultStageWatchdogService(): PedidoStageWatchdogService {

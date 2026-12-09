@@ -25,8 +25,8 @@ type Ports = Pick<AvisoRepresentanteRepository, "executarEmTransacao">;
 export class GerarAvisosRepresentanteUseCase {
   private readonly ports: Ports;
 
-  constructor(ports?: Ports) {
-    this.ports = ports ?? criarPortsPadrao();
+  constructor(ports: Ports) {
+    this.ports = ports;
   }
 
   async execute(
@@ -81,15 +81,6 @@ export class GerarAvisosRepresentanteUseCase {
     await tx.marcarProcessado(CONSUMER_NAME, input.eventId);
     return { inseridos };
   }
-}
-
-function criarPortsPadrao(): Ports {
-  // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const modulo = require("../repositories/AvisoRepresentanteRepository") as {
-    AvisoRepresentanteRepository: new () => Ports;
-  };
-  return new modulo.AvisoRepresentanteRepository();
 }
 
 function isEventoJaProcessado(error: unknown): boolean {
