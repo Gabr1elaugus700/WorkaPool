@@ -570,6 +570,24 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.equal(estado.viagemFechadaPorId, null);
   });
 
+  it("recusa reabrir quando um Chegaram a mais desta viagem já foi cadastrado como IBC novo", async () => {
+    const estado = estadoFechado();
+    estado.entradasChegaramAMais = [
+      { id: "card-aberto", resolucao: null },
+      { id: "card-novo", resolucao: "CADASTRO_NOVO", ibcId: "ibc-novo" },
+    ];
+    const { reabrirViagem, run } = montar(estado);
+
+    await assert.rejects(() => run(), recusa("IBC_REABERTURA_CHEGARAM_A_MAIS_CADASTRADO", 409));
+
+    assert.equal(reabrirViagem.mock.callCount(), 0);
+    assert.equal(estado.viagemFechadaEm, FECHADA);
+    assert.deepEqual(
+      estado.entradasChegaramAMais.map((card) => card.id),
+      ["card-aberto", "card-novo"],
+    );
+  });
+
   it("tira só o card sem resolução e mantém o crédito da venda já apontada", async () => {
     const estado = estadoFechado();
     estado.chegaramAMais = 2;
@@ -593,6 +611,7 @@ describe("ReabrirViagemIbcUseCase", () => {
     assert.equal(estado.containers[0]?.custodia, "ENTRADA");
     assert.equal(estado.containers[0]?.motivoBaixa, null);
     assert.equal(estado.chegaramAMais, 2);
+    assert.equal(estado.viagemFechadaEm, null);
   });
 
   it("recusa stage já cadastrado, custódia divergente ou saldo posterior e não grava", async () => {

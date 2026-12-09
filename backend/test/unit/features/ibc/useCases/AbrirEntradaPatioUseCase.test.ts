@@ -143,6 +143,27 @@ describe("AbrirEntradaPatioUseCase", () => {
     await assert.rejects(() => useCase.execute(input()), hasCode("IBC_NAO_EM_VIAGEM", 409));
   });
 
+  it("abre Chegaram a mais de IBC novo no pátio sem exigir Troca", async () => {
+    const { useCase, gravadas } = setup({
+      ibc: { ...ibcBase, custodia: "PATIO", aquisicao: "COMPRA", tipoCadastro: "NOVO" },
+    });
+    const entrada = await useCase.execute(input({ origem: "CHEGARAM_A_MAIS" }));
+    assert.equal(entrada.origem, "CHEGARAM_A_MAIS");
+    assert.equal(entrada.custodia, "ENTRADA");
+    assert.equal(entrada.motivoInaptidao, "AGUARDANDO_INSPECAO");
+    assert.equal(gravadas[0]?.origem, "CHEGARAM_A_MAIS");
+  });
+
+  it("não trata Chegaram a mais fora do pátio como Troca", async () => {
+    const { useCase } = setup({
+      ibc: { ...ibcBase, custodia: "EM_VIAGEM", aquisicao: "COMPRA", tipoCadastro: "NOVO" },
+    });
+    await assert.rejects(
+      () => useCase.execute(input({ origem: "CHEGARAM_A_MAIS" })),
+      hasCode("IBC_ENTRADA_CUSTODIA_INVALIDA", 409),
+    );
+  });
+
   it("recusa Troca de um IBC que não é troca", async () => {
     const { useCase } = setup({ ibc: { ...ibcBase, custodia: "PATIO" } });
     await assert.rejects(() => useCase.execute(input({ origem: "TROCA" })), hasCode("IBC_ENTRADA_NAO_E_TROCA", 422));

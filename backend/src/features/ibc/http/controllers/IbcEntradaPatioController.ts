@@ -3,7 +3,12 @@ import { respondAppError } from "./IbcController";
 import { actor, invalidBody } from "./ibcControllerHelpers";
 import { IbcEntradaPatioHttpSchemas } from "../schemas/IbcEntradaPatioSchema";
 import { IbcEntradaPatioRepository } from "../../repositories/IbcEntradaPatioRepository";
+import { IbcConciliacaoRepository } from "../../repositories/IbcConciliacaoRepository";
+import { IbcCadastroRepository } from "../../repositories/IbcCadastroRepository";
+import { IbcProdutoRepository } from "../../repositories/IbcProdutoRepository";
+import { ProdutoGrupoCatalogoRepository } from "../../repositories/ProdutoGrupoCatalogoRepository";
 import { AbrirEntradaPatioUseCase } from "../../useCases/AbrirEntradaPatio.use-case";
+import { CadastrarIbcChegaramAMaisUseCase } from "../../useCases/CadastrarIbcChegaramAMais.use-case";
 import { ConcluirEntradaPatioUseCase } from "../../useCases/ConcluirEntradaPatio.use-case";
 import { ListEntradasPatioPendentesUseCase } from "../../useCases/ListEntradasPatioPendentes.use-case";
 
@@ -31,6 +36,27 @@ export class IbcEntradaPatioController {
       return res.status(201).json(entrada);
     } catch (err: unknown) {
       return respondAppError(res, err, "Erro ao abrir entrada no pátio");
+    }
+  }
+
+  static async cadastrarChegaramAMais(req: Request, res: Response): Promise<Response> {
+    try {
+      const cardId = req.params.cardId;
+      if (!cardId) {
+        return res.status(400).json({ error: "Card inválido.", code: "IBC_CHEGARAM_A_MAIS_NAO_ENCONTRADO" });
+      }
+      const parsed = IbcEntradaPatioHttpSchemas.cadastroChegaramAMais.safeParse(req.body ?? {});
+      if (!parsed.success) throw invalidBody("IBC_CADASTRO_INVALID_BODY", parsed.error.format());
+      const cadastrado = await new CadastrarIbcChegaramAMaisUseCase(
+        new IbcConciliacaoRepository(),
+        new IbcCadastroRepository(),
+        new IbcProdutoRepository(),
+        new ProdutoGrupoCatalogoRepository(),
+        new AbrirEntradaPatioUseCase(new IbcEntradaPatioRepository()),
+      ).execute({ cardId, ...actor(req), ...parsed.data });
+      return res.status(201).json(cadastrado);
+    } catch (err: unknown) {
+      return respondAppError(res, err, "Erro ao cadastrar o IBC de Chegaram a mais");
     }
   }
 

@@ -1,40 +1,44 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ChegaramAMaisEntradaCard from "./ChegaramAMaisEntradaCard";
 
+function markup(props: { cardId: string; codCar: number; ordem: number; podeApontar?: boolean }): string {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderToStaticMarkup(
+    React.createElement(
+      QueryClientProvider,
+      { client },
+      React.createElement(ChegaramAMaisEntradaCard, props),
+    ),
+  );
+}
+
 describe("ChegaramAMaisEntradaCard", () => {
-  it("mostra o card anônimo desta carga sem stage, identificador ou cadastro", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(ChegaramAMaisEntradaCard, { codCar: 384, ordem: 2 }),
-    );
-    assert.match(markup, /Chegaram a mais/);
-    assert.match(markup, /Carga 384/);
-    assert.match(markup, /Sem identificador/);
-    assert.match(markup, /Card 3/);
-    assert.doesNotMatch(markup, /Stage de troca|Cadastrar|Identificador|Inspecionar|Concluir entrada|Excedente|Buscar venda/);
+  it("oferece cadastro de IBC novo com os campos da Gestão, sem pedir dívida", () => {
+    const html = markup({ cardId: "card-9", codCar: 384, ordem: 2 });
+    assert.match(html, /Chegaram a mais/);
+    assert.match(html, /Carga 384/);
+    assert.match(html, /Sem identificador/);
+    assert.match(html, /Card 3/);
+    assert.match(html, /Data limite de uso/);
+    assert.match(html, /Homologação/);
+    assert.match(html, /Grupo/);
+    assert.match(html, /Cadastrar IBC/);
+    assert.doesNotMatch(html, /Stage de troca|Identificador|Inspecionar|Concluir entrada|Excedente|Buscar venda/);
+    assert.doesNotMatch(html, /dívida|qual abertura|fechar abertura/i);
   });
 
   it("deixa apontar uma venda sem trocar o título do card", () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const markup = renderToStaticMarkup(
-      React.createElement(
-        QueryClientProvider,
-        { client },
-        React.createElement(ChegaramAMaisEntradaCard, {
-          codCar: 384,
-          ordem: 0,
-          cardId: "card-1",
-          podeApontar: true,
-        }),
-      ),
-    );
-    assert.match(markup, /Chegaram a mais/);
-    assert.match(markup, /Buscar venda/);
-    assert.match(markup, /Crédito de container do representante da saída/);
-    assert.match(markup, /Não abre cadastro/);
-    assert.doesNotMatch(markup, /Stage de troca|Cadastrar|Inspecionar|Concluir entrada/);
+    const html = markup({ codCar: 384, ordem: 0, cardId: "card-1", podeApontar: true });
+    assert.match(html, /Chegaram a mais/);
+    assert.match(html, /Buscar venda/);
+    assert.match(html, /Crédito de container do representante da saída/);
+    assert.match(html, /Não abre cadastro/);
+    assert.match(html, /Data limite de uso/);
+    assert.match(html, /Cadastrar IBC/);
+    assert.doesNotMatch(html, /Stage de troca|Inspecionar|Concluir entrada/);
   });
 });

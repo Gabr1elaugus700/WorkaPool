@@ -90,9 +90,12 @@ function assertOrigemCompativel(
     });
   }
   if (origem === "CHEGARAM_A_MAIS") {
+    if (!aceitarCustodiaCliente && ibc.custodia === "PATIO") return;
     if (aceitarCustodiaCliente && ibc.custodia === "CLIENTE") return;
     throw new AppError({
-      message: `IBC ${ibc.identificador} não está no cliente para Chegaram a mais`,
+      message: aceitarCustodiaCliente
+        ? `IBC ${ibc.identificador} não está no cliente para Chegaram a mais`
+        : `IBC ${ibc.identificador} não está no pátio para a entrada de Chegaram a mais`,
       statusCode: 409,
       code: "IBC_ENTRADA_CUSTODIA_INVALIDA",
       details: { id: ibc.id, custodia: ibc.custodia },

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { IbcMotivoInaptidao, Prisma, PrismaClient } from "@prisma/client";
+import type { EntradaPatioOrigem } from "../types/IbcEntradaPatio.types";
 import type {
   ApontarVendaComando,
   CardChegaramAMaisParaApontar,
@@ -58,6 +59,14 @@ export type StageTrocaPendente = {
   codCli: string | null;
   numPed: string | null;
   origem: "TROCA" | "CHEGARAM_A_MAIS";
+};
+
+export type ResolucaoCardChegaramAMais = "ABERTURA" | "VENDA" | "CADASTRO_NOVO";
+
+/** Card anônimo lido para o cadastro sem origem. */
+export type CardChegaramAMaisParaCadastro = {
+  id: string;
+  resolucao: ResolucaoCardChegaramAMais | null;
 };
 
 /** Card anônimo de Chegaram a mais ainda sem resolução na Entrada no pátio. */
@@ -129,6 +138,8 @@ export interface IIbcConciliacaoRepository {
   findStage(stageId: string): Promise<StageTrocaParaCadastro | null>;
   listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
   listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
+  findCardChegaramAMais(cardId: string): Promise<CardChegaramAMaisParaCadastro | null>;
+  resolverCadastroNovo(cardId: string, ibcId: string, entradaPatioIbcId: string): Promise<boolean>;
   listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
   vincularCadastroStage(stageId: string, ibcNovoId: string, ibcFicouId: string | null): Promise<boolean>;
   listRetornos(expedicaoIbcId: string): Promise<RetornoSemIdSalvo[]>;
@@ -158,7 +169,7 @@ export type EntradaParaReabrir = {
   id: string;
   ibcId: string;
   status: "PENDENTE" | "CONCLUIDA";
-  origem: "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
+  origem: EntradaPatioOrigem;
   abertoEm: Date;
 };
 
@@ -204,7 +215,7 @@ export type FotoParaReabrirViagem = {
   entradasChegaramAMais: {
     id: string;
     ibcId?: string | null;
-    resolucao?: "ABERTURA" | "VENDA" | "CADASTRO_NOVO" | null;
+    resolucao?: ResolucaoCardChegaramAMais | null;
   }[];
   entradas: EntradaParaReabrir[];
   containers: ContainerParaReabrir[];
@@ -619,6 +630,23 @@ export class IbcConciliacaoRepository implements IIbcConciliacaoRepository {
         viagemFechadaEm: fechadaEm,
       }];
     });
+  }
+
+  async findCardChegaramAMais(cardId: string): Promise<CardChegaramAMaisParaCadastro | null> {
+    const row = await this.prisma.entradaChegaramAMais.findUnique({
+      where: { id: cardId },
+      select: { id: true, resolucao: true },
+    });
+    if (!row) return null;
+    return { id: row.id, resolucao: row.resolucao };
+  }
+
+  async resolverCadastroNovo(cardId: string, ibcId: string, entradaPatioIbcId: string): Promise<boolean> {
+    const claimed = await this.prisma.entradaChegaramAMais.updateMany({
+      where: { id: cardId, resolucao: null },
+      data: { resolucao: "CADASTRO_NOVO", ibcId, entradaPatioIbcId },
+    });
+    return claimed.count === 1;
   }
 
   async listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]> {

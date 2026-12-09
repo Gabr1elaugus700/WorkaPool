@@ -225,9 +225,13 @@ describe("ExpedicaoIbcEntradaDialog — inspecionar sem fechar a entrada", () =>
         ),
       );
       assert.equal(view.getAllByRole("heading", { name: "Chegaram a mais" }).length, 2);
+      assert.equal(view.getAllByText("Data limite de uso").length, 2);
+      assert.equal(view.getAllByRole("button", { name: "Cadastrar IBC" }).length, 2);
+      assert.equal(view.queryByRole("heading", { name: /dívida|abertura/i }), null);
       assert.ok(view.getByRole("heading", { name: "Stage · ficou HMH00001" }));
       assert.equal(view.queryByRole("heading", { name: "Stage de troca" }), null);
-      assert.equal(view.getAllByRole("button", { name: "Cadastrar" }).length, 1);
+      const cadastrarStage = view.getAllByRole("button").filter((button) => button.textContent === "Cadastrar");
+      assert.equal(cadastrarStage.length, 1);
       assert.equal(view.queryByRole("button", { name: "Inspecionar" }), null);
     } finally {
       globalThis.fetch = fetchOriginal;

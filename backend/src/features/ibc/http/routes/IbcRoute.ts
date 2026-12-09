@@ -128,6 +128,13 @@ router.delete("/:id/checklists/:checklistModeloId", writeAuth, IbcChecklistContr
 router.get("/:id/inspecoes", readAuth, IbcInspecaoController.listar);
 router.post("/:id/inspecoes", writeAuth, IbcInspecaoController.registrar);
 
+// WOR-88
+router.post(
+  "/entrar-chegaram-a-mais/:cardId/cadastro",
+  writeAuth,
+  IbcEntradaPatioController.cadastrarChegaramAMais,
+);
+
 router.post("/:id/entrada-patio", writeAuth, IbcEntradaPatioController.abrir);
 router.post("/:id/entrada-patio/concluir", writeAuth, IbcEntradaPatioController.concluir);
 
