@@ -74,7 +74,7 @@ Backend ubiquitous language (read before naming):
 | Path | What |
 | --- | --- |
 | [.cursor/rules/](./.cursor/rules/) | [backend-role.md](./.cursor/rules/backend-role.md), [local-dev-ports.mdc](./.cursor/rules/local-dev-ports.mdc), [task-intake.mdc](./.cursor/rules/task-intake.mdc), [github-issue-branch-pr.mdc](./.cursor/rules/github-issue-branch-pr.mdc) (issue → branch → PR; padrão só branch, worktree via `scripts/worktree.ps1` só com pedido explícito) |
-| [.agents/skills/](./.agents/skills/) | Skills do projeto (espelhadas em [.claude/skills/](./.claude/skills/)): ask-matt, codebase-design, diagnosing-bugs, domain-modeling, grill-with-docs, implement-spec, improve-codebase-architecture, pr, retro, tdd, to-spec, to-tickets |
+| [.agents/skills/](./.agents/skills/) | Skills do projeto (espelhadas em [.claude/skills/](./.claude/skills/)): ask-matt, codebase-design, diagnosing-bugs, domain-modeling, grill-with-docs, implement-spec, improve-codebase-architecture, pr, retro, tdd, to-spec, to-tickets, writing-for-agents |
 | [.cursor/agents/](./.cursor/agents/) | [task-intake](./.cursor/agents/task-intake.md) — capture ideas/bugs; do not implement |
 | [.specs/](./.specs/) | Feature specs under `features/`; [OPENAPI_CONTRACT_FIRST.md](./.specs/codebase/OPENAPI_CONTRACT_FIRST.md) |
 | [.github/QUALITY_GATE.md](./.github/QUALITY_GATE.md) | PR CI (lint, tsc, build, tests, coverage, size/test-count gates) |
