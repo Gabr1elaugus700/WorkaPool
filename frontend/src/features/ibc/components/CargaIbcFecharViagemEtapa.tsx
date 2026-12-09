@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AlertCircle, PackagePlus, Truck, Undo2, Warehouse, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,13 +17,11 @@ import IbcContainerChip from "./IbcContainerChip";
 import TrocaClassificacaoDialog from "./TrocaClassificacaoDialog";
 
 function QuantidadeViagem({
-  status,
   icone: Icone,
   rotulo,
   valor,
   tom,
 }: {
-  status: string;
   icone: LucideIcon;
   rotulo: string;
   valor: number;
@@ -35,7 +33,6 @@ function QuantidadeViagem({
         <Icone className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{status}</span>
         <span className="block text-sm text-foreground">{rotulo}</span>
       </span>
       <span className="ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground">
@@ -53,8 +50,6 @@ type Props = {
   aviso: string | null;
   salvando: boolean;
   fechada: boolean;
-  marcados: number;
-  total: number;
   podeFechar: boolean;
   divergencias: readonly PedidoConciliacaoDTO[];
   pedindoConfirmacao: boolean;
@@ -79,8 +74,6 @@ export default function CargaIbcFecharViagemEtapa({
   aviso,
   salvando,
   fechada,
-  marcados,
-  total,
   podeFechar,
   divergencias,
   pedindoConfirmacao,
@@ -96,7 +89,6 @@ export default function CargaIbcFecharViagemEtapa({
   onConfirmarFechamento,
   onCancelarConfirmacao,
 }: Props) {
-  const [excedente, setExcedente] = useState("");
   const bloqueada = fechada || salvando || pedindoConfirmacao;
   const visao = useMemo(() => conciliacaoVolta.montarVisao(viagem, grupos), [viagem, grupos]);
   const voltaram = visao.retornaram.length;
@@ -106,11 +98,6 @@ export default function CargaIbcFecharViagemEtapa({
 
   return (
     <section aria-label="Fechar viagem">
-      <p className="mb-4 max-w-[65ch] text-sm text-muted-foreground">
-        {fechada
-          ? "Esta viagem já foi fechada. A conciliação fica só para consulta."
-          : `Aponte o destino de cada container por cliente e pedido. ${marcados} de ${total} IBCs com destino.`}
-      </p>
       {aviso ? (
         <Alert className="mb-4" variant="destructive">
           <AlertCircle className="h-4 w-4" />
@@ -138,60 +125,35 @@ export default function CargaIbcFecharViagemEtapa({
           </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
-          <QuantidadeViagem status="Status 01" icone={Undo2} rotulo="Viajou e voltou" valor={voltaram} tom="bg-amber-100 text-amber-600" />
-          <QuantidadeViagem status="Status 02" icone={Warehouse} rotulo="Viajou e ficou" valor={ficaram} tom="bg-sky-100 text-sky-600" />
+          <QuantidadeViagem icone={Undo2} rotulo="Viajou e voltou" valor={voltaram} tom="bg-amber-100 text-amber-600" />
+          <QuantidadeViagem icone={Warehouse} rotulo="Viajou e ficou" valor={ficaram} tom="bg-sky-100 text-sky-600" />
           <div id="chegaram-a-mais-rotulo" className="flex min-w-[12rem] flex-1 items-center gap-3 rounded-lg border border-border bg-background px-3 py-2.5">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600">
               <PackagePlus className="h-4 w-4" aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Excedente</span>
               <span className="block text-sm text-foreground">Chegaram a mais</span>
             </span>
             <span id="chegaram-a-mais" className="ml-auto inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm font-medium tabular-nums text-foreground" aria-live="polite">
               {extras}
             </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={bloqueada}
+              aria-label="Adicionar container que chegou a mais"
+              onClick={() => onAdicionarExcedente(null)}
+            >
+              Incluir
+            </Button>
           </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="excedente-identificador">Identificador do excedente</label>
-          <input
-            id="excedente-identificador"
-            className="h-8 min-w-[12rem] flex-1 rounded-md border border-border bg-background px-2 text-sm"
-            value={excedente}
-            disabled={bloqueada}
-            placeholder="Identificador"
-            onChange={(event) => setExcedente(event.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={bloqueada || excedente.trim().length === 0}
-            aria-label="Adicionar excedente identificado"
-            onClick={() => {
-              onAdicionarExcedente(excedente.trim());
-              setExcedente("");
-            }}
-          >
-            Adicionar
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={bloqueada}
-            aria-label="Adicionar excedente sem identificador"
-            onClick={() => onAdicionarExcedente(null)}
-          >
-            Sem identificador
-          </Button>
         </div>
         {chegaramAMaisLinhas.length === 0 ? null : (
           <ul className="mt-3 space-y-2">
             {chegaramAMaisLinhas.map((linha, indice) => (
               <li key={`${linha.identificador ?? "sem"}-${indice}`} className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm">
-                <span>{linha.semIdentificador ? "Sem identificador" : linha.identificador}</span>
+                <span>{linha.semIdentificador ? "Excedente" : linha.identificador}</span>
                 {bloqueada ? null : (
                   <Button type="button" variant="outline" size="sm" aria-label={`Remover excedente ${indice + 1}`} onClick={() => onRemoverExcedente(indice)}>
                     Remover

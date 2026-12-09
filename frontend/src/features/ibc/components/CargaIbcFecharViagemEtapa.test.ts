@@ -97,8 +97,6 @@ function html(patch: Partial<Props> = {}): string {
     aviso: null,
     salvando: false,
     fechada: false,
-    marcados: 2,
-    total: 3,
     podeFechar: false,
     divergencias: [],
     pedindoConfirmacao: false,
@@ -135,6 +133,7 @@ describe("CargaIbcFecharViagemEtapa", () => {
     assert.match(markup, /Viajou e ficou/);
     assert.match(markup, /HMH00002/);
     assert.match(markup, /Chegaram a mais/);
+    assert.doesNotMatch(markup, /Status 01|Status 02|Identificador|Aponte o destino/);
     assert.doesNotMatch(markup, /<select|Retornos sem identificação|Registrar o IBC que entrou|Venda|Empréstimo/);
   });
 
@@ -176,11 +175,9 @@ describe("CargaIbcFecharViagemEtapa", () => {
       fechada: true,
       viagem: { ...viagem(), viagemFechadaEm: "2026-11-17T12:00:00.000Z" },
     });
-    assert.match(fechada, /só para consulta/);
-    for (const rotulo of ["Adicionar excedente identificado", "Adicionar excedente sem identificador"]) {
-      const botao = fechada.match(new RegExp(`<button[^>]*aria-label="${rotulo}"[^>]*>`))?.[0] ?? "";
-      assert.match(botao, /disabled=""/);
-    }
+    assert.doesNotMatch(fechada, /só para consulta|Aponte o destino/);
+    const botao = fechada.match(/<button[^>]*aria-label="Adicionar container que chegou a mais"[^>]*>/)?.[0] ?? "";
+    assert.match(botao, /disabled=""/);
     assert.doesNotMatch(fechada, /Salvar andamento|Fechar viagem<\/button>|Confirmar e fechar|Desmarcar/);
   });
 });
