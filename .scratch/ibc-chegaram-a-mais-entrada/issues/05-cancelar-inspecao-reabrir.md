@@ -10,12 +10,12 @@
 
 **Blocked by:** 01 — quantidade + cards; 02 — Apontar Abertura; 03 — Apontar Venda; 04 — Cadastrar IBC novo
 
-**Status:** blocked
+**Status:** done
 
 **Seam:** Reabrir viagem + cancelar inspeção/entrada. Testar esses dois comandos públicos e a recusa por papel.
 
-- [ ] ADMIN/GERENTE_DPTO cancelam inspeção e entrada do fechamento com dupla confirmação; ALMOX recebe recusa.
-- [ ] Cancelar não reabre a viagem; só depois disso Reabrir viagem pode rodar de novo.
-- [ ] Entrada concluída sem cancelamento prévio recusa a reabertura.
-- [ ] Card de Chegaram a mais com IBC novo cadastrado recusa a reabertura.
-- [ ] Reabertura bem-sucedida restaura a quantidade de Chegaram a mais e remove cards ainda sem resolução; marcas de conciliação permanecem.
+- [x] ADMIN/GERENTE_DPTO cancelam inspeção e entrada do fechamento com dupla confirmação; ALMOX recebe recusa.
+- [x] Cancelar não reabre a viagem; só depois disso Reabrir viagem pode rodar de novo.
+- [x] Entrada concluída sem cancelamento prévio recusa a reabertura.
+- [x] Card de Chegaram a mais com IBC novo cadastrado recusa a reabertura.
+- [x] Reabertura bem-sucedida restaura a quantidade de Chegaram a mais e remove cards ainda sem resolução; marcas de conciliação permanecem.

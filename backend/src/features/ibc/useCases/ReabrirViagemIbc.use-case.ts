@@ -5,13 +5,13 @@ import {
   AptidaoReaberturaIbc,
   ContainerParaReabrir,
   EfeitoReaberturaIbc,
-  EntradaParaReabrir,
   FotoParaReabrirViagem,
   IIbcConciliacaoRepository,
   MarcaConciliacaoSalva,
   SaldoParaReabrir,
 } from "../repositories/IbcConciliacaoRepository";
 import { IIbcExpedicaoRepository } from "../repositories/IIbcExpedicaoRepository";
+import { entradasDesteFechamento } from "../services/entradasDesteFechamento";
 import { isDataLimiteDue } from "../utils/ibcDataLimite";
 import { loadCargaFotoExpedicao } from "./loadCargaFotoExpedicao";
 
@@ -44,12 +44,21 @@ export class ReabrirViagemIbcUseCase {
     }
     const foto = await this.conciliacoes.carregarParaReabrir(expedicao.id);
     const fechadaEm = expedicao.viagemFechadaEm;
-    const entradasDesteFechamento = entradasAbertasNesteFechamento(foto, fechadaEm);
-    if (entradasDesteFechamento.some((entrada) => entrada.status === "CONCLUIDA")) {
+    const entradasDesteFechamentoLista = entradasDesteFechamento(foto, fechadaEm);
+    if (entradasDesteFechamentoLista.some((entrada) => entrada.status === "CONCLUIDA")) {
       throw new AppError({
         message: "Uma entrada deste fechamento já foi concluída",
         statusCode: 409,
         code: "IBC_REABERTURA_ENTRADA_CONCLUIDA",
+        details: { codCar: input.codCar },
+      });
+    }
+    const entradasDesteFechamentoIds = new Set(entradasDesteFechamentoLista.map((entrada) => entrada.id));
+    if (foto.inspecoes.some((inspecao) => entradasDesteFechamentoIds.has(inspecao.entradaPatioId))) {
+      throw new AppError({
+        message: "Uma inspeção deste fechamento ainda não foi cancelada",
+        statusCode: 409,
+        code: "IBC_REABERTURA_INSPECAO_NAO_CANCELADA",
         details: { codCar: input.codCar },
       });
     }
@@ -82,7 +91,7 @@ export class ReabrirViagemIbcUseCase {
     }
     await this.conciliacoes.reabrirViagem({
       expedicaoId: expedicao.id,
-      entradaIds: entradasDesteFechamento.map((entrada) => entrada.id),
+      entradaIds: entradasDesteFechamentoLista.map((entrada) => entrada.id),
       efeitos,
       stageIds: foto.stages.map((stage) => stage.id),
       entradaChegaramAMaisIds: foto.entradasChegaramAMais
@@ -94,37 +103,6 @@ export class ReabrirViagemIbcUseCase {
     });
     return { codCar: carga.codCar, expedicaoIbcId: expedicao.id };
   }
-}
-
-function entradasAbertasNesteFechamento(foto: FotoParaReabrirViagem, fechadaEm: Date): EntradaParaReabrir[] {
-  const esperadas = entradasEsperadas(foto);
-  return foto.entradas.filter((entrada) => (
-    esperadas.some((esperada) => (
-      esperada.ibcId === entrada.ibcId
-      && esperada.origem === entrada.origem
-      && entrada.abertoEm.getTime() >= fechadaEm.getTime()
-    ))
-  ));
-}
-
-function entradasEsperadas(foto: FotoParaReabrirViagem): Array<{ ibcId: string; origem: "RETORNO" | "TROCA" }> {
-  const esperadas: Array<{ ibcId: string; origem: "RETORNO" | "TROCA" }> = [];
-  for (const marca of foto.marcas) {
-    if (marca.destino === "RETORNOU") {
-      const saiu = foto.containers.find((item) => item.alocacaoIbcId === marca.alocacaoIbcId);
-      if (saiu) esperadas.push({ ibcId: saiu.ibcId, origem: "RETORNO" });
-    }
-    if (marca.destino === "TROCA" && marca.classificacaoTroca === "REALIZADA" && marca.ibcVoltouId) {
-      esperadas.push({ ibcId: marca.ibcVoltouId, origem: "RETORNO" });
-    }
-    if (marca.destino === "TROCA" && !marca.classificacaoTroca && marca.ibcEntradaId) {
-      esperadas.push({ ibcId: marca.ibcEntradaId, origem: "TROCA" });
-    }
-  }
-  for (const linha of foto.linhasChegaramAMais) {
-    if (linha.ibcId) esperadas.push({ ibcId: linha.ibcId, origem: "RETORNO" });
-  }
-  return esperadas;
 }
 
 function efeitosDaReabertura(

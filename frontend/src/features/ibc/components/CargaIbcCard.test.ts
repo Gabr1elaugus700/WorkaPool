@@ -139,7 +139,7 @@ describe("CargaIbcCard", () => {
     assert.match(markup, /Retorno/);
     assert.match(markup, /Pendente/);
     assert.match(markup, /aria-label="Dar entrada"/);
-    assert.doesNotMatch(markup, /Voltar para a viagem|Voltar para em viagem/);
+    assert.doesNotMatch(markup, /Voltar para a viagem|Voltar para em viagem|Cancelar inspeção e entrada/);
     assert.doesNotMatch(markup, /pedido/);
     assert.doesNotMatch(markup, /#311552|#1021/);
     assert.doesNotMatch(markup, /BORGES E GARCIA|Cliente A/);
@@ -155,6 +155,7 @@ describe("CargaIbcCard", () => {
     );
 
     assert.match(markup, /aria-label="Voltar para em viagem"/);
+    assert.match(markup, /aria-label="Cancelar inspeção e entrada"/);
     assert.doesNotMatch(markup, /href="\/expedicao-ibc\/384\/fechar-viagem"/);
   });
 });
