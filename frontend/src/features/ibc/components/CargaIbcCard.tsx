@@ -22,6 +22,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useReabrirViagem } from "../hooks/useReabrirViagem";
+import CancelarInspecaoEntradaButton from "./CancelarInspecaoEntradaButton";
 import { formatCount } from "@/utils/formatCount";
 import { formatIsoDateLabel, formatIsoDayMonthTimeLabel } from "@/utils/formatDate";
 import ExportarRelatorioViagemButton from "./ExportarRelatorioViagemButton";
@@ -238,7 +239,10 @@ export default function CargaIbcCard(props: Props) {
             <Voltar to={`/expedicao-ibc/${item.codCar}/preparacao`} label="Voltar para preparação" />
           ) : null}
           {props.variant === "entrada" && props.podeReabrirViagem ? (
-            <VoltarParaEmViagem codCar={item.codCar} />
+            <>
+              <CancelarInspecaoEntradaButton codCar={item.codCar} />
+              <VoltarParaEmViagem codCar={item.codCar} />
+            </>
           ) : null}
           {props.variant === "em-viagem" ? (
             <ExportarRelatorioViagemButton

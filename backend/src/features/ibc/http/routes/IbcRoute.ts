@@ -283,6 +283,13 @@ router.post(
   IbcConciliacaoController.reabrirViagem,
 );
 
+// WOR-89
+router.post(
+  "/expedicoes/:codCar/cancelar-inspecao-entrada",
+  authMiddleware,
+  IbcConciliacaoController.cancelarInspecaoEntrada,
+);
+
 router.post(
   "/expedicoes",
   authMiddleware,
