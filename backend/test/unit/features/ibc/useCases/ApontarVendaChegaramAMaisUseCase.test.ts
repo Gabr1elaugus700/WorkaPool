@@ -216,6 +216,32 @@ describe("ApontarVendaChegaramAMaisUseCase", () => {
     assert.deepEqual(estado.ibcIds, ["ibc-aberta"]);
   });
 
+  it("traduz a recusa da gravação sem concluir o apontamento", async () => {
+    const estado = memoria();
+    const useCase = new ApontarVendaChegaramAMaisUseCase(
+      {
+        findCard: async () => estado.card,
+        findIbcPorIdentificador: async () => estado.ibc,
+        apontarVenda: async () => "ocupado",
+      },
+      new AbrirEntradaPatioUseCase({} as IIbcEntradaPatioRepository, () => NOW),
+      () => NOW,
+    );
+
+    await assert.rejects(
+      () => useCase.execute({
+        cardId: "card-1",
+        identificador: "HM-VENDA",
+        actorRole: Role.ALMOX,
+        actorId: "almox-1",
+      }),
+      recusa("IBC_CHEGARAM_A_MAIS_IBC_OCUPADO", 409),
+    );
+    assert.equal(estado.saldos.length, 0);
+    assert.equal(estado.card?.resolucao, null);
+    assert.equal(estado.motivoBaixa, "VENDA");
+  });
+
   it("recusa o mesmo IBC já claimado por outro card", async () => {
     const { useCase, estado } = montar(memoria(venda({ ocupadoPorOutroCard: true })));
 

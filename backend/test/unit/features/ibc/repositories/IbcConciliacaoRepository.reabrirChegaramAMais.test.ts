@@ -4,7 +4,7 @@ import { PrismaClient } from "@prisma/client";
 import { IbcConciliacaoRepository, ReabrirViagemComando } from "../../../../../src/features/ibc/repositories/IbcConciliacaoRepository";
 
 describe("IbcConciliacaoRepository.reabrirViagem cards de Chegaram a mais", () => {
-  it("apaga só os cards ainda sem resolução", async () => {
+  it("apaga card sem resolução e o ponto de Abertura ou Venda, e não apaga cadastro novo", async () => {
     const deleteMany = mock.fn(async () => ({ count: 1 }));
     const tx = {
       expedicaoIbc: { updateMany: async () => ({ count: 1 }) },
@@ -32,7 +32,10 @@ describe("IbcConciliacaoRepository.reabrirViagem cards de Chegaram a mais", () =
       where: {
         id: { in: ["card-aberto", "card-resolvido"] },
         expedicaoIbcId: "exp-1",
-        resolucao: null,
+        OR: [
+          { resolucao: null },
+          { resolucao: { in: ["ABERTURA", "VENDA"] } },
+        ],
       },
     });
   });

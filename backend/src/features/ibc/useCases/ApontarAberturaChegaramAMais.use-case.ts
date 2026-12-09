@@ -1,17 +1,17 @@
 import { Prisma, Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { assertCanFecharViagemIbc } from "../permissions/assertCanFecharViagemIbc";
+import { ehAbertura } from "../services/ehAbertura";
 import {
   DividaAbertaNoCiclo,
   IbcNoCiclo,
 } from "../services/planejarFechamentoViagem";
+import { ResolucaoCardChegaramAMais } from "../types/resolucaoChegaramAMais";
 import { NovoLancamentoSaldoIbc } from "../types/saldoIbc.types";
-
-export type ResolucaoChegaramAMais = "ABERTURA" | "VENDA" | "CADASTRO_NOVO";
 
 export type CardChegaramAMaisAberto = {
   id: string;
-  resolucao: ResolucaoChegaramAMais | null;
+  resolucao: ResolucaoCardChegaramAMais | null;
   ibcId: string | null;
 };
 
@@ -81,8 +81,10 @@ function creditoDaAbertura(divida: DividaAbertaNoCiclo, ibcId: string, actorId: 
   };
 }
 
-function ehAbertura(ibc: IbcNoCiclo): boolean {
-  return ibc.custodia === "CLIENTE" && ibc.motivoBaixa == null && ibc.alocacaoAbertaId != null;
+function dividaDoClienteDaCustodia(ibc: IbcNoCiclo): DividaAbertaNoCiclo | null {
+  const codCli = ibc.codCliSaida;
+  if (!ibc.dividaAberta || codCli == null || ibc.dividaAberta.codCli !== codCli) return null;
+  return ibc.dividaAberta;
 }
 
 export class ApontarAberturaChegaramAMaisUseCase {
@@ -110,13 +112,22 @@ export class ApontarAberturaChegaramAMaisUseCase {
     if (!ibc || !ehAbertura(ibc)) {
       falha(422, "IBC_CHEGARAM_A_MAIS_INVALIDO", "Aponte o container que está em abertura no cliente", { ibcId: input.ibcId });
     }
+    const divida = dividaDoClienteDaCustodia(ibc);
+    if (!divida) {
+      falha(
+        422,
+        "IBC_CHEGARAM_A_MAIS_DIVIDA_DIVERGENTE",
+        "A abertura só fecha a dívida deste container no cliente que o tem",
+        { ibcId: ibc.id, codCli: ibc.codCliSaida },
+      );
+    }
     const claim = await this.cards.apontar(
       {
         cardId: card.id,
         ibcId: ibc.id,
         alocacaoId: ibc.alocacaoAbertaId,
         now: this.now(),
-        credito: ibc.dividaAberta ? creditoDaAbertura(ibc.dividaAberta, ibc.id, input.actorId) : null,
+        credito: creditoDaAbertura(divida, ibc.id, input.actorId),
       },
       async (tx) => this.abrirEntrada.execute({
         actorRole: input.actorRole,

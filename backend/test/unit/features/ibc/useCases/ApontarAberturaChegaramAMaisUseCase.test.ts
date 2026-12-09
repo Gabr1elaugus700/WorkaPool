@@ -212,6 +212,47 @@ describe("ApontarAberturaChegaramAMaisUseCase", () => {
     assert.equal(cenario.porCard.get("card-2")?.entradaPatioId, "entrada-primeira");
   });
 
+  it("não move a custódia, não grava crédito e não abre entrada sem a dívida daquele cliente", async () => {
+    const outroCliente = mundo([abertura({
+      codCliSaida: "CLI-42",
+      clienteSaida: "Química Norte",
+      dividaAberta: {
+        expedicaoIbcId: "exp-sul",
+        codRep: 3,
+        codCli: "CLI-99",
+        cliente: "Química Sul",
+        numPed: "700",
+        identificador: "HM10",
+        codCar: 80,
+      },
+    })]);
+    await assert.rejects(
+      () => apontar(outroCliente.useCase),
+      (error: unknown) => error instanceof AppError
+        && error.code === "IBC_CHEGARAM_A_MAIS_DIVIDA_DIVERGENTE"
+        && error.statusCode === 422,
+    );
+    assert.equal(outroCliente.apontou(), 0);
+    assert.deepEqual(outroCliente.creditos, []);
+    assert.deepEqual(outroCliente.entradas, []);
+    assert.deepEqual(outroCliente.alocacoesEncerradas, []);
+    assert.equal(outroCliente.porCard.get("card-1")?.resolucao, null);
+    assert.equal(outroCliente.porCard.get("card-1")?.ibcId, null);
+
+    const semDivida = mundo([abertura({ dividaAberta: null })]);
+    await assert.rejects(
+      () => apontar(semDivida.useCase),
+      (error: unknown) => error instanceof AppError
+        && error.code === "IBC_CHEGARAM_A_MAIS_DIVIDA_DIVERGENTE"
+        && error.statusCode === 422,
+    );
+    assert.equal(semDivida.apontou(), 0);
+    assert.deepEqual(semDivida.creditos, []);
+    assert.deepEqual(semDivida.entradas, []);
+    assert.deepEqual(semDivida.alocacoesEncerradas, []);
+    assert.equal(semDivida.porCard.get("card-1")?.ibcId, null);
+  });
+
   it("não cadastra container novo quando o apontado não é uma abertura", async () => {
     const venda = mundo([abertura({ motivoBaixa: "VENDA", alocacaoAbertaId: null, dividaAberta: null })]);
     await assert.rejects(

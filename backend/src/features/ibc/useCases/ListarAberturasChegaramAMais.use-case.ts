@@ -1,5 +1,6 @@
 import { Role } from "@prisma/client";
 import { assertCanFecharViagemIbc } from "../permissions/assertCanFecharViagemIbc";
+import { ehAbertura } from "../services/ehAbertura";
 
 export type CandidatoAberturaEmpresa = {
   ibcId: string;
@@ -24,12 +25,6 @@ export type ListarAberturasChegaramAMaisPort = {
   listar(): Promise<CandidatoAberturaEmpresa[]>;
 };
 
-function aberturaEmAberto(candidato: CandidatoAberturaEmpresa): boolean {
-  return candidato.custodia === "CLIENTE"
-    && candidato.motivoBaixa == null
-    && candidato.alocacaoAbertaId != null;
-}
-
 function casaBusca(identificador: string, busca: string): boolean {
   const termo = busca.trim().toLowerCase();
   if (termo.length === 0) return true;
@@ -46,7 +41,7 @@ export class ListarAberturasChegaramAMaisUseCase {
     assertCanFecharViagemIbc(input.actorRole);
     const candidatos = await this.empresa.listar();
     const aberturas = candidatos.flatMap((candidato) => {
-      if (!aberturaEmAberto(candidato) || !casaBusca(candidato.identificador, input.busca ?? "")) return [];
+      if (!ehAbertura(candidato) || !casaBusca(candidato.identificador, input.busca ?? "")) return [];
       return [{
         ibcId: candidato.ibcId,
         identificador: candidato.identificador,
