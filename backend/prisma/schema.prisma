@@ -882,6 +882,7 @@ model EntradaPatioIbc {
 enum EntradaPatioOrigem {
   RETORNO
   TROCA
+  CHEGARAM_A_MAIS
 }
 
 enum EntradaPatioStatus {

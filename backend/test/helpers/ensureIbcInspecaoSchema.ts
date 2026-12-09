@@ -24,6 +24,9 @@ export async function ensureIbcInspecaoSchema(
     EXCEPTION WHEN duplicate_object THEN NULL;
     END $$
   `);
+  await prisma.$executeRawUnsafe(
+    `ALTER TYPE "EntradaPatioOrigem" ADD VALUE IF NOT EXISTS 'CHEGARAM_A_MAIS'`,
+  );
   await prisma.$executeRawUnsafe(`
     DO $$ BEGIN
       CREATE TYPE "EntradaPatioStatus" AS ENUM ('PENDENTE', 'CONCLUIDA');

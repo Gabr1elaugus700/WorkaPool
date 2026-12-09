@@ -1,7 +1,7 @@
 import type { IbcMotivoInaptidao, IbcTipoCadastro } from "./IbcCadastro.types";
 import type { IbcCustodiaValue } from "./IbcExpedicao.types";
 
-export type EntradaPatioOrigem = "RETORNO" | "TROCA";
+export type EntradaPatioOrigem = "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
 
 export type EntradaPatioStatus = "PENDENTE" | "CONCLUIDA";
 

@@ -1,11 +1,14 @@
+import ApontarAberturaChegaramAMais from "./ApontarAberturaChegaramAMais";
 import IbcStationCard from "./IbcStationCard";
 
 type Props = {
+  cardId: string;
   codCar: number;
   ordem: number;
+  operacao?: boolean;
 };
 
-export default function ChegaramAMaisEntradaCard({ codCar, ordem }: Props) {
+export default function ChegaramAMaisEntradaCard({ cardId, codCar, ordem, operacao = false }: Props) {
   return (
     <IbcStationCard
       station="entrada"
@@ -14,6 +17,7 @@ export default function ChegaramAMaisEntradaCard({ codCar, ordem }: Props) {
     >
       <p className="text-sm text-muted-foreground">Sem identificador.</p>
       <span className="sr-only">Card {ordem + 1}</span>
+      {operacao ? <ApontarAberturaChegaramAMais cardId={cardId} /> : null}
     </IbcStationCard>
   );
 }

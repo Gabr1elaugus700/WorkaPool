@@ -7,7 +7,7 @@ import ChegaramAMaisEntradaCard from "./ChegaramAMaisEntradaCard";
 describe("ChegaramAMaisEntradaCard", () => {
   it("mostra o card anônimo desta carga sem stage, identificador ou cadastro", () => {
     const markup = renderToStaticMarkup(
-      React.createElement(ChegaramAMaisEntradaCard, { codCar: 384, ordem: 2 }),
+      React.createElement(ChegaramAMaisEntradaCard, { cardId: "card-1", codCar: 384, ordem: 2 }),
     );
     assert.match(markup, /Chegaram a mais/);
     assert.match(markup, /Carga 384/);

@@ -23,6 +23,10 @@ export type EntradaChegaramAMaisListaItem = {
   criadoEm: Date;
 };
 
+export type CardChegaramAMaisComEntrada = CardChegaramAMaisPendente & {
+  ibcId: string;
+};
+
 export type CargaAguardandoEntradaListaItem = {
   codCar: number;
   destino: string;
@@ -47,6 +51,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
     listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
     listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
     listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
+    listChegaramAMaisComEntrada?(): Promise<CardChegaramAMaisComEntrada[]>;
   };
 
   constructor(
@@ -56,10 +61,12 @@ export class ListCargasAguardandoEntradaPatioUseCase {
       listStagesSemCadastro(): Promise<StageTrocaPendente[]>;
       listIbcsNoCliente(codClis: readonly string[]): Promise<IbcNoClienteLido[]>;
       listChegaramAMaisSemResolucao(): Promise<CardChegaramAMaisPendente[]>;
+      listChegaramAMaisComEntrada?(): Promise<CardChegaramAMaisComEntrada[]>;
     } = {
       listStagesSemCadastro: async () => [],
       listIbcsNoCliente: async () => [],
       listChegaramAMaisSemResolucao: async () => [],
+      listChegaramAMaisComEntrada: async () => [],
     },
   ) {
     this.expedicoes = expedicoes;
@@ -69,11 +76,12 @@ export class ListCargasAguardandoEntradaPatioUseCase {
 
   async execute(actorRole: Role): Promise<ListCargasAguardandoEntradaResult> {
     assertCanLerEntradaPatio(actorRole);
-    const [cargas, fila, stagesSemSugestao, cards] = await Promise.all([
+    const [cargas, fila, stagesSemSugestao, cards, resolvidos] = await Promise.all([
       this.expedicoes.listCargasAguardandoEntrada(),
       this.entradas.listPendentes(),
       this.stages.listStagesSemCadastro(),
       this.stages.listChegaramAMaisSemResolucao(),
+      this.stages.listChegaramAMaisComEntrada?.() ?? Promise.resolve([]),
     ]);
     const stagesTroca = stagesSemSugestao.filter((stage) => stage.origem === "TROCA");
     const codClis = codClisDosStages(stagesTroca);
@@ -139,6 +147,29 @@ export class ListCargasAguardandoEntradaPatioUseCase {
         entradas: [],
         stages: [],
         chegaramAMais: [item],
+      });
+    }
+
+    for (const card of resolvidos) {
+      const entrada = porIbc.get(card.ibcId);
+      if (!entrada) continue;
+      const atual = porCarga.get(card.codCar);
+      if (atual) {
+        if (atual.entradas.some((item) => item.ibcId === entrada.ibcId)) continue;
+        atual.entradas.push(entrada);
+        atual.quantidadeIbcs += 1;
+        continue;
+      }
+      porCarga.set(card.codCar, {
+        codCar: card.codCar,
+        destino: card.destino,
+        situacao: card.situacao,
+        previsaoSaida: card.previsaoSaida,
+        viagemFechadaEm: card.viagemFechadaEm,
+        quantidadeIbcs: 1,
+        entradas: [entrada],
+        stages: [],
+        chegaramAMais: [],
       });
     }
 

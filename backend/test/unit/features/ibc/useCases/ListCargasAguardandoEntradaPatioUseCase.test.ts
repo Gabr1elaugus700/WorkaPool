@@ -83,6 +83,36 @@ describe("ListCargasAguardandoEntradaPatioUseCase", () => {
     assert.equal(result.cargas[0]?.entradas.length, 0);
   });
 
+  it("tira o card resolvido da lista anônima e mostra a entrada daquele IBC", async () => {
+    const useCase = new ListCargasAguardandoEntradaPatioUseCase(
+      { listCargasAguardandoEntrada: mock.fn(async () => []) },
+      {
+        listPendentes: mock.fn(async () => [{
+          ...entrada("ibc-10", "HM10"),
+          origem: "CHEGARAM_A_MAIS",
+        }]),
+      },
+      {
+        listStagesSemCadastro: mock.fn(async () => []),
+        listIbcsNoCliente: mock.fn(async () => []),
+        listChegaramAMaisSemResolucao: mock.fn(async () => [cardChegaram("card-2", 1)]),
+        listChegaramAMaisComEntrada: mock.fn(async () => [{
+          ...cardChegaram("card-1", 0),
+          ibcId: "ibc-10",
+        }]),
+      },
+    );
+
+    const result = await useCase.execute(Role.ALMOX);
+    assert.equal(result.cargas.length, 1);
+    assert.deepEqual(result.cargas[0]?.chegaramAMais.map((item) => item.id), ["card-2"]);
+    assert.deepEqual(
+      result.cargas[0]?.entradas.map((item) => ({ identificador: item.identificador, origem: item.origem })),
+      [{ identificador: "HM10", origem: "CHEGARAM_A_MAIS" }],
+    );
+    assert.equal(result.cargas[0]?.quantidadeIbcs, 2);
+  });
+
   it("omite carga cuja entrada pendente não está mais na fila", async () => {
     const useCase = new ListCargasAguardandoEntradaPatioUseCase(
       { listCargasAguardandoEntrada: mock.fn(async () => [carga({ ibcIdsPendentes: ["ibc-ausente"] })]) },
