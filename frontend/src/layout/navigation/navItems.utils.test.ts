@@ -40,7 +40,7 @@ describe("navItems.utils", () => {
       "Gestão de IBC",
       "Controle IBC",
     ]);
-    assert.deepEqual(labels("ADMIN", "admin"), ["Usuários", "Sync do Overview"]);
+    assert.deepEqual(labels("ADMIN", "admin"), ["Usuários", "Sync do Overview", "Motivos de perda"]);
   });
 
   it("shows Expedição, Gestão and Controle to ALMOX with Cargas", () => {

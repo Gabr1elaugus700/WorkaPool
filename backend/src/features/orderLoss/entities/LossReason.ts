@@ -1,10 +1,10 @@
 import { v4 as uuid } from "uuid";
-import { LossReasonCode } from "./Order";
 
 export interface LossReasonProps {
   id?: string;
   orderId: string;
-  code: LossReasonCode;
+  motivoId: string;
+  nome: string;
   description: string;
   submittedBy: string;
   submittedAt?: Date;
@@ -13,7 +13,8 @@ export interface LossReasonProps {
 export class LossReason {
   public readonly id: string;
   public readonly orderId: string;
-  public code: LossReasonCode;
+  public motivoId: string;
+  public nome: string;
   public description: string;
   public submittedBy: string;
   public readonly submittedAt: Date;
@@ -21,14 +22,16 @@ export class LossReason {
   constructor({
     id,
     orderId,
-    code,
+    motivoId,
+    nome,
     description,
     submittedBy,
     submittedAt = new Date(),
   }: LossReasonProps) {
     this.id = id || uuid();
     this.orderId = orderId;
-    this.code = code;
+    this.motivoId = motivoId;
+    this.nome = nome;
     this.description = description;
     this.submittedBy = submittedBy;
     this.submittedAt = submittedAt;

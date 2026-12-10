@@ -42,18 +42,6 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   
 
 
-  const getReasonLabel = (code: string) => {
-    const labels: Record<string, string> = {
-      'FREIGHT': 'FRETE ALTO',
-      'PRICE': 'PREÇO',
-      'MARGIN': 'MARGEM INSUFICIENTE',
-      'STOCK': 'ESTOQUE INSUFICIENTE',
-      'OTHER': 'OUTROS',
-    };
-    return labels[code] || code;
-  };
-
-  
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-3xl max-h-[90vh]">
@@ -91,9 +79,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <p className="text-xs text-gray-500 uppercase font-medium mb-2">
                   Motivo da Perda
                 </p>
-                {order.lossReasonDetail?.code ? (
+                {order.lossReasonDetail?.nome ? (
                   <span className="inline-block px-3 py-1 rounded-full bg-red-50 text-red-600 text-sm font-medium">
-                    {getReasonLabel(order.lossReasonDetail.code)}
+                    {order.lossReasonDetail.nome}
                   </span>
                 ) : (
                   <span className="text-gray-400 text-sm">Não informado</span>

@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { LossReasonCode, Order, OrderStatus } from "../entities/Order";
+import { Order, OrderStatus } from "../entities/Order";
 import { OrderProduct } from "../entities/OrderProduct";
 import { LossReason } from "../entities/LossReason";
 import {
@@ -102,7 +102,7 @@ export class OrdersRepository implements IOrdersRepository {
     const orders = await this.prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        lossReason: true,
+        lossReason: { include: { motivo: true } },
         products: true,
       },
     });
@@ -121,7 +121,8 @@ export class OrdersRepository implements IOrdersRepository {
         ? new LossReason({
             id: order.lossReason.id,
             orderId: order.lossReason.orderId,
-            code: order.lossReason.code as LossReasonCode,
+            motivoId: order.lossReason.motivoId,
+            nome: order.lossReason.motivo.nome,
             description: order.lossReason.description,
             submittedBy: order.lossReason.submittedBy,
             submittedAt: order.lossReason.submittedAt,
@@ -254,7 +255,7 @@ export class OrdersRepository implements IOrdersRepository {
       data: {
         id: lossReason.id,
         orderId: lossReason.orderId,
-        code: lossReason.code,
+        motivoId: lossReason.motivoId,
         description: lossReason.description,
         submittedBy: lossReason.submittedBy,
         submittedAt: lossReason.submittedAt,
@@ -265,6 +266,7 @@ export class OrdersRepository implements IOrdersRepository {
   async getLossReasonByOrderId(orderId: string): Promise<LossReason | null> {
     const lossReason = await this.prisma.lossReason.findUnique({
       where: { orderId },
+      include: { motivo: true },
     });
 
     if (!lossReason) return null;
@@ -272,7 +274,8 @@ export class OrdersRepository implements IOrdersRepository {
     return new LossReason({
       id: lossReason.id,
       orderId: lossReason.orderId,
-      code: lossReason.code as LossReasonCode,
+      motivoId: lossReason.motivoId,
+      nome: lossReason.motivo.nome,
       description: lossReason.description,
       submittedBy: lossReason.submittedBy,
       submittedAt: lossReason.submittedAt,

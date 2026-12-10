@@ -30,23 +30,23 @@ interface LossReasonLine {
 const vendedoresMap = new Map<string, Vendedor>();
 
 // Classifica o código do motivo baseado na descrição
-function classifyLossReasonCode(description: string): 'FREIGHT' | 'PRICE' | 'MARGIN' | 'STOCK' | 'OTHER' {
+function classifyMotivoNome(description: string): string {
   const desc = description.toLowerCase();
-  
+
   if (desc.includes('frete') || desc.includes('freight') || desc.includes('entrega')) {
-    return 'FREIGHT';
+    return 'Frete';
   }
   if (desc.includes('preço') || desc.includes('preco') || desc.includes('price') || desc.includes('valor') || desc.includes('mais barato')) {
-    return 'PRICE';
+    return 'Preço';
   }
   if (desc.includes('margem') || desc.includes('margin')) {
-    return 'MARGIN';
+    return 'Margem';
   }
   if (desc.includes('estoque') || desc.includes('stock') || desc.includes('não tínhamos') || desc.includes('produto para')) {
-    return 'STOCK';
+    return 'Estoque';
   }
-  
-  return 'OTHER';
+
+  return 'Outro';
 }
 
 // Carrega vendedores do arquivo
@@ -126,11 +126,20 @@ async function createOrder(orderNumber: number, idUser: string, codRep: string):
 }
 
 // Adiciona LossReason via API
-async function addLossReason(orderId: string, code: string, description: string, submittedBy: string): Promise<boolean> {
+async function loadMotivoIds(): Promise<Map<string, string>> {
+  const response = await axios.get<{ id: string; nome: string }[]>('http://localhost:3005/api/motivos-perda?ativos=true');
+  const map = new Map<string, string>();
+  for (const motivo of response.data) {
+    map.set(motivo.nome.toLowerCase(), motivo.id);
+  }
+  return map;
+}
+
+async function addLossReason(orderId: string, motivoId: string, description: string, submittedBy: string): Promise<boolean> {
   try {
     await axios.post(`${API_BASE_URL}/loss-reason`, {
       orderId,
-      code,
+      motivoId,
       description,
       submittedBy
     });
@@ -147,7 +156,7 @@ async function addLossReason(orderId: string, code: string, description: string,
 }
 
 // Processa arquivo de loss reasons
-async function processLossReasons(filePath: string): Promise<void> {
+async function processLossReasons(filePath: string, motivoIds: Map<string, string>): Promise<void> {
   console.log('\n📂 Carregando loss reasons...');
   
   const content = fs.readFileSync(filePath, 'utf-8');
@@ -197,13 +206,18 @@ async function processLossReasons(filePath: string): Promise<void> {
     console.log(`   ✅ Order criada: ${orderId}`);
     
     // 2. Classifica código
-    const code = classifyLossReasonCode(descricao);
-    
-    // 3. Adiciona LossReason
-    const success = await addLossReason(orderId, code, descricao, vendedor);
+    const nome = classifyMotivoNome(descricao);
+    const motivoId = motivoIds.get(nome.toLowerCase());
+    if (!motivoId) {
+      console.log(`   ❌ Motivo "${nome}" não encontrado no cadastro`);
+      errorCount++;
+      continue;
+    }
+
+    const success = await addLossReason(orderId, motivoId, descricao, vendedor);
     
     if (success) {
-      console.log(`   ✅ LossReason adicionada: ${code}`);
+      console.log(`   ✅ LossReason adicionada: ${nome}`);
       successCount++;
     } else {
       errorCount++;
@@ -244,9 +258,9 @@ async function main() {
     
     // 1. Carrega vendedores
     loadVendedores(vendedoresPath);
-    
-    // 2. Processa loss reasons
-    await processLossReasons(lossReasonsPath);
+    const motivoIds = await loadMotivoIds();
+
+    await processLossReasons(lossReasonsPath, motivoIds);
     
     console.log('\n✅ Importação concluída!');
     

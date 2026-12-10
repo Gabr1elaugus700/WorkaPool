@@ -7,6 +7,7 @@ import {
   Package,
   PackageX,
   RefreshCw,
+  Tags,
   Truck,
   UserCog,
 } from "lucide-react";
@@ -105,6 +106,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Sync do Overview",
     to: "/overview/sync",
     icon: RefreshCw,
+    group: "admin",
+    allowedRoles: ["ADMIN"],
+  },
+  {
+    label: "Motivos de perda",
+    to: "/order-loss/motivos",
+    icon: Tags,
     group: "admin",
     allowedRoles: ["ADMIN"],
   },

@@ -24,7 +24,7 @@ import { IBC_EXPEDICAO_ROLES } from "@/features/ibc/utils/canAccessExpedicaoIbc"
 import { controleIbcSections } from "@/features/ibc/utils/controleIbcSections";
 import { ibcEmprestimoAtrasadoPermissions } from "@/features/ibc/utils/ibcEmprestimoAtrasadoPermissions";
 import ClientesInativos from "../pages/ClientesInativos";
-import { OrderLossView } from "@/features/orderLoss";
+import { MotivosPerdaView, OrderLossView } from "@/features/orderLoss";
 import Login from "@/auth/Login";
 import UsersView from "@/features/users/views/usersView";
 import OverviewSyncAdminView from "@/features/overviewCustomer/views/OverviewSyncAdminView";
@@ -66,6 +66,14 @@ const AppRoutes = () => {
             }
           />
 
+          <Route
+            path="/order-loss/motivos"
+            element={
+              <PrivateRoute allowedRoles={["ADMIN"]}>
+                <MotivosPerdaView />
+              </PrivateRoute>
+            }
+          />
           <Route
             path="/order-loss"
             element={

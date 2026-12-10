@@ -127,7 +127,8 @@ GET /api/orders/:id
   "lossReason": {
     "id": "uuid",
     "orderId": "uuid-do-pedido",
-    "code": "FREIGHT",
+    "motivoId": "uuid-do-motivo",
+    "nome": "Frete",
     "description": "Frete muito alto para a região",
     "submittedBy": "uuid-vendedor",
     "submittedAt": "2026-01-28T12:00:00.000Z"
@@ -162,18 +163,13 @@ POST /api/orders/loss-reason
 ```json
 {
   "orderId": "uuid-do-pedido",
-  "code": "FREIGHT",
+  "motivoId": "uuid-do-motivo",
   "description": "Frete muito alto para essa região, cliente não aceitou",
   "submittedBy": "uuid-do-vendedor"
 }
 ```
 
-**Códigos de Motivo de Perda:**
-- `FREIGHT` - Frete
-- `PRICE` - Preço
-- `MARGIN` - Margem
-- `STOCK` - Estoque
-- `OTHER` - Outro
+O `motivoId` vem de `GET /api/motivos-perda?ativos=true`. Motivo inativo é recusado.
 
 **Nota:** Este endpoint automaticamente atualiza o status do pedido para `LOST`.
 
@@ -207,7 +203,8 @@ POST /api/orders/loss-reason
 {
   id: string (uuid)
   orderId: string (FK única para Order)
-  code: LossReasonCode (FREIGHT | PRICE | MARGIN | STOCK | OTHER)
+  motivoId: string (FK para MotivoPerda)
+  nome: string (nome do cadastro)
   description: string
   submittedBy: string
   submittedAt: DateTime
