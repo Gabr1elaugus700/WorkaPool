@@ -30,6 +30,11 @@ export function createOverviewCustomerSyncRuntime(
       // relevancia-carteira: cross-customer ABC/Pareto; uses its default Senior
       // query (reads sqlPool directly, needs no prisma).
       undefined,
+      // status-cliente: derives the 4-state verdict by reusing the tendência
+      // (monthly-revenue) and recência (commercial-summary) materializers on its
+      // own default Senior queries.
+      undefined,
+      undefined,
     ),
   );
 

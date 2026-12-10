@@ -4,6 +4,7 @@ import { extractOverviewCustomerPurchasedProductsSnapshot } from "../sync/extrac
 import { extractOverviewCustomerTendenciaSnapshot } from "../sync/extractOverviewCustomerTendenciaSnapshot";
 import { extractOverviewCustomerStoppedProductsSnapshot } from "../sync/extractOverviewCustomerStoppedProductsSnapshot";
 import { extractOverviewCustomerRelevanciaSnapshot } from "../sync/extractOverviewCustomerRelevanciaSnapshot";
+import { extractOverviewCustomerStatusSnapshot } from "../sync/extractOverviewCustomerStatusSnapshot";
 import type {
   OverviewCustomerCommercialSummary,
   OverviewCustomerIdentity,
@@ -11,6 +12,7 @@ import type {
   OverviewCustomerTendencia,
   OverviewCustomerStoppedProduct,
   OverviewCustomerRelevancia,
+  OverviewCustomerStatus,
 } from "../models/OverviewCustomerIdentity";
 import {
   buildOverviewCustomerOrderCounts,
@@ -47,6 +49,7 @@ export type OverviewCustomerDetailResult = {
   tendencia: OverviewCustomerTendencia;
   stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
   relevancia: OverviewCustomerRelevancia;
+  status: OverviewCustomerStatus;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
@@ -96,6 +99,10 @@ export class GetOverviewCustomerDetailUseCase {
     const relevancia =
       relevanciaSnapshot?.customers[String(input.customerCode)] ?? emptyRelevancia();
 
+    const statusSnapshot = extractOverviewCustomerStatusSnapshot(snapshot.payload);
+    const status =
+      statusSnapshot?.customers[String(input.customerCode)] ?? neutralStatus();
+
     return {
       customer: {
         ...customer,
@@ -111,6 +118,7 @@ export class GetOverviewCustomerDetailUseCase {
       tendencia,
       stoppedProductsSummary,
       relevancia,
+      status,
       sync: {
         lastSuccessfulSyncAt: lastSuccessfulSyncAt
           ? lastSuccessfulSyncAt.toISOString()
@@ -140,6 +148,12 @@ function neutralTendencia(): OverviewCustomerTendencia {
 
 function emptyRelevancia(): OverviewCustomerRelevancia {
   return { classe: null, percentualCarteira: null };
+}
+
+// Neutral default verdict when the status slice is absent from the snapshot —
+// matches the derivation's own missing-data default (Estável/neutral).
+function neutralStatus(): OverviewCustomerStatus {
+  return { estado: "estavel", tone: "neutral", label: "Estável" };
 }
 
 function emptyCommercialSummary(): OverviewCustomerCommercialSummary {
