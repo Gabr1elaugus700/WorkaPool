@@ -6,6 +6,8 @@ import type {
   OverviewCustomerTendencia,
   OverviewCustomerTendenciaLabel,
   OverviewCustomerStoppedProductsSummary,
+  OverviewCustomerRelevancia,
+  OverviewCustomerRelevanciaClasse,
   OverviewCustomerTopMixEntry,
 } from "../../types/overviewCustomerDetail.types";
 import { resolveOverviewCustomerRecenciaSignal } from "../../utils/overviewCustomerRecencia.utils";
@@ -29,6 +31,7 @@ export type OverviewCustomerSellerSummaryRecencia = {
 export type OverviewCustomerSellerSummaryProps = {
   recencia: OverviewCustomerSellerSummaryRecencia;
   marginPercentWeightedByRevenue: number | null;
+  relevancia: OverviewCustomerRelevancia;
   topMix: OverviewCustomerTopMixEntry[];
   tendencia: OverviewCustomerTendencia;
   stoppedProducts: OverviewCustomerStoppedProductsSummary;
@@ -72,6 +75,26 @@ function recenciaHint(purchaseFrequencyDays: number | null): string {
     return "Ciclo não informado";
   }
   return `Ciclo de ${formatPurchaseFrequencyDays(purchaseFrequencyDays)}`;
+}
+
+// Relevância ABC tone scale (DESIGN.md Semantic Status Rule): A is the account
+// worth fighting for (success), C the least relevant (danger), B the resting
+// middle (neutral). A customer without a portfolio class renders neutral.
+const RELEVANCIA_TONE: Record<OverviewCustomerRelevanciaClasse, SignalTone> = {
+  A: "success",
+  B: "neutral",
+  C: "danger",
+};
+
+function relevanciaTone(classe: OverviewCustomerRelevanciaClasse | null): SignalTone {
+  return classe == null ? "neutral" : RELEVANCIA_TONE[classe];
+}
+
+function relevanciaValue(relevancia: OverviewCustomerRelevancia): string {
+  if (relevancia.classe == null) {
+    return "Não informado";
+  }
+  return `Cliente ${relevancia.classe} · ${formatOverviewPercent(relevancia.percentualCarteira)}`;
 }
 
 function TopMixList({
@@ -175,6 +198,7 @@ function StoppedProductsTeaser({
 export function OverviewCustomerSellerSummary({
   recencia,
   marginPercentWeightedByRevenue,
+  relevancia,
   topMix,
   tendencia,
   stoppedProducts,
@@ -212,6 +236,12 @@ export function OverviewCustomerSellerSummary({
           tone={stoppedSignal.tone}
           value={`${formatOverviewNumber(stoppedProducts.count)} parados`}
           hint="SKUs parados além do próprio ciclo"
+        />
+        <SignalGadget
+          label="Relevância na carteira"
+          tone={relevanciaTone(relevancia.classe)}
+          value={relevanciaValue(relevancia)}
+          hint="Posição na carteira do representante"
         />
         <TopMixList topMix={topMix} onViewProducts={onViewProducts} />
         <StoppedProductsTeaser

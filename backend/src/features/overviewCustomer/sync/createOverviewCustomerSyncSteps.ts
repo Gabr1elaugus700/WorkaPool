@@ -14,6 +14,8 @@ import type { OverviewCustomerProdutoGrupoMapRow } from "./materializeOverviewCu
 import { OverviewCustomerWinsByGroupSeniorQuery } from "./OverviewCustomerWinsByGroupSeniorQuery";
 import { materializeOverviewCustomerTendencia } from "./materializeOverviewCustomerTendencia";
 import { materializeOverviewCustomerStoppedProducts } from "./materializeOverviewCustomerStoppedProducts";
+import { materializeOverviewCustomerRelevancia } from "./materializeOverviewCustomerRelevancia";
+import { OverviewCustomerRelevanciaSeniorQuery } from "./OverviewCustomerRelevanciaSeniorQuery";
 
 const STEP_NAMES = [
   "dados-gerais-cliente",
@@ -24,6 +26,7 @@ const STEP_NAMES = [
   "ultimo-pedido-cliente",
   "tendencia-12m",
   "produtos-parados",
+  "relevancia-carteira",
 ] as const;
 
 export type ProdutoGrupoMapReader = {
@@ -56,6 +59,8 @@ export function createOverviewCustomerSyncSteps(
     new OverviewCustomerMonthlyEvolutionSeniorQuery(),
   stoppedProductsQuery: Pick<OverviewCustomerPurchasedProductsSeniorQuery, "fetchSeed"> =
     new OverviewCustomerPurchasedProductsSeniorQuery(),
+  relevanciaQuery: Pick<OverviewCustomerRelevanciaSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerRelevanciaSeniorQuery(),
 ): SeniorStepExecutor[] {
   const identityStep: SeniorStepExecutor = {
     name: STEP_NAMES[0],
@@ -191,6 +196,22 @@ export function createOverviewCustomerSyncSteps(
     },
   };
 
+  const relevanciaStep: SeniorStepExecutor = {
+    name: STEP_NAMES[8],
+    execute: async () => {
+      const seed = await relevanciaQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerRelevancia(seed);
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
   return [
     identityStep,
     summaryStep,
@@ -200,5 +221,6 @@ export function createOverviewCustomerSyncSteps(
     recentCommercialMotionStep,
     tendencia12mStep,
     stoppedProductsStep,
+    relevanciaStep,
   ];
 }

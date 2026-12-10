@@ -2449,6 +2449,109 @@ describe("Overview customer detail HTTP", () => {
       "OVERVIEW_CUSTOMER_GROUP_QUOTES_UNAVAILABLE",
     );
   });
+
+  describe("relevância de carteira signal", () => {
+    function seedWithRelevancia(
+      store: InMemoryOverviewCustomerSyncStore,
+      relevancia: unknown,
+    ): void {
+      store.seedSuccessfulSnapshot(
+        {
+          id: "snap-relev",
+          publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+          payload: {
+            "dados-gerais-cliente": {
+              customers: { "123": identityCustomer(10) },
+            },
+            "relevancia-carteira": {
+              customers: relevancia as Record<string, unknown>,
+            },
+          },
+        },
+        new Date("2026-01-10T00:00:00.000Z"),
+      );
+    }
+
+    it("exposes the responsible rep's ABC class and portfolio share for VENDAS in the portfolio", async () => {
+      const store = new InMemoryOverviewCustomerSyncStore();
+      seedWithRelevancia(store, {
+        "123": { classe: "B", percentualCarteira: 15 },
+      });
+      const app = createApp(store);
+
+      const response = await request(app)
+        .get("/api/overview/customers/123")
+        .set("Authorization", `Bearer ${createToken("VENDAS", 10)}`);
+
+      assert.strictEqual(response.status, 200);
+      assert.deepStrictEqual(response.body.relevancia, {
+        classe: "B",
+        percentualCarteira: 15,
+      });
+    });
+
+    it("lets ADMIN read the same relevância computed over the responsible rep's portfolio", async () => {
+      const store = new InMemoryOverviewCustomerSyncStore();
+      seedWithRelevancia(store, {
+        "123": { classe: "B", percentualCarteira: 15 },
+      });
+      const app = createApp(store);
+
+      const response = await request(app)
+        .get("/api/overview/customers/123")
+        .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+      assert.strictEqual(response.status, 200);
+      // Same class/share a VENDAS owning the portfolio would see — never global.
+      assert.deepStrictEqual(response.body.relevancia, {
+        classe: "B",
+        percentualCarteira: 15,
+      });
+    });
+
+    it("denies VENDAS outside the portfolio with 403 and leaks no relevância", async () => {
+      const store = new InMemoryOverviewCustomerSyncStore();
+      seedWithRelevancia(store, {
+        "123": { classe: "A", percentualCarteira: 60 },
+      });
+      const app = createApp(store);
+
+      const response = await request(app)
+        .get("/api/overview/customers/123")
+        .set("Authorization", `Bearer ${createToken("VENDAS", 20)}`);
+
+      assert.strictEqual(response.status, 403);
+      assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
+      assert.strictEqual("relevancia" in response.body, false);
+    });
+
+    it("degrades to a null relevância when the slice is absent from the snapshot", async () => {
+      const store = new InMemoryOverviewCustomerSyncStore();
+      store.seedSuccessfulSnapshot(
+        {
+          id: "snap-relev-missing",
+          publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+          payload: {
+            "dados-gerais-cliente": {
+              customers: { "123": identityCustomer(10) },
+            },
+          },
+        },
+        new Date("2026-01-10T00:00:00.000Z"),
+      );
+      const app = createApp(store);
+
+      const response = await request(app)
+        .get("/api/overview/customers/123")
+        .set("Authorization", `Bearer ${createToken("VENDAS", 10)}`);
+
+      assert.strictEqual(response.status, 200);
+      assert.deepStrictEqual(response.body.relevancia, {
+        classe: null,
+        percentualCarteira: null,
+      });
+    });
+  });
 });
 
 function seedAnaliseSnapshot(

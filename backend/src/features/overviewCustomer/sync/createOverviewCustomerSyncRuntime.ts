@@ -27,6 +27,9 @@ export function createOverviewCustomerSyncRuntime(
       undefined,
       // stoppedProductsQuery: defaults to its own purchased-products query.
       undefined,
+      // relevancia-carteira: cross-customer ABC/Pareto; uses its default Senior
+      // query (reads sqlPool directly, needs no prisma).
+      undefined,
     ),
   );
 

@@ -3,12 +3,14 @@ import { extractOverviewCustomerCommercialSummarySnapshot } from "../sync/extrac
 import { extractOverviewCustomerPurchasedProductsSnapshot } from "../sync/extractOverviewCustomerPurchasedProductsSnapshot";
 import { extractOverviewCustomerTendenciaSnapshot } from "../sync/extractOverviewCustomerTendenciaSnapshot";
 import { extractOverviewCustomerStoppedProductsSnapshot } from "../sync/extractOverviewCustomerStoppedProductsSnapshot";
+import { extractOverviewCustomerRelevanciaSnapshot } from "../sync/extractOverviewCustomerRelevanciaSnapshot";
 import type {
   OverviewCustomerCommercialSummary,
   OverviewCustomerIdentity,
   OverviewCustomerPurchasedProduct,
   OverviewCustomerTendencia,
   OverviewCustomerStoppedProduct,
+  OverviewCustomerRelevancia,
 } from "../models/OverviewCustomerIdentity";
 import {
   buildOverviewCustomerOrderCounts,
@@ -44,6 +46,7 @@ export type OverviewCustomerDetailResult = {
   topMix: OverviewCustomerTopMixEntry[];
   tendencia: OverviewCustomerTendencia;
   stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
+  relevancia: OverviewCustomerRelevancia;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
@@ -89,6 +92,10 @@ export class GetOverviewCustomerDetailUseCase {
       top3: stoppedProducts.slice(0, STOPPED_PRODUCTS_TEASER_LIMIT),
     };
 
+    const relevanciaSnapshot = extractOverviewCustomerRelevanciaSnapshot(snapshot.payload);
+    const relevancia =
+      relevanciaSnapshot?.customers[String(input.customerCode)] ?? emptyRelevancia();
+
     return {
       customer: {
         ...customer,
@@ -103,6 +110,7 @@ export class GetOverviewCustomerDetailUseCase {
       topMix,
       tendencia,
       stoppedProductsSummary,
+      relevancia,
       sync: {
         lastSuccessfulSyncAt: lastSuccessfulSyncAt
           ? lastSuccessfulSyncAt.toISOString()
@@ -128,6 +136,10 @@ function buildTopMix(
 
 function neutralTendencia(): OverviewCustomerTendencia {
   return { pct: null, label: "estavel", series12m: [] };
+}
+
+function emptyRelevancia(): OverviewCustomerRelevancia {
+  return { classe: null, percentualCarteira: null };
 }
 
 function emptyCommercialSummary(): OverviewCustomerCommercialSummary {
