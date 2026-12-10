@@ -27,6 +27,12 @@ export type OverviewCustomerOrderCounts = {
   totalLast60Days: number;
 };
 
+export type OverviewCustomerTopMixEntry = {
+  productCode: string;
+  productName: string;
+  revenueShare: number;
+};
+
 export type OverviewCustomerDetailResponse = {
   customer: OverviewCustomerIdentity;
   commercialSummary: {
@@ -47,6 +53,7 @@ export type OverviewCustomerDetailResponse = {
     minInvoicedOrderMarginPercent: number | null;
   };
   orderCounts?: OverviewCustomerOrderCounts;
+  topMix: OverviewCustomerTopMixEntry[];
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
