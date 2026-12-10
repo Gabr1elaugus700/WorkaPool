@@ -1,10 +1,12 @@
 import type { OverviewCustomerSyncStore } from "../sync/ports";
 import { extractOverviewCustomerCommercialSummarySnapshot } from "../sync/extractOverviewCustomerCommercialSummarySnapshot";
 import { extractOverviewCustomerPurchasedProductsSnapshot } from "../sync/extractOverviewCustomerPurchasedProductsSnapshot";
+import { extractOverviewCustomerStoppedProductsSnapshot } from "../sync/extractOverviewCustomerStoppedProductsSnapshot";
 import type {
   OverviewCustomerCommercialSummary,
   OverviewCustomerIdentity,
   OverviewCustomerPurchasedProduct,
+  OverviewCustomerStoppedProduct,
 } from "../models/OverviewCustomerIdentity";
 import {
   buildOverviewCustomerOrderCounts,
@@ -20,6 +22,7 @@ export type { OverviewCustomerOrderCounts };
 export type GetOverviewCustomerDetailInput = AssertOverviewCustomerAccessInput;
 
 const TOP_MIX_LIMIT = 3;
+const STOPPED_PRODUCTS_TEASER_LIMIT = 3;
 
 export type OverviewCustomerTopMixEntry = {
   productCode: string;
@@ -27,11 +30,17 @@ export type OverviewCustomerTopMixEntry = {
   revenueShare: number;
 };
 
+export type OverviewCustomerStoppedProductsSummary = {
+  count: number;
+  top3: OverviewCustomerStoppedProduct[];
+};
+
 export type OverviewCustomerDetailResult = {
   customer: OverviewCustomerIdentity;
   commercialSummary: OverviewCustomerCommercialSummary;
   orderCounts: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
@@ -63,6 +72,16 @@ export class GetOverviewCustomerDetailUseCase {
       purchasedProductsSnapshot?.customers[String(input.customerCode)] ?? [];
     const topMix = buildTopMix(purchasedProducts);
 
+    const stoppedProductsSnapshot = extractOverviewCustomerStoppedProductsSnapshot(
+      snapshot.payload,
+    );
+    const stoppedProducts =
+      stoppedProductsSnapshot?.customers[String(input.customerCode)] ?? [];
+    const stoppedProductsSummary: OverviewCustomerStoppedProductsSummary = {
+      count: stoppedProducts.length,
+      top3: stoppedProducts.slice(0, STOPPED_PRODUCTS_TEASER_LIMIT),
+    };
+
     return {
       customer: {
         ...customer,
@@ -75,6 +94,7 @@ export class GetOverviewCustomerDetailUseCase {
       commercialSummary,
       orderCounts: buildOverviewCustomerOrderCounts(customer),
       topMix,
+      stoppedProductsSummary,
       sync: {
         lastSuccessfulSyncAt: lastSuccessfulSyncAt
           ? lastSuccessfulSyncAt.toISOString()

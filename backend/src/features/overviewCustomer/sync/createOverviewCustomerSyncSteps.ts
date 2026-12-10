@@ -12,6 +12,7 @@ import { OverviewCustomerRecentCommercialMotionSeniorQuery } from "./OverviewCus
 import { materializeOverviewCustomerWinsByGroup } from "./materializeOverviewCustomerWinsByGroup";
 import type { OverviewCustomerProdutoGrupoMapRow } from "./materializeOverviewCustomerWinsByGroup";
 import { OverviewCustomerWinsByGroupSeniorQuery } from "./OverviewCustomerWinsByGroupSeniorQuery";
+import { materializeOverviewCustomerStoppedProducts } from "./materializeOverviewCustomerStoppedProducts";
 
 const STEP_NAMES = [
   "dados-gerais-cliente",
@@ -20,6 +21,7 @@ const STEP_NAMES = [
   "produtos-comprados",
   "ganhos-por-grupo",
   "ultimo-pedido-cliente",
+  "produtos-parados",
 ] as const;
 
 export type ProdutoGrupoMapReader = {
@@ -48,6 +50,8 @@ export function createOverviewCustomerSyncSteps(
       throw new Error("produtoGrupoMapReader is required for ganhos-por-grupo");
     },
   },
+  stoppedProductsQuery: Pick<OverviewCustomerPurchasedProductsSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerPurchasedProductsSeniorQuery(),
 ): SeniorStepExecutor[] {
   const identityStep: SeniorStepExecutor = {
     name: STEP_NAMES[0],
@@ -151,6 +155,22 @@ export function createOverviewCustomerSyncSteps(
     },
   };
 
+  const stoppedProductsStep: SeniorStepExecutor = {
+    name: STEP_NAMES[6],
+    execute: async () => {
+      const seed = await stoppedProductsQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerStoppedProducts(seed);
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
   return [
     identityStep,
     summaryStep,
@@ -158,5 +178,6 @@ export function createOverviewCustomerSyncSteps(
     purchasedProductsStep,
     winsByGroupStep,
     recentCommercialMotionStep,
+    stoppedProductsStep,
   ];
 }

@@ -4,6 +4,7 @@ import type { GetOverviewCustomerDetailUseCase } from "../../useCases/GetOvervie
 import type { GetOverviewCustomerMonthlyEvolutionUseCase } from "../../useCases/GetOverviewCustomerMonthlyEvolutionUseCase";
 import type { GetOverviewCustomerRecentCommercialMotionUseCase } from "../../useCases/GetOverviewCustomerRecentCommercialMotionUseCase";
 import type { GetOverviewCustomerPurchasedProductsUseCase } from "../../useCases/GetOverviewCustomerPurchasedProductsUseCase";
+import type { GetOverviewCustomerStoppedProductsUseCase } from "../../useCases/GetOverviewCustomerStoppedProductsUseCase";
 import type { GetOverviewCustomerAbcGroupsUseCase } from "../../useCases/GetOverviewCustomerAbcGroupsUseCase";
 import type { GetOverviewCustomerGroupAnaliseUseCase } from "../../useCases/GetOverviewCustomerGroupAnaliseUseCase";
 import type { GetOverviewCustomerGroupGanhosUseCase } from "../../useCases/GetOverviewCustomerGroupGanhosUseCase";
@@ -16,6 +17,7 @@ export type OverviewCustomerDetailControllerDeps = {
   getMonthlyEvolution: GetOverviewCustomerMonthlyEvolutionUseCase;
   getRecentCommercialMotion: GetOverviewCustomerRecentCommercialMotionUseCase;
   getPurchasedProducts: GetOverviewCustomerPurchasedProductsUseCase;
+  getStoppedProducts: GetOverviewCustomerStoppedProductsUseCase;
   getAbcGroups: GetOverviewCustomerAbcGroupsUseCase;
   getGroupGanhos: GetOverviewCustomerGroupGanhosUseCase;
   getGroupAnalise: GetOverviewCustomerGroupAnaliseUseCase;
@@ -278,6 +280,36 @@ export class OverviewCustomerDetailController {
       }
 
       const result = await this.deps.getPurchasedProducts.execute({
+        customerCode: rawCustomerCode,
+        role,
+        codRep: req.user?.codRep,
+      });
+
+      return res.status(200).json(result);
+    } catch (error: unknown) {
+      return this.mapError(res, error);
+    }
+  };
+
+  getStoppedProductsByCustomerCode = async (
+    req: Request,
+    res: Response,
+  ): Promise<Response> => {
+    try {
+      const rawCustomerCode = Number(req.params.clienteId);
+      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
+        return res.status(400).json({
+          error: "clienteId inválido",
+          code: "OVERVIEW_CUSTOMER_INVALID_ID",
+        });
+      }
+
+      const role = req.user?.role;
+      if (!role) {
+        return res.status(401).json({ error: "Usuário não autenticado" });
+      }
+
+      const result = await this.deps.getStoppedProducts.execute({
         customerCode: rawCustomerCode,
         role,
         codRep: req.user?.codRep,

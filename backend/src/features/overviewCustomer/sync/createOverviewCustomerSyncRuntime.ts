@@ -23,6 +23,7 @@ export function createOverviewCustomerSyncRuntime(
       {
         fetchAll: () => fetchProdutoGrupoMap(prisma),
       },
+      undefined,
     ),
   );
 
