@@ -43,6 +43,7 @@ export class IbcConciliacaoController {
       const view = await new SaveConciliacaoViagemUseCase(
         new IbcExpedicaoRepository(),
         new IbcConciliacaoRepository(),
+        new IbcProdutoRepository(),
       ).execute({
         codCar,
         actorRole,
@@ -91,7 +92,7 @@ export class IbcConciliacaoController {
         new IbcConciliacaoRepository(),
         new AbrirEntradaPatioUseCase(new IbcEntradaPatioRepository()),
         () => new Date(),
-        undefined,
+        new IbcProdutoRepository(),
         new IbcSaldoRepository(),
       ).execute({
         codCar,

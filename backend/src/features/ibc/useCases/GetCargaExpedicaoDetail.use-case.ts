@@ -5,7 +5,6 @@ import {
   carregarCompatibilidadeDePedidos,
   GruposConfiguradosLookup,
 } from "../services/carregarCompatibilidadeDePedidos";
-import { createGruposConfiguradosLookup } from "../services/createGruposConfiguradosLookup";
 import { isPedidoIbcElegivel } from "../services/isPedidoIbcElegivel";
 import { summarizeCargaExpedicao } from "../services/summarizeCargaExpedicao";
 import { AppError } from "../../../utils/AppError";
@@ -43,31 +42,14 @@ export type CargaExpedicaoDetail = {
 
 export class GetCargaExpedicaoDetailUseCase {
   private readonly repository: IIbcExpedicaoRepository;
-  private grupos?: GruposConfiguradosLookup;
+  private readonly grupos: GruposConfiguradosLookup;
 
   constructor(
-    repository?: IIbcExpedicaoRepository,
-    grupos?: GruposConfiguradosLookup,
+    repository: IIbcExpedicaoRepository,
+    grupos: GruposConfiguradosLookup,
   ) {
-    this.repository = repository ?? this.createDefaultRepository();
+    this.repository = repository;
     this.grupos = grupos;
-  }
-
-  private resolveGrupos(): GruposConfiguradosLookup {
-    return {
-      listGruposConfigurados: (codigos) => {
-        const source = this.grupos ?? createGruposConfiguradosLookup();
-        this.grupos = source;
-        return source.listGruposConfigurados(codigos);
-      },
-    };
-  }
-
-  private createDefaultRepository(): IIbcExpedicaoRepository {
-    // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcExpedicaoRepository } = require("../repositories/IbcExpedicaoRepository");
-    return new IbcExpedicaoRepository();
   }
 
   async execute(
@@ -92,7 +74,7 @@ export class GetCargaExpedicaoDetailUseCase {
     const [alocacoes, expedicao, compat] = await Promise.all([
       this.repository.listAlocacoesByCargaId(carga.id),
       this.repository.findExpedicaoByCargaId(carga.id),
-      carregarCompatibilidadeDePedidos(pedidosIbc, this.resolveGrupos()),
+      carregarCompatibilidadeDePedidos(pedidosIbc, this.grupos),
     ]);
 
     const summary = summarizeCargaExpedicao({

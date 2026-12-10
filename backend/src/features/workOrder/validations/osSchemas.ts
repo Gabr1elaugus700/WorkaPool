@@ -11,7 +11,7 @@ export const createOSSchema = z.object({
     id_vistoria: z.string().uuid().optional(),
     id_departamento: z.string().uuid().optional(),
     localizacao: z.string().min(1, "Informe a Localização").optional(),
-    imagens: z.any().optional()
+    imagens: z.unknown().optional()
   }),
 });
 
@@ -23,7 +23,7 @@ export const updateOSSchema = z.object({
     prioridade: z.enum(["BAIXA", "MEDIA", "ALTA"]).optional(),
     data_conclusao: z.date().optional(),
     localizacao: z.string().min(1, "Informe a Localização").optional(),
-    imagens: z.any().optional(),
+    imagens: z.unknown().optional(),
   }),
   params: z.object({
     id: z.string().uuid(),

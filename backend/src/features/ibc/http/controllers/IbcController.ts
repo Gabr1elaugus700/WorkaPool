@@ -216,7 +216,7 @@ export class IbcController {
     res: Response,
   ): Promise<Response> {
     try {
-      const useCase = new ListCargasExpedicaoUseCase();
+      const useCase = new ListCargasExpedicaoUseCase(new IbcExpedicaoRepository());
       const result = await useCase.execute();
       return res.status(200).json(result);
     } catch (err: unknown) {
@@ -229,7 +229,7 @@ export class IbcController {
     res: Response,
   ): Promise<Response> {
     try {
-      const useCase = new ListCargasEmViagemUseCase();
+      const useCase = new ListCargasEmViagemUseCase(new IbcExpedicaoRepository());
       const result = await useCase.execute();
       return res.status(200).json(result);
     } catch (err: unknown) {
@@ -266,7 +266,10 @@ export class IbcController {
         });
       }
 
-      const useCase = new GetRelatorioViagemUseCase();
+      const useCase = new GetRelatorioViagemUseCase(
+        new IbcExpedicaoRepository(),
+        new ProdutoGrupoCatalogoRepository(),
+      );
       const relatorio = await useCase.execute({ codCar });
       return res.status(200).json(relatorio);
     } catch (err: unknown) {
@@ -287,7 +290,10 @@ export class IbcController {
         });
       }
 
-      const useCase = new GetCargaExpedicaoDetailUseCase();
+      const useCase = new GetCargaExpedicaoDetailUseCase(
+        new IbcExpedicaoRepository(),
+        new IbcProdutoRepository(),
+      );
       const detail = await useCase.execute({ codCar });
       return res.status(200).json(detail);
     } catch (err: unknown) {
@@ -312,7 +318,13 @@ export class IbcController {
         });
       }
 
-      const useCase = new ListContainersCargaUseCase();
+      const useCase = new ListContainersCargaUseCase(
+        new IbcExpedicaoRepository(),
+        new IbcProdutoRepository(),
+        new IbcProdutoRepository(),
+        () => new Date(),
+        new ProdutoGrupoCatalogoRepository(),
+      );
       const paleta = await useCase.execute({ codCar });
       return res.status(200).json(paleta);
     } catch (err: unknown) {
@@ -343,7 +355,10 @@ export class IbcController {
         });
       }
 
-      const useCase = new CreateAlocacaoIbcUseCase();
+      const useCase = new CreateAlocacaoIbcUseCase(
+        new IbcExpedicaoRepository(),
+        new IbcProdutoRepository(),
+      );
       const result = await useCase.execute({
         ...parsed.data,
         alocadoPorId,
@@ -371,7 +386,7 @@ export class IbcController {
         });
       }
 
-      const useCase = new RemoveAlocacaoIbcUseCase();
+      const useCase = new RemoveAlocacaoIbcUseCase(new IbcExpedicaoRepository());
       const result = await useCase.execute({ alocacaoId });
 
       return res.status(200).json({
@@ -402,7 +417,7 @@ export class IbcController {
         });
       }
 
-      const useCase = new FecharExpedicaoIbcUseCase();
+      const useCase = new FecharExpedicaoIbcUseCase(new IbcExpedicaoRepository());
       const result = await useCase.execute({
         codCar: parsed.data.codCar,
         fechadoPorId,

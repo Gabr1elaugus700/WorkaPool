@@ -7,7 +7,6 @@ import {
   carregarCompatibilidadeDePedidos,
   GruposConfiguradosLookup,
 } from "../services/carregarCompatibilidadeDePedidos";
-import { createGruposConfiguradosLookup } from "../services/createGruposConfiguradosLookup";
 import { isIbcCompativelComGrupos } from "../services/isIbcCompativelComGrupos";
 import { AppError } from "../../../utils/AppError";
 import { isDataLimiteDue } from "../utils/ibcDataLimite";
@@ -58,51 +57,23 @@ function descricaoDoCatalogo(valor: string | null | undefined): string | null {
 
 export class ListContainersCargaUseCase {
   private readonly repository: IIbcExpedicaoRepository;
-  private grupos?: GruposConfiguradosLookup;
+  private readonly grupos: GruposConfiguradosLookup;
   private readonly placas: PlacasGrupoLookup;
   private readonly now: () => Date;
   private readonly descricoes: DescricoesGrupoLookup;
 
   constructor(
-    repository?: IIbcExpedicaoRepository,
-    grupos?: GruposConfiguradosLookup,
-    placas?: PlacasGrupoLookup,
-    now?: () => Date,
-    descricoes?: DescricoesGrupoLookup,
+    repository: IIbcExpedicaoRepository,
+    grupos: GruposConfiguradosLookup,
+    placas: PlacasGrupoLookup,
+    now: () => Date,
+    descricoes: DescricoesGrupoLookup,
   ) {
-    this.repository = repository ?? this.createDefaultRepository();
+    this.repository = repository;
     this.grupos = grupos;
-    this.placas = placas ?? this.createDefaultPlacas();
-    this.now = now ?? (() => new Date());
-    this.descricoes = descricoes ?? this.createDefaultDescricoes();
-  }
-
-  private resolveGrupos(): GruposConfiguradosLookup {
-    return {
-      listGruposConfigurados: (codigos) => {
-        const source = this.grupos ?? createGruposConfiguradosLookup();
-        this.grupos = source;
-        return source.listGruposConfigurados(codigos);
-      },
-    };
-  }
-
-  private createDefaultRepository(): IIbcExpedicaoRepository {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcExpedicaoRepository } = require("../repositories/IbcExpedicaoRepository");
-    return new IbcExpedicaoRepository();
-  }
-
-  private createDefaultPlacas(): PlacasGrupoLookup {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcProdutoRepository } = require("../repositories/IbcProdutoRepository");
-    return new IbcProdutoRepository();
-  }
-
-  private createDefaultDescricoes(): DescricoesGrupoLookup {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { ProdutoGrupoCatalogoRepository } = require("../repositories/ProdutoGrupoCatalogoRepository");
-    return new ProdutoGrupoCatalogoRepository();
+    this.placas = placas;
+    this.now = now;
+    this.descricoes = descricoes;
   }
 
   async execute(input: ListContainersCargaInput): Promise<ContainersCargaPaleta> {
@@ -124,7 +95,7 @@ export class ListContainersCargaUseCase {
     const [vinculados, candidatos, compat] = await Promise.all([
       this.repository.listVinculadosPaleta(carga.id),
       this.repository.listCandidatosPaleta(),
-      carregarCompatibilidadeDePedidos(pedidosIbc, this.resolveGrupos()),
+      carregarCompatibilidadeDePedidos(pedidosIbc, this.grupos),
     ]);
 
     const [placas, descricoes] = await Promise.all([

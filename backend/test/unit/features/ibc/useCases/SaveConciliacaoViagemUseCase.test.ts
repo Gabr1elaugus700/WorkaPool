@@ -93,7 +93,14 @@ function harness(options: {
       }),
     ),
   } as unknown as IIbcExpedicaoRepository;
-  return { useCase: new SaveConciliacaoViagemUseCase(expedicoes, conciliacoes, options.grupos), save };
+  return {
+    useCase: new SaveConciliacaoViagemUseCase(
+      expedicoes,
+      conciliacoes,
+      options.grupos ?? { listGruposConfigurados: async () => [] },
+    ),
+    save,
+  };
 }
 
 const hasCode = (code: string, statusCode: number) => (error: unknown) => {

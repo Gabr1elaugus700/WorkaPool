@@ -17,15 +17,8 @@ export type FecharExpedicaoIbcResult = {
 export class FecharExpedicaoIbcUseCase {
   private readonly repository: IIbcExpedicaoRepository;
 
-  constructor(repository?: IIbcExpedicaoRepository) {
-    this.repository = repository ?? this.createDefaultRepository();
-  }
-
-  private createDefaultRepository(): IIbcExpedicaoRepository {
-    // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcExpedicaoRepository } = require("../repositories/IbcExpedicaoRepository");
-    return new IbcExpedicaoRepository();
+  constructor(repository: IIbcExpedicaoRepository) {
+    this.repository = repository;
   }
 
   async execute(

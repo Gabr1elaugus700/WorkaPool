@@ -10,6 +10,8 @@ import { SituacaoCarga } from "../../entities/Carga";
 import { UpdateCargaUseCase } from "../../useCases/UpdateCarga.use-case";
 import { GetPedidosCargaUseCase } from "../../useCases/GetPedidosCarga.use-case";
 import { CloseCargaUseCase } from "../../useCases/CloseCarga.use-case";
+import { CargoRepository } from "../../repositories/CargoRepository";
+import { PedidosRepository } from "../../../pedidos/repositories/PedidosRepository";
 import { GetCargasFechadasUseCase } from "../../useCases/GetCargasFechadas.use-case";
 import { ListTrucksDespachoUseCase } from "../../useCases/ListTrucksDespacho.use-case";
 import { AppError } from "../../../../utils/AppError";
@@ -93,7 +95,9 @@ export class CargoController {
 
       console.log(`🔵 [Controller] Recebida requisição para fechar carga ${codCar}`);
 
-      const closeCargaUseCase = new CloseCargaUseCase();
+      const closeCargaUseCase = new CloseCargaUseCase(
+        new CargoRepository(new PedidosRepository()),
+      );
       const result = await closeCargaUseCase.execute({
         codCar,
         caminhaoId,
