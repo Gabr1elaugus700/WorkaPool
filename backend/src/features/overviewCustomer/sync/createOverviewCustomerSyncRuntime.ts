@@ -23,6 +23,9 @@ export function createOverviewCustomerSyncRuntime(
       {
         fetchAll: () => fetchProdutoGrupoMap(prisma),
       },
+      // relevancia-carteira: cross-customer ABC/Pareto; uses its default Senior
+      // query (reads sqlPool directly, needs no prisma).
+      undefined,
     ),
   );
 

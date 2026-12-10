@@ -131,13 +131,19 @@ describe("createOverviewCustomerSyncSteps", () => {
           },
         ],
       },
+      {
+        fetchSeed: async () => ({
+          customers: [{ customerCode: 123, primaryCodRep: 10, revenue12m: 1000 }],
+        }),
+      },
     );
 
-    assert.strictEqual(steps.length, 6);
+    assert.strictEqual(steps.length, 7);
     assert.strictEqual(steps[0].name, "dados-gerais-cliente");
     assert.strictEqual(steps[1].name, "resumo-comercial");
     assert.strictEqual(steps[4].name, "ganhos-por-grupo");
     assert.strictEqual(steps[5].name, "ultimo-pedido-cliente");
+    assert.strictEqual(steps[6].name, "relevancia-carteira");
 
     const firstResult = await steps[0].execute();
     assert.ok(typeof firstResult === "object" && firstResult !== null);
@@ -207,6 +213,18 @@ describe("createOverviewCustomerSyncSteps", () => {
       recentMotionRecord.customers["123"].recentLostOrders.map((row) => row.orderNumber),
       [9002],
     );
+
+    const relevanciaResult = await steps[6].execute();
+    assert.ok(typeof relevanciaResult === "object" && relevanciaResult !== null);
+    const relevanciaRecord = relevanciaResult as {
+      customers: Record<string, { classe: string | null; percentualCarteira: number | null }>;
+      metadata: { customerCount: number };
+    };
+    assert.strictEqual(relevanciaRecord.metadata.customerCount, 1);
+    assert.deepStrictEqual(relevanciaRecord.customers["123"], {
+      classe: "A",
+      percentualCarteira: 100,
+    });
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {
@@ -236,6 +254,7 @@ describe("createOverviewCustomerSyncSteps", () => {
       { fetchSeed: async () => ({ invoicedLines: [], lostOrders: [] }) },
       { fetchSeed: async () => ({ lines: [] }) },
       { fetchAll: async () => [] },
+      { fetchSeed: async () => ({ customers: [] }) },
     );
 
     const monthlyResult = await steps[2].execute();

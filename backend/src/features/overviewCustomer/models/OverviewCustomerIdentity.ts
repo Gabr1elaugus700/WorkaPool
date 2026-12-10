@@ -126,3 +126,20 @@ export type OverviewCustomerRecentCommercialMotion = {
 export type OverviewCustomerRecentCommercialMotionSnapshot = {
   customers: Record<string, OverviewCustomerRecentCommercialMotion>;
 };
+
+export type OverviewCustomerRelevanciaClasse = "A" | "B" | "C";
+
+/**
+ * Relevância de carteira (ABC do cliente): a classe A/B/C do cliente dentro da
+ * carteira do seu `primaryCodRep` por Pareto sobre faturamento 12m, e o
+ * `percentualCarteira` (0–100) que ele representa nessa carteira. `null` quando
+ * o cliente não tem `primaryCodRep` ou a carteira não tem faturamento.
+ */
+export type OverviewCustomerRelevancia = {
+  classe: OverviewCustomerRelevanciaClasse | null;
+  percentualCarteira: number | null;
+};
+
+export type OverviewCustomerRelevanciaSnapshot = {
+  customers: Record<string, OverviewCustomerRelevancia>;
+};
