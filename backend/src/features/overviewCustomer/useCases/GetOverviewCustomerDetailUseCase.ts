@@ -1,10 +1,12 @@
 import type { OverviewCustomerSyncStore } from "../sync/ports";
 import { extractOverviewCustomerCommercialSummarySnapshot } from "../sync/extractOverviewCustomerCommercialSummarySnapshot";
 import { extractOverviewCustomerPurchasedProductsSnapshot } from "../sync/extractOverviewCustomerPurchasedProductsSnapshot";
+import { extractOverviewCustomerTendenciaSnapshot } from "../sync/extractOverviewCustomerTendenciaSnapshot";
 import type {
   OverviewCustomerCommercialSummary,
   OverviewCustomerIdentity,
   OverviewCustomerPurchasedProduct,
+  OverviewCustomerTendencia,
 } from "../models/OverviewCustomerIdentity";
 import {
   buildOverviewCustomerOrderCounts,
@@ -32,6 +34,7 @@ export type OverviewCustomerDetailResult = {
   commercialSummary: OverviewCustomerCommercialSummary;
   orderCounts: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  tendencia: OverviewCustomerTendencia;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
@@ -63,6 +66,10 @@ export class GetOverviewCustomerDetailUseCase {
       purchasedProductsSnapshot?.customers[String(input.customerCode)] ?? [];
     const topMix = buildTopMix(purchasedProducts);
 
+    const tendenciaSnapshot = extractOverviewCustomerTendenciaSnapshot(snapshot.payload);
+    const tendencia =
+      tendenciaSnapshot?.customers[String(input.customerCode)] ?? neutralTendencia();
+
     return {
       customer: {
         ...customer,
@@ -75,6 +82,7 @@ export class GetOverviewCustomerDetailUseCase {
       commercialSummary,
       orderCounts: buildOverviewCustomerOrderCounts(customer),
       topMix,
+      tendencia,
       sync: {
         lastSuccessfulSyncAt: lastSuccessfulSyncAt
           ? lastSuccessfulSyncAt.toISOString()
@@ -96,6 +104,10 @@ function buildTopMix(
       productName: product.productName,
       revenueShare: product.revenueShare,
     }));
+}
+
+function neutralTendencia(): OverviewCustomerTendencia {
+  return { pct: null, label: "estavel", series12m: [] };
 }
 
 function emptyCommercialSummary(): OverviewCustomerCommercialSummary {

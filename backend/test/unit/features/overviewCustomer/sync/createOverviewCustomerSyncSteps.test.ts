@@ -131,13 +131,28 @@ describe("createOverviewCustomerSyncSteps", () => {
           },
         ],
       },
+      {
+        fetchSeed: async () => ({
+          rows: [
+            {
+              customerCode: 123,
+              month: "2026-08",
+              revenue: 1000,
+              volume: 10,
+              orderCount: 2,
+              marginPercent: 15,
+            },
+          ],
+        }),
+      },
     );
 
-    assert.strictEqual(steps.length, 6);
+    assert.strictEqual(steps.length, 7);
     assert.strictEqual(steps[0].name, "dados-gerais-cliente");
     assert.strictEqual(steps[1].name, "resumo-comercial");
     assert.strictEqual(steps[4].name, "ganhos-por-grupo");
     assert.strictEqual(steps[5].name, "ultimo-pedido-cliente");
+    assert.strictEqual(steps[6].name, "tendencia-12m");
 
     const firstResult = await steps[0].execute();
     assert.ok(typeof firstResult === "object" && firstResult !== null);
@@ -207,6 +222,16 @@ describe("createOverviewCustomerSyncSteps", () => {
       recentMotionRecord.customers["123"].recentLostOrders.map((row) => row.orderNumber),
       [9002],
     );
+
+    const tendenciaResult = await steps[6].execute();
+    assert.ok(typeof tendenciaResult === "object" && tendenciaResult !== null);
+    const tendenciaRecord = tendenciaResult as {
+      customers: Record<string, { label: string; pct: number | null; series12m: number[] }>;
+      metadata: { customerCount: number };
+    };
+    assert.strictEqual(tendenciaRecord.metadata.customerCount, 1);
+    assert.strictEqual(tendenciaRecord.customers["123"].label, "estavel");
+    assert.strictEqual(tendenciaRecord.customers["123"].series12m.length, 12);
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {

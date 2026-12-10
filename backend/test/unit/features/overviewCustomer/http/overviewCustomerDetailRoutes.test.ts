@@ -550,6 +550,97 @@ describe("Overview customer detail HTTP", () => {
     assert.deepStrictEqual(response.body.topMix, []);
   });
 
+  it("includes the tendência 12m aggregate on first paint", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-tendencia-1",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: {
+              "123": {
+                customerCode: 123,
+                tradeName: "Cliente A",
+                document: "00.000.000/0001-00",
+                city: "Maringa",
+                state: "PR",
+                segment: "Construcao",
+                registrationDate: "2024-01-15",
+                primaryCodRep: 10,
+                firstInvoicedPurchaseAt: "2024-02-01",
+                lastInvoicedPurchaseAt: "2026-08-01",
+                branchIndicator: "MGA",
+              },
+            },
+          },
+          "tendencia-12m": {
+            customers: {
+              "123": {
+                pct: 20,
+                label: "subindo",
+                series12m: [0, 0, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550],
+              },
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("VENDAS", 10)}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.tendencia, {
+      pct: 20,
+      label: "subindo",
+      series12m: [0, 0, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550],
+    });
+  });
+
+  it("degrades tendência to a neutral default when the slice is absent", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-tendencia-empty",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.tendencia, {
+      pct: null,
+      label: "estavel",
+      series12m: [],
+    });
+  });
+
   it("allows ADMIN and GERENTE_DPTO for any synced customer", async () => {
     const store = new InMemoryOverviewCustomerSyncStore();
     store.seedSuccessfulSnapshot(

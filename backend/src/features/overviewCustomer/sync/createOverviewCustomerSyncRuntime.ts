@@ -23,6 +23,8 @@ export function createOverviewCustomerSyncRuntime(
       {
         fetchAll: () => fetchProdutoGrupoMap(prisma),
       },
+      // tendencia12mQuery: defaults to its own 24-month monthly-revenue query.
+      undefined,
     ),
   );
 
