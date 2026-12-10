@@ -60,6 +60,21 @@ export type OverviewCustomerRelevancia = {
   percentualCarteira: number | null;
 };
 
+export type OverviewCustomerStatusEstado = "ativo" | "estavel" | "atencao" | "risco";
+
+export type OverviewCustomerStatusTone = "success" | "neutral" | "warning" | "danger";
+
+/**
+ * Status do cliente (WOR-96): veredito em 4 estados derivado no sync de
+ * tendência + recência. `tone` segue a Semantic Status Rule e `label` é o texto
+ * pt-BR exibido no badge. Renderizado como badge semântico — nunca um número.
+ */
+export type OverviewCustomerStatus = {
+  estado: OverviewCustomerStatusEstado;
+  tone: OverviewCustomerStatusTone;
+  label: string;
+};
+
 export type OverviewCustomerDetailResponse = {
   customer: OverviewCustomerIdentity;
   commercialSummary: {
@@ -84,6 +99,7 @@ export type OverviewCustomerDetailResponse = {
   tendencia: OverviewCustomerTendencia;
   stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
   relevancia: OverviewCustomerRelevancia;
+  status: OverviewCustomerStatus;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;

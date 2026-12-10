@@ -175,6 +175,7 @@ export function OverviewCustomerDetailView() {
           }}
         />
         <OverviewCustomerSellerSummary
+          status={detail.status}
           recencia={{
             daysSinceLastPurchase: detail.commercialSummary.daysSinceLastPurchase,
             purchaseFrequencyDays: detail.commercialSummary.purchaseFrequencyDays,

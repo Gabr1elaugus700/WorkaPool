@@ -5,6 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { OverviewCustomerSellerSummary } from "./OverviewCustomerSellerSummary";
 
 const baseProps = {
+  status: {
+    estado: "ativo" as const,
+    tone: "success" as const,
+    label: "Ativo/saudável",
+  },
   recencia: { daysSinceLastPurchase: 12, purchaseFrequencyDays: 30 },
   marginPercentWeightedByRevenue: 22.5,
   relevancia: { classe: "A" as const, percentualCarteira: 15 },
@@ -49,6 +54,27 @@ describe("OverviewCustomerSellerSummary", () => {
 
     assert.match(markup, /Resumo pro vendedor/);
     assert.match(markup, /posição da última sincronização/);
+  });
+
+  it("renders the status do cliente verdict as a semantic badge (no number)", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerSellerSummary, baseProps),
+    );
+
+    assert.match(markup, /Status do cliente/);
+    assert.match(markup, /Ativo\/saudável/);
+  });
+
+  it("colors the status badge danger for an 'Em risco' verdict", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerSellerSummary, {
+        ...baseProps,
+        status: { estado: "risco" as const, tone: "danger" as const, label: "Em risco" },
+      }),
+    );
+
+    assert.match(markup, /Em risco/);
+    assert.match(markup, /bg-destructive/);
   });
 
   it("renders the recência and margem ponderada signals", () => {
