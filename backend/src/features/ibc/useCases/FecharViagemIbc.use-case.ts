@@ -23,8 +23,8 @@ export class FecharViagemIbcUseCase {
     private readonly expedicoes: IIbcExpedicaoRepository,
     private readonly conciliacoes: IIbcConciliacaoRepository,
     private readonly abrirEntrada: AbrirEntradaPatioUseCase,
-    private readonly now: () => Date = () => new Date(),
-    private readonly grupos?: GruposConfiguradosLookup,
+    private readonly now: () => Date,
+    private readonly grupos: GruposConfiguradosLookup,
     private saldos?: IIbcSaldoRepository,
   ) {}
 

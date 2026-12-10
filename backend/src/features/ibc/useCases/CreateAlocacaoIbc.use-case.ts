@@ -27,25 +27,14 @@ export type CreateAlocacaoIbcResult = {
 
 export class CreateAlocacaoIbcUseCase {
   private readonly repository: IIbcExpedicaoRepository;
-  private grupos?: GruposConfiguradosLookup;
+  private readonly grupos: GruposConfiguradosLookup;
 
   constructor(
     repository: IIbcExpedicaoRepository,
-    grupos?: GruposConfiguradosLookup,
+    grupos: GruposConfiguradosLookup,
   ) {
     this.repository = repository;
     this.grupos = grupos;
-  }
-
-  private resolveGrupos(): GruposConfiguradosLookup {
-    return {
-      listGruposConfigurados: (codigos) => {
-        if (!this.grupos) {
-          throw new Error("Lookup de grupos configurados é obrigatório");
-        }
-        return this.grupos.listGruposConfigurados(codigos);
-      },
-    };
   }
 
   async execute(input: CreateAlocacaoIbcInput): Promise<CreateAlocacaoIbcResult> {
@@ -193,7 +182,7 @@ export class CreateAlocacaoIbcUseCase {
 
     const compat = await carregarCompatibilidadeDePedidos(
       pedidosIbc,
-      this.resolveGrupos(),
+      this.grupos,
     );
     if (!isIbcCompativelComGrupos(ibc, compat.gruposPermitidos)) {
       throw new AppError({

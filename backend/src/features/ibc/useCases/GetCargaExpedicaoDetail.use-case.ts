@@ -42,25 +42,14 @@ export type CargaExpedicaoDetail = {
 
 export class GetCargaExpedicaoDetailUseCase {
   private readonly repository: IIbcExpedicaoRepository;
-  private grupos?: GruposConfiguradosLookup;
+  private readonly grupos: GruposConfiguradosLookup;
 
   constructor(
     repository: IIbcExpedicaoRepository,
-    grupos?: GruposConfiguradosLookup,
+    grupos: GruposConfiguradosLookup,
   ) {
     this.repository = repository;
     this.grupos = grupos;
-  }
-
-  private resolveGrupos(): GruposConfiguradosLookup {
-    return {
-      listGruposConfigurados: (codigos) => {
-        if (!this.grupos) {
-          throw new Error("Lookup de grupos configurados é obrigatório");
-        }
-        return this.grupos.listGruposConfigurados(codigos);
-      },
-    };
   }
 
   async execute(
@@ -85,7 +74,7 @@ export class GetCargaExpedicaoDetailUseCase {
     const [alocacoes, expedicao, compat] = await Promise.all([
       this.repository.listAlocacoesByCargaId(carga.id),
       this.repository.findExpedicaoByCargaId(carga.id),
-      carregarCompatibilidadeDePedidos(pedidosIbc, this.resolveGrupos()),
+      carregarCompatibilidadeDePedidos(pedidosIbc, this.grupos),
     ]);
 
     const summary = summarizeCargaExpedicao({

@@ -25,7 +25,7 @@ export async function assertIbcCompativelNaVolta(input: {
   marcas: readonly MarcaVolta[];
   pedidos: readonly PedidoParaCompatibilidade[];
   carregarIbcs: (ids: readonly string[]) => Promise<readonly IbcNaVolta[]>;
-  lookup?: GruposConfiguradosLookup;
+  lookup: GruposConfiguradosLookup;
 }): Promise<void> {
   const alocacoes = new Map(input.alocacoes.map((alocacao) => [alocacao.id, alocacao]));
   const noCliente = input.marcas.flatMap((marca) => {
@@ -74,15 +74,12 @@ export async function assertIbcCompativelNaVolta(input: {
 }
 
 function memoriaDeGrupos(
-  lookup: GruposConfiguradosLookup | undefined,
+  lookup: GruposConfiguradosLookup,
   grupos: readonly string[],
 ): GruposConfiguradosLookup {
   let carregado: Promise<ReadonlySet<string>> | null = null;
   return {
     async listGruposConfigurados(_codigos: readonly string[]) {
-      if (!lookup) {
-        throw new Error("Lookup de grupos configurados é obrigatório");
-      }
       carregado ??= lookup
         .listGruposConfigurados(grupos)
         .then((rows) => new Set(rows.map((grupo) => grupo.trim()).filter((grupo) => grupo.length > 0)));

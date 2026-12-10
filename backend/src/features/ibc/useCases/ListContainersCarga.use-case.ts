@@ -57,14 +57,14 @@ function descricaoDoCatalogo(valor: string | null | undefined): string | null {
 
 export class ListContainersCargaUseCase {
   private readonly repository: IIbcExpedicaoRepository;
-  private grupos?: GruposConfiguradosLookup;
+  private readonly grupos: GruposConfiguradosLookup;
   private readonly placas: PlacasGrupoLookup;
   private readonly now: () => Date;
   private readonly descricoes: DescricoesGrupoLookup;
 
   constructor(
     repository: IIbcExpedicaoRepository,
-    grupos: GruposConfiguradosLookup | undefined,
+    grupos: GruposConfiguradosLookup,
     placas: PlacasGrupoLookup,
     now: () => Date,
     descricoes: DescricoesGrupoLookup,
@@ -74,17 +74,6 @@ export class ListContainersCargaUseCase {
     this.placas = placas;
     this.now = now;
     this.descricoes = descricoes;
-  }
-
-  private resolveGrupos(): GruposConfiguradosLookup {
-    return {
-      listGruposConfigurados: (codigos) => {
-        if (!this.grupos) {
-          throw new Error("Lookup de grupos configurados é obrigatório");
-        }
-        return this.grupos.listGruposConfigurados(codigos);
-      },
-    };
   }
 
   async execute(input: ListContainersCargaInput): Promise<ContainersCargaPaleta> {
@@ -106,7 +95,7 @@ export class ListContainersCargaUseCase {
     const [vinculados, candidatos, compat] = await Promise.all([
       this.repository.listVinculadosPaleta(carga.id),
       this.repository.listCandidatosPaleta(),
-      carregarCompatibilidadeDePedidos(pedidosIbc, this.resolveGrupos()),
+      carregarCompatibilidadeDePedidos(pedidosIbc, this.grupos),
     ]);
 
     const [placas, descricoes] = await Promise.all([
