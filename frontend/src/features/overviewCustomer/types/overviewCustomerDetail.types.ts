@@ -33,6 +33,18 @@ export type OverviewCustomerTopMixEntry = {
   revenueShare: number;
 };
 
+export type OverviewCustomerRelevanciaClasse = "A" | "B" | "C";
+
+/**
+ * Relevância de carteira (ABC do cliente): classe A/B/C dentro da carteira do
+ * representante responsável e o % que o cliente representa nela. `null` quando o
+ * cliente não tem representante ou a carteira não tem faturamento.
+ */
+export type OverviewCustomerRelevancia = {
+  classe: OverviewCustomerRelevanciaClasse | null;
+  percentualCarteira: number | null;
+};
+
 export type OverviewCustomerDetailResponse = {
   customer: OverviewCustomerIdentity;
   commercialSummary: {
@@ -54,6 +66,7 @@ export type OverviewCustomerDetailResponse = {
   };
   orderCounts?: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  relevancia: OverviewCustomerRelevancia;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;

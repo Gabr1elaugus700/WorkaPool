@@ -175,6 +175,7 @@ export function OverviewCustomerDetailView() {
           marginPercentWeightedByRevenue={
             detail.commercialSummary.marginPercentWeightedByRevenue
           }
+          relevancia={detail.relevancia}
           topMix={detail.topMix}
           onViewProducts={() =>
             setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
