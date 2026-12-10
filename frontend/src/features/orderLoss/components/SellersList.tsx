@@ -50,9 +50,9 @@ export const SellersList: React.FC<SellersListProps> = ({
   const getMainReason = (orders: LegacyOrder[]) => {
     const reasonCounts: Record<string, number> = {};
     orders.forEach((order) => {
-      if (order.lossReasonDetail?.code) {
-        reasonCounts[order.lossReasonDetail.code] =
-          (reasonCounts[order.lossReasonDetail.code] || 0) + 1;
+      if (order.lossReasonDetail?.nome) {
+        reasonCounts[order.lossReasonDetail.nome] =
+          (reasonCounts[order.lossReasonDetail.nome] || 0) + 1;
       }
     });
 
@@ -129,7 +129,7 @@ export const SellersList: React.FC<SellersListProps> = ({
 
   const getJustificationStatus = (order: LegacyOrder) => {
     if (
-      order.lossReasonDetail?.code &&
+      order.lossReasonDetail?.nome &&
       order.lossReasonDetail.description.trim() !== ""
     ) {
       return (
@@ -380,7 +380,7 @@ export const SellersList: React.FC<SellersListProps> = ({
                           {/* Motivo */}
                           <div className="col-span-2 flex justify-center">
                             {getReasonBadge(
-                              order.lossReasonDetail?.code || null,
+                              order.lossReasonDetail?.nome || null,
                             )}
                           </div>
 

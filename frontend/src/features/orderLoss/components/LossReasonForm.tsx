@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { LossReasonCode, lossReasonLabels } from "../types/orderLoss.types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -10,49 +9,41 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertCircle } from "lucide-react";
+import { useMotivosPerdaAtivos } from "../hooks/useMotivosPerda";
 
 interface LossReasonFormProps {
-  onSubmit: (code: LossReasonCode, description: string) => void;
+  onSubmit: (motivoId: string, description: string) => void;
   onCancel: () => void;
   isSubmitting?: boolean;
 }
 
-export const LossReasonForm: React.FC<LossReasonFormProps> = ({
+export const LossReasonForm = ({
   onSubmit,
   onCancel,
   isSubmitting = false,
-}) => {
-  const [selectedCode, setSelectedCode] = useState<LossReasonCode | "">("");
+}: LossReasonFormProps) => {
+  const { data: motivos = [], isLoading, isError } = useMotivosPerdaAtivos();
+  const [selectedId, setSelectedId] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
 
   const handleSubmit = () => {
-    console.log('📝 [LossReasonForm] Iniciando validação...');
-    console.log('📝 [LossReasonForm] selectedCode:', selectedCode);
-    console.log('📝 [LossReasonForm] description:', description);
-    
-    // Validações
-    if (!selectedCode) {
-      console.warn('⚠️ [LossReasonForm] Erro: Nenhum código selecionado');
+    if (!selectedId) {
       setError("Selecione um motivo");
       return;
     }
 
     if (!description.trim()) {
-      console.warn('⚠️ [LossReasonForm] Erro: Descrição vazia');
       setError("Escreva uma justificativa");
       return;
     }
 
     if (description.trim().length < 10) {
-      console.warn('⚠️ [LossReasonForm] Erro: Descrição muito curta');
       setError("A justificativa deve ter pelo menos 10 caracteres");
       return;
     }
 
-    // Submit
-    console.log('✅ [LossReasonForm] Validação OK, enviando:', { selectedCode, description: description.trim() });
-    onSubmit(selectedCode as LossReasonCode, description.trim());
+    onSubmit(selectedId, description.trim());
   };
 
   return (
@@ -69,32 +60,39 @@ export const LossReasonForm: React.FC<LossReasonFormProps> = ({
         </div>
       </div>
 
-      {/* Seleção de Motivo */}
       <div className="space-y-2">
         <Label htmlFor="loss-reason-code" className="text-red-900">
-          Código do Motivo *
+          Motivo *
         </Label>
         <Select
-          value={selectedCode}
+          value={selectedId}
           onValueChange={(value) => {
-            setSelectedCode(value as LossReasonCode);
+            setSelectedId(value);
             setError("");
           }}
+          disabled={isLoading || isError || motivos.length === 0}
         >
           <SelectTrigger id="loss-reason-code" className="bg-white">
-            <SelectValue placeholder="Selecione o motivo principal" />
+            <SelectValue
+              placeholder={
+                isLoading
+                  ? "Carregando motivos..."
+                  : isError
+                    ? "Não foi possível carregar os motivos"
+                    : "Selecione o motivo principal"
+              }
+            />
           </SelectTrigger>
           <SelectContent>
-            {(Object.keys(lossReasonLabels) as LossReasonCode[]).map((code) => (
-              <SelectItem key={code} value={code}>
-                {lossReasonLabels[code]}
+            {motivos.map((motivo) => (
+              <SelectItem key={motivo.id} value={motivo.id}>
+                {motivo.nome}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
 
-      {/* Campo de Descrição */}
       <div className="space-y-2">
         <Label htmlFor="loss-description" className="text-red-900">
           Justificativa Detalhada *
@@ -115,14 +113,12 @@ export const LossReasonForm: React.FC<LossReasonFormProps> = ({
         </p>
       </div>
 
-      {/* Erro */}
       {error && (
         <div className="text-sm text-red-600 bg-red-100 p-2 rounded">
           {error}
         </div>
       )}
 
-      {/* Botões */}
       <div className="flex gap-2 justify-end">
         <Button
           variant="outline"
@@ -134,7 +130,7 @@ export const LossReasonForm: React.FC<LossReasonFormProps> = ({
         </Button>
         <Button
           onClick={handleSubmit}
-          disabled={isSubmitting}
+          disabled={isSubmitting || isLoading}
           className="bg-red-600 hover:bg-red-700 text-white"
         >
           {isSubmitting ? "Enviando..." : "Confirmar Perda"}

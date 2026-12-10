@@ -6,7 +6,6 @@ import { OrderFilter } from "../components/OrderFilter";
 import { OrderLossAsyncLayout } from "../components/OrderLossAsyncLayout";
 import { useLostOrdersFromSapiens, useOrders } from "../hooks/useOrders";
 import { useAuth } from "@/auth/AuthContext";
-import { LossReasonCode } from "../types/orderLoss.types";
 import { OrderService } from "../services/ordersServices";
 import { FileText, XCircle, MessageSquare } from "lucide-react";
 import { StatCard } from "../components/StatCard";
@@ -112,7 +111,7 @@ export const SellerOrdersView = () => {
   // Função para atualizar motivo de perda
   const handleUpdateLossReason = async (
     orderNumber: string,
-    code: LossReasonCode,
+    motivoId: string,
     description: string
   ) => {
     // console.log('🎯 [SellerOrdersView] handleUpdateLossReason iniciado');
@@ -136,7 +135,7 @@ export const SellerOrdersView = () => {
         orderNumber,
         String(user.codRep),
         user.id,
-        code,
+        motivoId,
         description
       );
 

@@ -3,15 +3,14 @@
 
 export type OrderStatus = 'NEGOTIATING' | 'LOST' | 'WON' | 'CANCELLED';
 
-export type LossReasonCode = 'FREIGHT' | 'PRICE' | 'MARGIN' | 'STOCK' | 'OTHER';
-
-export const lossReasonLabels: Record<LossReasonCode, string> = {
-  FREIGHT: 'Frete',
-  PRICE: 'Preço',
-  MARGIN: 'Margem',
-  STOCK: 'Estoque',
-  OTHER: 'Outro',
-};
+export interface MotivoPerda {
+  id: string;
+  nome: string;
+  ativo: boolean;
+  ordem: number;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export const orderStatusLabels: Record<OrderStatus, string> = {
   NEGOTIATING: 'Em Negociação',
@@ -25,7 +24,8 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
 export interface LossReasonDetail {
   id: string;
   orderId: string;
-  code: LossReasonCode;
+  motivoId: string;
+  nome: string;
   description: string;
   submittedBy: string;
   submittedAt: string; // ISO date string
@@ -33,7 +33,7 @@ export interface LossReasonDetail {
 
 export interface CreateLossReasonDTO {
   orderId: string;
-  code: LossReasonCode;
+  motivoId: string;
   description: string;
   submittedBy: string;
 }
