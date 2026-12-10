@@ -13,3 +13,9 @@ export function shouldFetchRecentCommercialMotion(
 ): boolean {
   return activeTab === "overview" || activeTab === "motion";
 }
+
+export function shouldFetchStoppedProducts(
+  activeTab: OverviewCustomerDetailTabId,
+): boolean {
+  return activeTab === "overview" || activeTab === "products";
+}

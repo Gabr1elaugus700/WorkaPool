@@ -16,16 +16,19 @@ import { OverviewCustomerMonthlyEvolutionSection } from "../components/OverviewC
 import { OverviewCustomerDetailFirstPaintSkeleton } from "../components/detail/OverviewCustomerDetailFirstPaintSkeleton";
 import { OverviewCustomerDetailMotionPanel } from "../components/detail/OverviewCustomerDetailMotionPanel";
 import { OverviewCustomerDetailProductsPanel } from "../components/detail/OverviewCustomerDetailProductsPanel";
+import { OverviewCustomerSellerSummary } from "../components/detail/OverviewCustomerSellerSummary";
 import { OverviewCustomerSectionCard } from "../components/OverviewCustomerSectionCard";
 import { OverviewCustomerStateMessage } from "../components/OverviewCustomerStateMessage";
 import { useOverviewCustomerDetail } from "../hooks/useOverviewCustomerDetail";
 import { useOverviewCustomerMonthlyEvolution } from "../hooks/useOverviewCustomerMonthlyEvolution";
 import { useOverviewCustomerPurchasedProducts } from "../hooks/useOverviewCustomerPurchasedProducts";
+import { useOverviewCustomerStoppedProducts } from "../hooks/useOverviewCustomerStoppedProducts";
 import { useOverviewCustomerRecentCommercialMotion } from "../hooks/useOverviewCustomerRecentCommercialMotion";
 import {
   shouldFetchMonthlyEvolution,
   shouldFetchPurchasedProducts,
   shouldFetchRecentCommercialMotion,
+  shouldFetchStoppedProducts,
 } from "../utils/overviewCustomerDetailFetch.utils";
 import { CRM_PORTFOLIO_PATH } from "../utils/overviewCustomerRoutes.utils";
 
@@ -59,6 +62,10 @@ export function OverviewCustomerDetailView() {
   const purchasedProductsQuery = useOverviewCustomerPurchasedProducts(
     customerCode,
     shouldFetchPurchasedProducts(activeTab),
+  );
+  const stoppedProductsQuery = useOverviewCustomerStoppedProducts(
+    customerCode,
+    shouldFetchStoppedProducts(activeTab),
   );
   const recentCommercialMotionQuery = useOverviewCustomerRecentCommercialMotion(
     customerCode,
@@ -142,6 +149,7 @@ export function OverviewCustomerDetailView() {
 
   const monthlyRows = monthlyQuery.data?.monthly ?? [];
   const products = purchasedProductsQuery.data?.products ?? [];
+  const stoppedProducts = stoppedProductsQuery.data?.products ?? [];
   const productCount = purchasedProductsQuery.data?.products.length ?? null;
   const recentInvoicedOrders = recentCommercialMotionQuery.data?.recentInvoicedOrders ?? [];
 
@@ -154,7 +162,6 @@ export function OverviewCustomerDetailView() {
         />
         <OverviewCustomerDetailHero
           customer={detail.customer}
-          orderCounts={detail.orderCounts}
           onOpenObservations={() => setObservationsOpen(true)}
           commercialSignals={{
             purchaseFrequencyDays: detail.commercialSummary.purchaseFrequencyDays,
@@ -166,6 +173,26 @@ export function OverviewCustomerDetailView() {
             revenueLast12Months: detail.commercialSummary.revenueLast12Months,
             volumeLast12Months: detail.commercialSummary.volumeLast12Months,
           }}
+        />
+        <OverviewCustomerSellerSummary
+          status={detail.status}
+          recencia={{
+            daysSinceLastPurchase: detail.commercialSummary.daysSinceLastPurchase,
+            purchaseFrequencyDays: detail.commercialSummary.purchaseFrequencyDays,
+          }}
+          marginPercentWeightedByRevenue={
+            detail.commercialSummary.marginPercentWeightedByRevenue
+          }
+          relevancia={detail.relevancia}
+          topMix={detail.topMix}
+          tendencia={detail.tendencia}
+          stoppedProducts={detail.stoppedProductsSummary}
+          onViewProducts={() =>
+            setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
+          }
+          onViewStoppedProducts={() =>
+            setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
+          }
         />
         <OverviewCustomerDetailTabs
           activeTab={activeTab}
@@ -181,6 +208,7 @@ export function OverviewCustomerDetailView() {
               products={products}
               isProductsLoading={purchasedProductsQuery.isLoading}
               isProductsError={purchasedProductsQuery.isError}
+              stoppedProductsSummary={detail.stoppedProductsSummary}
               invoicedOrders={recentInvoicedOrders}
               invoicedCountLast12Months={
                 recentCommercialMotionQuery.data?.invoicedCountLast12Months ??
@@ -217,6 +245,9 @@ export function OverviewCustomerDetailView() {
               rows={products}
               isLoading={purchasedProductsQuery.isLoading}
               isError={purchasedProductsQuery.isError}
+              stoppedRows={stoppedProducts}
+              isStoppedLoading={stoppedProductsQuery.isLoading}
+              isStoppedError={stoppedProductsQuery.isError}
             />
           }
           motionPanel={

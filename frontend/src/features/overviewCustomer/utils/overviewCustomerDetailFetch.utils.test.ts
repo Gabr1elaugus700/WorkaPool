@@ -4,6 +4,7 @@ import {
   shouldFetchMonthlyEvolution,
   shouldFetchPurchasedProducts,
   shouldFetchRecentCommercialMotion,
+  shouldFetchStoppedProducts,
 } from "./overviewCustomerDetailFetch.utils";
 
 describe("overviewCustomerDetailFetch.utils", () => {
@@ -24,5 +25,12 @@ describe("overviewCustomerDetailFetch.utils", () => {
     assert.equal(shouldFetchRecentCommercialMotion("overview"), true);
     assert.equal(shouldFetchRecentCommercialMotion("motion"), true);
     assert.equal(shouldFetchRecentCommercialMotion("products"), false);
+  });
+
+  it("fetches stopped products on overview and products tabs", () => {
+    assert.equal(shouldFetchStoppedProducts("overview"), true);
+    assert.equal(shouldFetchStoppedProducts("products"), true);
+    assert.equal(shouldFetchStoppedProducts("history"), false);
+    assert.equal(shouldFetchStoppedProducts("motion"), false);
   });
 });

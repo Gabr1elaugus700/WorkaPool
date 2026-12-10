@@ -58,4 +58,31 @@ describe("OverviewCustomerDetailProductsPanel", () => {
     assert.match(loaded, /Buscar por nome ou código/i);
     assert.match(loaded, /Produto A/);
   });
+
+  it("renders the 'Deixou de comprar' list with a tempo parado column", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerDetailProductsPanel, {
+        rows: [sampleRow],
+        isLoading: false,
+        isError: false,
+        stoppedRows: [
+          {
+            productCode: "S1",
+            productName: "Produto Parado",
+            faturamentoHistorico: 500,
+            cicloSku: 31,
+            diasParado: 45,
+            ultimaCompra: "2026-10-01",
+          },
+        ],
+        isStoppedLoading: false,
+        isStoppedError: false,
+      }),
+    );
+
+    assert.match(markup, /Deixou de comprar \(1\)/i);
+    assert.match(markup, /Tempo parado/i);
+    assert.match(markup, /Produto Parado/);
+    assert.match(markup, /45 dias/);
+  });
 });

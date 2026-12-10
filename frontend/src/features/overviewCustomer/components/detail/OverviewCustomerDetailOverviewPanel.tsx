@@ -1,3 +1,4 @@
+import type { OverviewCustomerStoppedProductsSummary } from "../../types/overviewCustomerDetail.types";
 import type { OverviewCustomerMonthlyEvolutionRow } from "../../types/overviewCustomerMonthlyEvolution.types";
 import type { OverviewCustomerPurchasedProduct } from "../../types/overviewCustomerPurchasedProducts.types";
 import type { OverviewCustomerRecentInvoicedOrder } from "../../types/overviewCustomerRecentCommercialMotion.types";
@@ -5,6 +6,7 @@ import { OverviewCustomerAbcConcentrationCard } from "./OverviewCustomerAbcConce
 import { OverviewCustomerMarginRangeCard } from "./OverviewCustomerMarginRangeCard";
 import { OverviewCustomerMonthlyEvolutionChart } from "./OverviewCustomerMonthlyEvolutionChart";
 import { OverviewCustomerRecentOrdersTeaser } from "./OverviewCustomerRecentOrdersTeaser";
+import { OverviewCustomerStoppedProductsOverviewCard } from "./OverviewCustomerStoppedProductsOverviewCard";
 import type { OverviewCustomerDetailTabId } from "./overviewCustomerDetailTabs.constants";
 import { OverviewCustomerGroupAnalysisSection } from "./OverviewCustomerGroupAnalysisSection";
 import { OverviewCustomerGroupQuotesPanel } from "./OverviewCustomerGroupQuotesPanel";
@@ -18,6 +20,7 @@ type OverviewCustomerDetailOverviewPanelProps = {
   products: OverviewCustomerPurchasedProduct[];
   isProductsLoading: boolean;
   isProductsError: boolean;
+  stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
   invoicedOrders: OverviewCustomerRecentInvoicedOrder[];
   invoicedCountLast12Months: number | null;
   isMotionLoading: boolean;
@@ -34,6 +37,7 @@ export function OverviewCustomerDetailOverviewPanel({
   products,
   isProductsLoading,
   isProductsError,
+  stoppedProductsSummary,
   invoicedOrders,
   invoicedCountLast12Months,
   isMotionLoading,
@@ -66,6 +70,10 @@ export function OverviewCustomerDetailOverviewPanel({
           />
         </div>
       </div>
+      <OverviewCustomerStoppedProductsOverviewCard
+        products={stoppedProductsSummary.top3}
+        count={stoppedProductsSummary.count}
+      />
       <OverviewCustomerRecentOrdersTeaser
         invoicedOrders={invoicedOrders}
         invoicedCountLast12Months={invoicedCountLast12Months}

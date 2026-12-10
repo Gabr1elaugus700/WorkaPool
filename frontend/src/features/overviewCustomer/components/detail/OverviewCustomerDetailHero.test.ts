@@ -34,7 +34,7 @@ const billing = {
 };
 
 describe("OverviewCustomerDetailHero", () => {
-  it("renders identity and health score without a standalone order-count block", () => {
+  it("renders identity and billing without the mock health score", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailHero, {
         customer: customerFixture,
@@ -44,86 +44,32 @@ describe("OverviewCustomerDetailHero", () => {
     );
 
     assert.match(markup, /QUIBRAS QUIMICA BRASILEIRA/);
-    assert.match(markup, /Cód: #4821/);
+    assert.match(markup, /Cód #4821/);
     assert.match(markup, /Curitiba\/PR/);
     assert.match(markup, /CTB/);
     assert.match(markup, /12\.345\.678\/0001-90/);
-    assert.match(markup, /Score de Saúde 360°/);
-    assert.match(markup, /Saudável/);
-    assert.match(markup, /Indicador em desenvolvimento/);
-    assert.match(markup, /Dias desde última compra/);
-    assert.match(markup, /Frequência média/);
-    assert.match(markup, /16 dias/);
-    assert.match(markup, /Desde Jan\/2024/);
-    assert.match(markup, /Últimos 60 dias/);
-    assert.match(markup, /Faturados/);
-    assert.match(markup, /Perdidos/);
     assert.match(markup, /QQ/);
-    assert.match(markup, /Faturamento · últimos 30 dias/);
-    assert.match(markup, /Últimos 12 meses/);
+    assert.match(markup, /Faturamento · 30 dias/);
+    assert.match(markup, /Faturamento · 12 meses/);
     assert.match(markup, /R\$\s*3\.636\.032,83/);
     assert.match(markup, /R\$\s*2\.890\.110,00/);
-    assert.match(markup, /flex flex-wrap items-start gap-x-8/);
     assert.match(markup, /md:flex-row/);
-    assert.doesNotMatch(markup, /Totais/);
-    assert.doesNotMatch(markup, /minmax\(0,1fr\)/);
-    assert.doesNotMatch(markup, /Quantidade de pedidos/);
-    assert.doesNotMatch(markup, /Maior margem \(pedido ganho\)/);
-    assert.doesNotMatch(markup, /Menor margem vendida/);
-    assert.doesNotMatch(markup, /Recência/);
-    assert.doesNotMatch(markup, /Documento:/);
+
+    // The mock health score and its order-count matrix are gone.
+    assert.doesNotMatch(markup, /Score de Saúde 360°/);
+    assert.doesNotMatch(markup, /Saudável/);
+    assert.doesNotMatch(markup, /Indicador em desenvolvimento/);
+    assert.doesNotMatch(markup, /Dias desde última compra/);
+    assert.doesNotMatch(markup, /Frequência média/);
+    assert.doesNotMatch(markup, /Desde Jan\/2024/);
+    assert.doesNotMatch(markup, /Últimos 60 dias/);
 
     const identityIdx = markup.indexOf("QUIBRAS QUIMICA BRASILEIRA");
-    const billingIdx = markup.indexOf("Faturamento · últimos 30 dias");
-    const healthIdx = markup.indexOf("Score de Saúde 360°");
-    const sinceIdx = markup.indexOf("Desde Jan/2024");
-    const recentIdx = markup.indexOf("Últimos 60 dias");
+    const billingIdx = markup.indexOf("Faturamento · 30 dias");
     const footerIdx = markup.indexOf("Vendedor responsável");
     assert.ok(identityIdx >= 0);
     assert.ok(billingIdx > identityIdx);
-    assert.ok(healthIdx > billingIdx);
-    assert.ok(sinceIdx > healthIdx);
-    assert.ok(recentIdx > sinceIdx);
-    assert.ok(footerIdx > recentIdx);
-  });
-
-  it("renders order counts inside the health score and zeros when absent", () => {
-    const withCounts = renderToStaticMarkup(
-      React.createElement(OverviewCustomerDetailHero, {
-        customer: customerFixture,
-        billing,
-        orderCounts: {
-          invoicedSinceJan2024: 1200,
-          lostSinceJan2024: 45,
-          totalSinceJan2024: 1245,
-          invoicedLast60Days: 12,
-          lostLast60Days: 3,
-          totalLast60Days: 15,
-        },
-        commercialSignals,
-      }),
-    );
-
-    assert.match(withCounts, /1\.200/);
-    assert.match(withCounts, />45</);
-    assert.match(withCounts, />12</);
-    assert.match(withCounts, />3</);
-    assert.doesNotMatch(withCounts, /Totais/);
-
-    const scoreStart = withCounts.indexOf('aria-label="Score de Saúde 360° (demonstração)"');
-    const matrixIdx = withCounts.indexOf("Faturados");
-    assert.ok(scoreStart >= 0);
-    assert.ok(matrixIdx > scoreStart);
-
-    const withoutCounts = renderToStaticMarkup(
-      React.createElement(OverviewCustomerDetailHero, {
-        customer: customerFixture,
-        commercialSignals,
-        billing,
-      }),
-    );
-    const zeroMatches = withoutCounts.match(/>0</g) ?? [];
-    assert.ok(zeroMatches.length >= 4);
+    assert.ok(footerIdx > billingIdx);
   });
 
   it("renders the observations icon button right after the trade name when wired", () => {
@@ -138,7 +84,7 @@ describe("OverviewCustomerDetailHero", () => {
 
     const tradeNameIdx = markup.indexOf("QUIBRAS QUIMICA BRASILEIRA");
     const buttonIdx = markup.indexOf('aria-label="Histórico de observações"');
-    const branchIdx = markup.indexOf("Filial:");
+    const branchIdx = markup.indexOf("Filial CTB");
     assert.ok(tradeNameIdx >= 0);
     assert.ok(buttonIdx > tradeNameIdx);
     assert.ok(branchIdx > buttonIdx);

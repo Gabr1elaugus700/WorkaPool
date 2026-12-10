@@ -128,6 +128,8 @@ The palette is role-driven: one accent family for action and status, anchored by
 ### Named Rules (optional, powerful)
 **The Single Accent Channel Rule.** Green carries action authority; additional vivid accents are reserved for semantic states, never for decorative novelty.
 
+**The Semantic Status Rule.** Status indicators and signal gadgets (e.g. the CRM client-health badges) may use a contained semantic status scale — **success** (`hsl(var(--primary))` green), **warning** (amber), **danger** (`hsl(var(--destructive))`), and **neutral** (`hsl(var(--muted-foreground))`) — to encode *state*, not decoration. This scale is distinct from the green action channel: green here means "healthy / positive state", not "clickable". Keep it to these four roles, render the "stable / neutral" state in muted (do not invent a new hue for it), and never add a fifth color for novelty. Note: a `--warning` / amber token is not yet defined in the base palette; add one (or use a Tailwind amber) when implementing this.
+
 ## Typography
 
 **Display Font:** Inter (with `sans-serif` fallback)  

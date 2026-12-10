@@ -8,6 +8,7 @@ import { ListOverviewCustomersUseCase } from "../useCases/ListOverviewCustomersU
 import { GetOverviewCustomerMonthlyEvolutionUseCase } from "../useCases/GetOverviewCustomerMonthlyEvolutionUseCase";
 import { GetOverviewCustomerRecentCommercialMotionUseCase } from "../useCases/GetOverviewCustomerRecentCommercialMotionUseCase";
 import { GetOverviewCustomerPurchasedProductsUseCase } from "../useCases/GetOverviewCustomerPurchasedProductsUseCase";
+import { GetOverviewCustomerStoppedProductsUseCase } from "../useCases/GetOverviewCustomerStoppedProductsUseCase";
 import { GetOverviewCustomerAbcGroupsUseCase } from "../useCases/GetOverviewCustomerAbcGroupsUseCase";
 import { GetOverviewCustomerGroupAnaliseUseCase } from "../useCases/GetOverviewCustomerGroupAnaliseUseCase";
 import { GetOverviewCustomerGroupGanhosUseCase } from "../useCases/GetOverviewCustomerGroupGanhosUseCase";
@@ -65,6 +66,7 @@ export function createOverviewCustomerRouter(
         store,
       ),
       getPurchasedProducts: new GetOverviewCustomerPurchasedProductsUseCase(store),
+      getStoppedProducts: new GetOverviewCustomerStoppedProductsUseCase(store),
       getAbcGroups: new GetOverviewCustomerAbcGroupsUseCase(store),
       getGroupGanhos: new GetOverviewCustomerGroupGanhosUseCase(store),
       getGroupAnalise: new GetOverviewCustomerGroupAnaliseUseCase(

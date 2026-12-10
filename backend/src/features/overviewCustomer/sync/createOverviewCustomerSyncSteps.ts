@@ -12,6 +12,11 @@ import { OverviewCustomerRecentCommercialMotionSeniorQuery } from "./OverviewCus
 import { materializeOverviewCustomerWinsByGroup } from "./materializeOverviewCustomerWinsByGroup";
 import type { OverviewCustomerProdutoGrupoMapRow } from "./materializeOverviewCustomerWinsByGroup";
 import { OverviewCustomerWinsByGroupSeniorQuery } from "./OverviewCustomerWinsByGroupSeniorQuery";
+import { materializeOverviewCustomerTendencia } from "./materializeOverviewCustomerTendencia";
+import { materializeOverviewCustomerStoppedProducts } from "./materializeOverviewCustomerStoppedProducts";
+import { materializeOverviewCustomerRelevancia } from "./materializeOverviewCustomerRelevancia";
+import { OverviewCustomerRelevanciaSeniorQuery } from "./OverviewCustomerRelevanciaSeniorQuery";
+import { materializeOverviewCustomerStatus } from "./materializeOverviewCustomerStatus";
 
 const STEP_NAMES = [
   "dados-gerais-cliente",
@@ -20,6 +25,10 @@ const STEP_NAMES = [
   "produtos-comprados",
   "ganhos-por-grupo",
   "ultimo-pedido-cliente",
+  "tendencia-12m",
+  "produtos-parados",
+  "relevancia-carteira",
+  "status-cliente",
 ] as const;
 
 export type ProdutoGrupoMapReader = {
@@ -48,6 +57,21 @@ export function createOverviewCustomerSyncSteps(
       throw new Error("produtoGrupoMapReader is required for ganhos-por-grupo");
     },
   },
+  tendencia12mQuery: Pick<OverviewCustomerMonthlyEvolutionSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerMonthlyEvolutionSeniorQuery(),
+  stoppedProductsQuery: Pick<OverviewCustomerPurchasedProductsSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerPurchasedProductsSeniorQuery(),
+  relevanciaQuery: Pick<OverviewCustomerRelevanciaSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerRelevanciaSeniorQuery(),
+  // status-cliente reuses the tendência (monthly-revenue) and recência
+  // (commercial-summary) materializers; steps are independent, so it fetches
+  // its own seeds through its own query doubles.
+  statusMonthlyQuery: Pick<OverviewCustomerMonthlyEvolutionSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerMonthlyEvolutionSeniorQuery(),
+  statusSummaryQuery: Pick<
+    OverviewCustomerCommercialSummarySeniorQuery,
+    "fetchSeed"
+  > = new OverviewCustomerCommercialSummarySeniorQuery(),
 ): SeniorStepExecutor[] {
   const identityStep: SeniorStepExecutor = {
     name: STEP_NAMES[0],
@@ -151,6 +175,75 @@ export function createOverviewCustomerSyncSteps(
     },
   };
 
+  const tendencia12mStep: SeniorStepExecutor = {
+    name: STEP_NAMES[6],
+    execute: async () => {
+      const seed = await tendencia12mQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerTendencia(seed);
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
+  const stoppedProductsStep: SeniorStepExecutor = {
+    name: STEP_NAMES[7],
+    execute: async () => {
+      const seed = await stoppedProductsQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerStoppedProducts(seed);
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
+  const relevanciaStep: SeniorStepExecutor = {
+    name: STEP_NAMES[8],
+    execute: async () => {
+      const seed = await relevanciaQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerRelevancia(seed);
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
+  const statusStep: SeniorStepExecutor = {
+    name: STEP_NAMES[9],
+    execute: async () => {
+      const [monthlySeed, summarySeed] = await Promise.all([
+        statusMonthlyQuery.fetchSeed(),
+        statusSummaryQuery.fetchSeed(),
+      ]);
+      const tendencia = materializeOverviewCustomerTendencia(monthlySeed);
+      const commercialSummary = materializeOverviewCustomerCommercialSummary(summarySeed);
+      const snapshot = materializeOverviewCustomerStatus({ tendencia, commercialSummary });
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
   return [
     identityStep,
     summaryStep,
@@ -158,5 +251,9 @@ export function createOverviewCustomerSyncSteps(
     purchasedProductsStep,
     winsByGroupStep,
     recentCommercialMotionStep,
+    tendencia12mStep,
+    stoppedProductsStep,
+    relevanciaStep,
+    statusStep,
   ];
 }
