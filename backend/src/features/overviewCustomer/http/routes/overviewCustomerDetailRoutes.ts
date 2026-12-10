@@ -43,6 +43,11 @@ export function createOverviewCustomerDetailRoutes(
     controller.getPurchasedProductsByCustomerCode,
   );
   router.get(
+    "/:clienteId/stopped-products",
+    authMiddleware,
+    controller.getStoppedProductsByCustomerCode,
+  );
+  router.get(
     "/:clienteId/recent-orders",
     authMiddleware,
     controller.getRecentCommercialMotionByCustomerCode,

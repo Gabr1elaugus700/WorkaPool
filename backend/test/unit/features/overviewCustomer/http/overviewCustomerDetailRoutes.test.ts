@@ -8,6 +8,7 @@ import { GetOverviewCustomerDetailUseCase } from "../../../../../src/features/ov
 import { GetOverviewCustomerMonthlyEvolutionUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerMonthlyEvolutionUseCase";
 import { GetOverviewCustomerRecentCommercialMotionUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerRecentCommercialMotionUseCase";
 import { GetOverviewCustomerPurchasedProductsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerPurchasedProductsUseCase";
+import { GetOverviewCustomerStoppedProductsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerStoppedProductsUseCase";
 import { GetOverviewCustomerAbcGroupsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerAbcGroupsUseCase";
 import { GetOverviewCustomerGroupAnaliseUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerGroupAnaliseUseCase";
 import { GetOverviewCustomerGroupGanhosUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerGroupGanhosUseCase";
@@ -111,6 +112,7 @@ function createApp(
         store,
       ),
       getPurchasedProducts: new GetOverviewCustomerPurchasedProductsUseCase(store),
+      getStoppedProducts: new GetOverviewCustomerStoppedProductsUseCase(store),
       getAbcGroups: new GetOverviewCustomerAbcGroupsUseCase(store),
       getGroupGanhos: new GetOverviewCustomerGroupGanhosUseCase(store),
       getGroupAnalise: new GetOverviewCustomerGroupAnaliseUseCase(
@@ -953,6 +955,327 @@ describe("Overview customer detail HTTP", () => {
 
     assert.strictEqual(response.status, 403);
     assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
+  });
+
+  it("returns stopped products payload ordered by faturamento histórico for authorized users", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-stopped-1",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+          "produtos-parados": {
+            customers: {
+              "123": [
+                {
+                  productCode: "A",
+                  productName: "Produto A",
+                  faturamentoHistorico: 300,
+                  cicloSku: 31,
+                  diasParado: 38,
+                  ultimaCompra: "2026-11-01",
+                },
+                {
+                  productCode: "D",
+                  productName: "Produto D",
+                  faturamentoHistorico: 60,
+                  cicloSku: 39,
+                  diasParado: 60,
+                  ultimaCompra: "2026-10-10",
+                },
+              ],
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/stopped-products")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body, {
+      customerCode: 123,
+      products: [
+        {
+          productCode: "A",
+          productName: "Produto A",
+          faturamentoHistorico: 300,
+          cicloSku: 31,
+          diasParado: 38,
+          ultimaCompra: "2026-11-01",
+        },
+        {
+          productCode: "D",
+          productName: "Produto D",
+          faturamentoHistorico: 60,
+          cicloSku: 39,
+          diasParado: 60,
+          ultimaCompra: "2026-10-10",
+        },
+      ],
+    });
+  });
+
+  it("returns 404 on stopped-products when customer has no synced stopped slice", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-stopped-404",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+          "produtos-parados": {
+            customers: {},
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/stopped-products")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 404);
+    assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_NOT_FOUND");
+  });
+
+  it("rejects unauthenticated stopped-products access with 401", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    const app = createApp(store);
+
+    const response = await request(app).get(
+      "/api/overview/customers/123/stopped-products",
+    );
+
+    assert.strictEqual(response.status, 401);
+  });
+
+  it("rejects unauthorized VENDAS on stopped-products with 403", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-stopped-2",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+          "produtos-parados": {
+            customers: {
+              "123": [
+                {
+                  productCode: "A",
+                  productName: "Produto A",
+                  faturamentoHistorico: 300,
+                  cicloSku: 31,
+                  diasParado: 38,
+                  ultimaCompra: "2026-11-01",
+                },
+              ],
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/stopped-products")
+      .set("Authorization", `Bearer ${createToken("VENDAS", 20)}`);
+
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
+  });
+
+  it("returns stopped products summary (count + top 3) on detail first paint", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-stopped-summary",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: {
+              "123": {
+                customerCode: 123,
+                tradeName: "Cliente A",
+                document: "00.000.000/0001-00",
+                city: "Maringa",
+                state: "PR",
+                segment: "Construcao",
+                registrationDate: "2024-01-15",
+                primaryCodRep: 10,
+                firstInvoicedPurchaseAt: "2024-02-01",
+                lastInvoicedPurchaseAt: "2026-08-01",
+                branchIndicator: "MGA",
+              },
+            },
+          },
+          "produtos-parados": {
+            customers: {
+              "123": [
+                {
+                  productCode: "A",
+                  productName: "Produto A",
+                  faturamentoHistorico: 300,
+                  cicloSku: 31,
+                  diasParado: 38,
+                  ultimaCompra: "2026-11-01",
+                },
+                {
+                  productCode: "B",
+                  productName: "Produto B",
+                  faturamentoHistorico: 200,
+                  cicloSku: 20,
+                  diasParado: 45,
+                  ultimaCompra: "2026-10-25",
+                },
+                {
+                  productCode: "C",
+                  productName: "Produto C",
+                  faturamentoHistorico: 150,
+                  cicloSku: 25,
+                  diasParado: 60,
+                  ultimaCompra: "2026-10-10",
+                },
+                {
+                  productCode: "D",
+                  productName: "Produto D",
+                  faturamentoHistorico: 60,
+                  cicloSku: 39,
+                  diasParado: 70,
+                  ultimaCompra: "2026-09-30",
+                },
+              ],
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("VENDAS", 10)}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.stoppedProductsSummary, {
+      count: 4,
+      top3: [
+        {
+          productCode: "A",
+          productName: "Produto A",
+          faturamentoHistorico: 300,
+          cicloSku: 31,
+          diasParado: 38,
+          ultimaCompra: "2026-11-01",
+        },
+        {
+          productCode: "B",
+          productName: "Produto B",
+          faturamentoHistorico: 200,
+          cicloSku: 20,
+          diasParado: 45,
+          ultimaCompra: "2026-10-25",
+        },
+        {
+          productCode: "C",
+          productName: "Produto C",
+          faturamentoHistorico: 150,
+          cicloSku: 25,
+          diasParado: 60,
+          ultimaCompra: "2026-10-10",
+        },
+      ],
+    });
+  });
+
+  it("returns an empty stopped products summary when the customer has no stopped slice", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-stopped-summary-empty",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.stoppedProductsSummary, {
+      count: 0,
+      top3: [],
+    });
   });
 
   it("rejects unauthenticated recent-orders access with 401", async () => {

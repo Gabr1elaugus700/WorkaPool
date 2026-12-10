@@ -145,14 +145,18 @@ describe("createOverviewCustomerSyncSteps", () => {
           ],
         }),
       },
+      {
+        fetchSeed: async () => purchasedSeed,
+      },
     );
 
-    assert.strictEqual(steps.length, 7);
+    assert.strictEqual(steps.length, 8);
     assert.strictEqual(steps[0].name, "dados-gerais-cliente");
     assert.strictEqual(steps[1].name, "resumo-comercial");
     assert.strictEqual(steps[4].name, "ganhos-por-grupo");
     assert.strictEqual(steps[5].name, "ultimo-pedido-cliente");
     assert.strictEqual(steps[6].name, "tendencia-12m");
+    assert.strictEqual(steps[7].name, "produtos-parados");
 
     const firstResult = await steps[0].execute();
     assert.ok(typeof firstResult === "object" && firstResult !== null);
@@ -232,6 +236,16 @@ describe("createOverviewCustomerSyncSteps", () => {
     assert.strictEqual(tendenciaRecord.metadata.customerCount, 1);
     assert.strictEqual(tendenciaRecord.customers["123"].label, "estavel");
     assert.strictEqual(tendenciaRecord.customers["123"].series12m.length, 12);
+
+    const stoppedProductsResult = await steps[7].execute();
+    assert.ok(typeof stoppedProductsResult === "object" && stoppedProductsResult !== null);
+    const stoppedProductsRecord = stoppedProductsResult as {
+      customers: Record<string, unknown>;
+      metadata: { customerCount: number };
+    };
+    // Single order for the SKU -> no computable ciclo -> no stopped products.
+    assert.strictEqual(stoppedProductsRecord.metadata.customerCount, 0);
+    assert.deepStrictEqual(stoppedProductsRecord.customers, {});
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {
@@ -261,6 +275,7 @@ describe("createOverviewCustomerSyncSteps", () => {
       { fetchSeed: async () => ({ invoicedLines: [], lostOrders: [] }) },
       { fetchSeed: async () => ({ lines: [] }) },
       { fetchAll: async () => [] },
+      { fetchSeed: async () => ({ lines: [] }) },
     );
 
     const monthlyResult = await steps[2].execute();

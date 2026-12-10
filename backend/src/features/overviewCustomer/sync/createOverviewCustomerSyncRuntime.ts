@@ -25,6 +25,8 @@ export function createOverviewCustomerSyncRuntime(
       },
       // tendencia12mQuery: defaults to its own 24-month monthly-revenue query.
       undefined,
+      // stoppedProductsQuery: defaults to its own purchased-products query.
+      undefined,
     ),
   );
 

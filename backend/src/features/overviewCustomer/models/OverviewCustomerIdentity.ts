@@ -81,6 +81,19 @@ export type OverviewCustomerPurchasedProductsSnapshot = {
   customers: Record<string, OverviewCustomerPurchasedProduct[]>;
 };
 
+export type OverviewCustomerStoppedProduct = {
+  productCode: string;
+  productName: string;
+  faturamentoHistorico: number;
+  cicloSku: number;
+  diasParado: number;
+  ultimaCompra: string;
+};
+
+export type OverviewCustomerStoppedProductsSnapshot = {
+  customers: Record<string, OverviewCustomerStoppedProduct[]>;
+};
+
 export type OverviewCustomerRecentInvoicedOrderItem = {
   productCode: string;
   productName: string;

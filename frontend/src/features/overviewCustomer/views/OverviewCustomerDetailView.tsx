@@ -22,11 +22,13 @@ import { OverviewCustomerStateMessage } from "../components/OverviewCustomerStat
 import { useOverviewCustomerDetail } from "../hooks/useOverviewCustomerDetail";
 import { useOverviewCustomerMonthlyEvolution } from "../hooks/useOverviewCustomerMonthlyEvolution";
 import { useOverviewCustomerPurchasedProducts } from "../hooks/useOverviewCustomerPurchasedProducts";
+import { useOverviewCustomerStoppedProducts } from "../hooks/useOverviewCustomerStoppedProducts";
 import { useOverviewCustomerRecentCommercialMotion } from "../hooks/useOverviewCustomerRecentCommercialMotion";
 import {
   shouldFetchMonthlyEvolution,
   shouldFetchPurchasedProducts,
   shouldFetchRecentCommercialMotion,
+  shouldFetchStoppedProducts,
 } from "../utils/overviewCustomerDetailFetch.utils";
 import { CRM_PORTFOLIO_PATH } from "../utils/overviewCustomerRoutes.utils";
 
@@ -60,6 +62,10 @@ export function OverviewCustomerDetailView() {
   const purchasedProductsQuery = useOverviewCustomerPurchasedProducts(
     customerCode,
     shouldFetchPurchasedProducts(activeTab),
+  );
+  const stoppedProductsQuery = useOverviewCustomerStoppedProducts(
+    customerCode,
+    shouldFetchStoppedProducts(activeTab),
   );
   const recentCommercialMotionQuery = useOverviewCustomerRecentCommercialMotion(
     customerCode,
@@ -143,6 +149,7 @@ export function OverviewCustomerDetailView() {
 
   const monthlyRows = monthlyQuery.data?.monthly ?? [];
   const products = purchasedProductsQuery.data?.products ?? [];
+  const stoppedProducts = stoppedProductsQuery.data?.products ?? [];
   const productCount = purchasedProductsQuery.data?.products.length ?? null;
   const recentInvoicedOrders = recentCommercialMotionQuery.data?.recentInvoicedOrders ?? [];
 
@@ -177,7 +184,11 @@ export function OverviewCustomerDetailView() {
           }
           topMix={detail.topMix}
           tendencia={detail.tendencia}
+          stoppedProducts={detail.stoppedProductsSummary}
           onViewProducts={() =>
+            setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
+          }
+          onViewStoppedProducts={() =>
             setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
           }
         />
@@ -231,6 +242,9 @@ export function OverviewCustomerDetailView() {
               rows={products}
               isLoading={purchasedProductsQuery.isLoading}
               isError={purchasedProductsQuery.isError}
+              stoppedRows={stoppedProducts}
+              isStoppedLoading={stoppedProductsQuery.isLoading}
+              isStoppedError={stoppedProductsQuery.isError}
             />
           }
           motionPanel={

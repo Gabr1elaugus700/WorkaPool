@@ -10,6 +10,7 @@ import type {
   OverviewCustomerObservationUpdateInput,
 } from "../types/overviewCustomerObservation.types";
 import type { OverviewCustomerPurchasedProductsResponse } from "../types/overviewCustomerPurchasedProducts.types";
+import type { OverviewCustomerStoppedProductsResponse } from "../types/overviewCustomerStoppedProducts.types";
 import type { OverviewCustomerRecentCommercialMotionResponse } from "../types/overviewCustomerRecentCommercialMotion.types";
 import {
   buildOverviewCustomerObservationPath,
@@ -36,6 +37,13 @@ export const OverviewCustomerService = {
   ): Promise<OverviewCustomerPurchasedProductsResponse> => {
     return apiFetchJson<OverviewCustomerPurchasedProductsResponse>(
       `/api/overview/customers/${encodeURIComponent(String(customerCode))}/purchased-products`,
+    );
+  },
+  getStoppedProducts: async (
+    customerCode: number,
+  ): Promise<OverviewCustomerStoppedProductsResponse> => {
+    return apiFetchJson<OverviewCustomerStoppedProductsResponse>(
+      `/api/overview/customers/${encodeURIComponent(String(customerCode))}/stopped-products`,
     );
   },
   getRecentCommercialMotion: async (
