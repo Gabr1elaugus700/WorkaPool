@@ -42,7 +42,7 @@ export class SaveConciliacaoViagemUseCase {
   constructor(
     private readonly expedicoes: IIbcExpedicaoRepository,
     private readonly conciliacoes: IIbcConciliacaoRepository,
-    private readonly grupos?: GruposConfiguradosLookup,
+    private readonly grupos: GruposConfiguradosLookup,
   ) {
     this.consultar = new GetConciliacaoViagemUseCase(expedicoes, conciliacoes);
   }

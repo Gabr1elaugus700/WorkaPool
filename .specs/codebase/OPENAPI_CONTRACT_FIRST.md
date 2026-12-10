@@ -87,4 +87,4 @@ Reutilizar schemas de erro comuns (ex. em `docs/schemas/error.schemas.ts`) e ref
 ## 7. Rastreabilidade
 
 - Especificação de produto do padrão: [`.specs/features/swagger-contract-first/spec.md`](../features/swagger-contract-first/spec.md)
-- Regras gerais de backend (incl. Swagger e “não rodar build”): [`.cursor/skills/rules/backend-role.md`](../../.cursor/skills/rules/backend-role.md)
+- Regras gerais de backend (incl. Swagger e “não rodar build”): [`.cursor/rules/backend-role.md`](../../.cursor/rules/backend-role.md)

@@ -10,6 +10,10 @@ import {
   CargaPedidoIbcSnapshot,
 } from "../../../../../src/features/ibc/types/IbcExpedicao.types";
 
+const gruposVazios: GruposConfiguradosLookup = {
+  listGruposConfigurados: async () => [],
+};
+
 const buildCarga = (
   overrides: Partial<CargaExpedicaoRef> = {},
 ): CargaExpedicaoRef => ({
@@ -93,6 +97,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
 
     const detail = await new GetCargaExpedicaoDetailUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposVazios,
     ).execute({ codCar: 101 });
 
     assert.strictEqual(detail.codCar, 101);
@@ -125,6 +130,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
 
     const detail = await new GetCargaExpedicaoDetailUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposVazios,
     ).execute({ codCar: 101 });
 
     assert.strictEqual(detail.pedidos.length, 2);
@@ -152,6 +158,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
 
     const detail = await new GetCargaExpedicaoDetailUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposVazios,
     ).execute({ codCar: 101 });
 
     assert.strictEqual(detail.quantidadeEsperadaTotal, 1);
@@ -168,6 +175,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
       () =>
         new GetCargaExpedicaoDetailUseCase(
           repo as IIbcExpedicaoRepository,
+          gruposVazios,
         ).execute({ codCar: 404 }),
       assertAppError("IBC_CARGA_NOT_FOUND"),
     );
@@ -182,6 +190,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
       () =>
         new GetCargaExpedicaoDetailUseCase(
           repo as IIbcExpedicaoRepository,
+          gruposVazios,
         ).execute({ codCar: 101 }),
       assertAppError("IBC_CARGA_NAO_FECHADA"),
     );
@@ -196,6 +205,7 @@ describe("GetCargaExpedicaoDetailUseCase", () => {
       () =>
         new GetCargaExpedicaoDetailUseCase(
           repo as IIbcExpedicaoRepository,
+          gruposVazios,
         ).execute({ codCar: 101 }),
       assertAppError("IBC_CARGA_SEM_FOTO_EXPEDICAO"),
     );

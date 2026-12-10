@@ -5,7 +5,10 @@ import { createOverviewCustomerSyncRuntime } from "./features/overviewCustomer/s
 import { createGrpproSyncRuntime } from "./features/grppro/sync/createGrpproSyncRuntime";
 import { OverviewCustomerSyncScheduler } from "./schedulers/overviewCustomerSync/OverviewCustomerSyncScheduler";
 import { GrpproSyncScheduler } from "./schedulers/grpproSync/GrpproSyncScheduler";
+import { AvisoRepresentanteRepository } from "./features/ibc/repositories/AvisoRepresentanteRepository";
 import { AvisoRepresentanteConsumer } from "./features/ibc/realtime/AvisoRepresentanteConsumer";
+import { GerarAvisosRepresentanteUseCase } from "./features/ibc/useCases/GerarAvisosRepresentante.use-case";
+import { RabbitMqEventBroker } from "./features/events/rabbitMqEventBroker";
 import { IbcEventConsumer } from "./features/ibc/realtime/IbcEventConsumer";
 
 console.log("🧪 DATABASE_URL carregado:", process.env.DATABASE_URL);
@@ -41,7 +44,10 @@ app.listen(PORT, "0.0.0.0", () => {
         error instanceof Error ? error.message : error,
       );
     });
-    const avisoConsumer = new AvisoRepresentanteConsumer();
+    const avisoConsumer = new AvisoRepresentanteConsumer(
+      new RabbitMqEventBroker(),
+      new GerarAvisosRepresentanteUseCase(new AvisoRepresentanteRepository()),
+    );
     void avisoConsumer.start().catch((error: unknown) => {
       console.error(
         "Consumer de aviso ao representante indisponível:",

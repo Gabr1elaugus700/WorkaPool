@@ -1,10 +1,7 @@
 import { domainEvents } from "../../events/domainEvents";
 import type { EventBroker } from "../../events/eventBroker";
 import { RabbitMqEventBroker } from "../../events/rabbitMqEventBroker";
-import {
-  GerarAvisosRepresentanteUseCase,
-  type GerarAvisosRepresentanteInput,
-} from "../useCases/GerarAvisosRepresentante.use-case";
+import type { GerarAvisosRepresentanteInput } from "../useCases/GerarAvisosRepresentante.use-case";
 
 type GerarAvisos = {
   execute(input: GerarAvisosRepresentanteInput): Promise<unknown>;
@@ -16,12 +13,12 @@ export class AvisoRepresentanteConsumer {
   private readonly queue: string;
 
   constructor(
-    broker?: EventBroker,
-    gerarAvisos?: GerarAvisos,
+    broker: EventBroker | undefined,
+    gerarAvisos: GerarAvisos,
     queue = process.env.RABBITMQ_IBC_AVISO_QUEUE ?? "workapool.ibc.viagem-fechada",
   ) {
     this.broker = broker ?? new RabbitMqEventBroker();
-    this.gerarAvisos = gerarAvisos ?? new GerarAvisosRepresentanteUseCase();
+    this.gerarAvisos = gerarAvisos;
     this.queue = queue;
   }
 

@@ -14,6 +14,9 @@ import { AlocacaoIbcRecord, CargaExpedicaoRef, CargaPedidoIbcSnapshot, IbcParaCo
 import { IbcConciliacaoHttpSchemas } from "../../../../../src/features/ibc/http/schemas/IbcConciliacaoSchema";
 
 const NOW = new Date("2026-10-13T15:00:00.000Z");
+const gruposVazios: GruposConfiguradosLookup = {
+  listGruposConfigurados: async () => [],
+};
 const VENCE = "2027-01-11T15:00:00.000Z";
 
 const pedido = (over: Partial<CargaPedidoIbcSnapshot> = {}): CargaPedidoIbcSnapshot => ({
@@ -540,6 +543,7 @@ describe("FecharViagemIbcUseCase", () => {
       conciliacoes,
       { execute } as unknown as AbrirEntradaPatioUseCase,
       () => NOW,
+      gruposVazios,
     ).execute({ codCar: 202, actorRole: Role.ADMIN, actorId: "almox-1", confirmacoes: ["10"] });
     assert.equal(abriu, true);
     assert.equal(execute.mock.callCount(), 1);
@@ -578,6 +582,7 @@ describe("FecharViagemIbcUseCase", () => {
       conciliacoes,
       { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
       () => NOW,
+      gruposVazios,
     ).execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1" });
     assert.equal(fecharViagem.mock.callCount(), 1);
   });
@@ -656,6 +661,7 @@ describe("FecharViagemIbcUseCase", () => {
       conciliacoes,
       { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
       () => NOW,
+      gruposVazios,
     );
     await assert.rejects(
       () => useCase.execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1" }),
@@ -681,6 +687,7 @@ describe("FecharViagemIbcUseCase", () => {
         conciliacoes,
         { execute } as unknown as AbrirEntradaPatioUseCase,
         () => NOW,
+        gruposVazios,
       ).execute({ codCar: 202, actorRole: Role.ADMIN, actorId: "almox-1" }),
       hasCode("IBC_VIAGEM_JA_FECHADA"),
     );
@@ -696,6 +703,8 @@ describe("FecharViagemIbcUseCase", () => {
         {} as IIbcExpedicaoRepository,
         conciliacoes,
         { execute: async () => ({}) } as unknown as AbrirEntradaPatioUseCase,
+        () => NOW,
+        gruposVazios,
       ).execute({ codCar: 202, actorRole: Role.LOGISTICA, actorId: "x" }),
       hasCode("IBC_VIAGEM_FORBIDDEN"),
     );
@@ -733,7 +742,7 @@ describe("FecharViagemIbcUseCase", () => {
       conciliacoes,
       { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
       () => NOW,
-      undefined,
+      gruposVazios,
       saldos,
     ).execute({ codCar: 202, actorRole: Role.ALMOX, actorId: "almox-1" });
     assert.equal(gravar.mock.callCount(), 1);
@@ -756,7 +765,7 @@ describe("FecharViagemIbcUseCase", () => {
         conciliacoes,
         { execute: async () => ({ id: "entrada" }) } as unknown as AbrirEntradaPatioUseCase,
         () => NOW,
-        undefined,
+        gruposVazios,
         { listar: async () => [], gravar, aplicar: async () => undefined },
       ).execute({ codCar: 202, actorRole: Role.ADMIN, actorId: "almox-1" }),
       hasCode("IBC_VIAGEM_JA_FECHADA"),
@@ -804,7 +813,7 @@ describe("FecharViagemIbcUseCase compatibilidade", () => {
       conciliacoes,
       { execute } as unknown as AbrirEntradaPatioUseCase,
       () => NOW,
-      options.grupos ? gruposDe(options.grupos) : undefined,
+      gruposDe(options.grupos ?? []),
     );
     const run = () => useCase.execute({
       codCar: 202,

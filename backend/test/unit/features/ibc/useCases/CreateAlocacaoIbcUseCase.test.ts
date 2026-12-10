@@ -15,6 +15,9 @@ import {
 const ALOCADO_POR_ID = "almox-1";
 const CARGA_ID = "carga-1";
 const COD_CAR = 101;
+const gruposPadrao: GruposConfiguradosLookup = {
+  listGruposConfigurados: async () => [],
+};
 
 const buildCarga = (
   overrides: Partial<CargaExpedicaoRef> = {},
@@ -117,6 +120,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     const repo = buildHappyRepo();
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     const parsed = CreateAlocacaoIbcSchema.safeParse({
@@ -158,6 +162,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     const result = await useCase.execute({
@@ -182,6 +187,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -213,6 +219,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -241,7 +248,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
       ),
       createAlocacao,
     });
-    const useCase = new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository);
+    const useCase = new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository, gruposPadrao);
 
     await assert.rejects(
       () =>
@@ -269,7 +276,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
       ),
       createAlocacao,
     });
-    const useCase = new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository);
+    const useCase = new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository, gruposPadrao);
 
     await assert.rejects(
       () =>
@@ -307,6 +314,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -347,6 +355,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -400,7 +409,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
 
     await assert.rejects(
       () =>
-        new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository).execute(
+        new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository, gruposPadrao).execute(
           vincular(),
         ),
       (error: unknown) => {
@@ -436,6 +445,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -464,7 +474,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     const repo = buildHappyRepo({ ...overrides, createAlocacao });
     await assert.rejects(
       () =>
-        new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository).execute(
+        new CreateAlocacaoIbcUseCase(repo as IIbcExpedicaoRepository, gruposPadrao).execute(
           vincular(),
         ),
       (error: unknown) => {
@@ -509,6 +519,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
 
     const result = await new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     ).execute(vincular());
 
     assert.strictEqual(result.quantidadeEsperadaTotal, 1);
@@ -535,6 +546,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(
@@ -583,6 +595,7 @@ describe("CreateAlocacaoIbcUseCase", () => {
     });
     const useCase = new CreateAlocacaoIbcUseCase(
       repo as IIbcExpedicaoRepository,
+      gruposPadrao,
     );
 
     await assert.rejects(

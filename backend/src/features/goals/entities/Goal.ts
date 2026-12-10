@@ -1,6 +1,7 @@
 import { v4 as uuid } from "uuid";
 
 export interface GoalProps {
+  id?: string;
   product: string;
   productGoal: number;
   codRep: number;
@@ -27,6 +28,7 @@ export class Goal {
   public updatedAt: Date;
 
   constructor({
+    id,
     product,
     productGoal,
     codRep,
@@ -37,7 +39,7 @@ export class Goal {
     createdAt = new Date(),
     updatedAt = new Date(),
   }: GoalProps) {
-    this.id = uuid();
+    this.id = id ?? uuid();
     this.product = product.toUpperCase();
     this.productGoal = productGoal;
     this.codRep = codRep;

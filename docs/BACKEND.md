@@ -21,7 +21,7 @@ Feature-first, incremental migration. Each domain already under `features/` owns
 
 Read the domain [CONTEXT.md](../CONTEXT-MAP.md) before naming. `departamentos` has no `CONTEXT.md` yet.
 
-Placement: [.agents/skills/writing-typescript](../.agents/skills/writing-typescript/SKILL.md). HTTP contracts: [.specs/codebase/OPENAPI_CONTRACT_FIRST.md](../.specs/codebase/OPENAPI_CONTRACT_FIRST.md).
+HTTP contracts: [.specs/codebase/OPENAPI_CONTRACT_FIRST.md](../.specs/codebase/OPENAPI_CONTRACT_FIRST.md).
 
 Hard rules (do not contradict [AGENTS.md](../AGENTS.md)):
 

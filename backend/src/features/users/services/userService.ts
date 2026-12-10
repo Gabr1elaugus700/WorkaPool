@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { PrismaClient, Role } from "@prisma/client";
 import { AppError } from "../../../utils/AppError";
 import { userRepository } from "../repositories/userRepository";
+import { UpdateUserPersistInput } from "../types/User.types";
 
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || "dev_secret";
@@ -108,7 +109,7 @@ export const userService = {
     return user;
   },
 
-  update: async (id: string, data: any) => {
+  update: async (id: string, data: UpdateUserPersistInput) => {
     console.log("Updating user with data: Service", data);
     return await userRepository.update(id, data);
   },

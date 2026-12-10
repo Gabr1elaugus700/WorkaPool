@@ -25,22 +25,9 @@ export class GetRelatorioViagemUseCase {
   private readonly repository: IIbcExpedicaoRepository;
   private readonly descricoes: DescricoesGrupo;
 
-  constructor(repository?: IIbcExpedicaoRepository, descricoes?: DescricoesGrupo) {
-    this.repository = repository ?? this.createDefaultRepository();
-    this.descricoes = descricoes ?? this.createDefaultDescricoes();
-  }
-
-  private createDefaultRepository(): IIbcExpedicaoRepository {
-    // Lazy-load para evitar side effects de conexão SQL em testes unitários.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { IbcExpedicaoRepository } = require("../repositories/IbcExpedicaoRepository");
-    return new IbcExpedicaoRepository();
-  }
-
-  private createDefaultDescricoes(): DescricoesGrupo {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { ProdutoGrupoCatalogoRepository } = require("../repositories/ProdutoGrupoCatalogoRepository");
-    return new ProdutoGrupoCatalogoRepository();
+  constructor(repository: IIbcExpedicaoRepository, descricoes: DescricoesGrupo) {
+    this.repository = repository;
+    this.descricoes = descricoes;
   }
 
   private async produtoPorIdentificador(

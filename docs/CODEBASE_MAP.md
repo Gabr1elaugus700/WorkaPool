@@ -13,7 +13,7 @@ Onboarding for agents starts at [AGENTS.md](../AGENTS.md). This file is the mono
 
 Do **not** grow legacy trees (`backend/src/{routes,controllers,services,repositories}`, `frontend/src/{pages,components,services}` except `components/ui`). Maintain legacy only. The repo is mid-migration: feature modules coexist with older layers. That is not permission to add a new domain outside `features/`.
 
-Placement details: [.agents/skills/writing-typescript](../.agents/skills/writing-typescript/SKILL.md). Ubiquitous language: [CONTEXT-MAP.md](../CONTEXT-MAP.md) and each domain `CONTEXT.md`.
+Ubiquitous language: [CONTEXT-MAP.md](../CONTEXT-MAP.md) and each domain `CONTEXT.md`.
 
 ## Monorepo layout
 
@@ -88,4 +88,3 @@ Bounded contexts (product language) live on disk as backend feature folders. Fro
 - Cargo/orders HTTP contract used by the SPA: [FRONTEND_CARGO_PEDIDOS_API.md](./FRONTEND_CARGO_PEDIDOS_API.md)
 - Product and language: [PRODUCT.md](../PRODUCT.md), [CONTEXT-MAP.md](../CONTEXT-MAP.md)
 - Agent harness: [AGENTS.md](../AGENTS.md), [.cursor/rules/](../.cursor/rules/), [.specs/](../.specs/)
-- TypeScript placement: [.agents/skills/writing-typescript/SKILL.md](../.agents/skills/writing-typescript/SKILL.md)

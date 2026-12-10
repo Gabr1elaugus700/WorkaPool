@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { thrownMessage } from "../../../utils/thrownMessage";
 import { departmentService } from "../services/departmentService";
 
 export const departmentController = {
@@ -13,8 +14,8 @@ export const departmentController = {
 
       const department = await departmentService.create({ name, recebe_os });
       res.status(201).json(department);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -22,8 +23,8 @@ export const departmentController = {
     try {
       const departments = await departmentService.findAll();
       res.json(departments);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(500).json({ error: thrownMessage(err) });
     }
   },
 
@@ -32,8 +33,8 @@ export const departmentController = {
       const id = String(req.params.id);
       const department = await departmentService.findById(id);
       res.json(department);
-    } catch (err: any) {
-      res.status(404).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(404).json({ error: thrownMessage(err) });
     }
   },
 
@@ -42,8 +43,8 @@ export const departmentController = {
       const id = String(req.params.id);
       const updatedDepartment = await departmentService.update(id, req.body);
       res.json(updatedDepartment);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -52,8 +53,8 @@ export const departmentController = {
       const id = String(req.params.id);
       await departmentService.delete(id);
       res.status(204).send();
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -68,8 +69,8 @@ export const departmentController = {
 
       const vinculo = await departmentService.addUser(userId, departamentoId, funcao);
       res.status(201).json(vinculo);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -83,8 +84,8 @@ export const departmentController = {
 
       await departmentService.removeUser(userId, departamentoId);
       res.status(204).send();
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -94,8 +95,8 @@ export const departmentController = {
 
       const usuarios = await departmentService.getUsers(departamentoId);
       res.json(usuarios);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -113,8 +114,8 @@ export const departmentController = {
 
       const updated = await departmentService.updateUserFunction(userId, departamentoId, funcao);
       res.json(updated);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -124,8 +125,8 @@ export const departmentController = {
 
       const gerentes = await departmentService.getManagers(departamentoId);
       res.json(gerentes);
-    } catch (err: any) {
-      res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(400).json({ error: thrownMessage(err) });
     }
   },
 
@@ -134,8 +135,8 @@ export const departmentController = {
     try {
       const departments = await departmentService.findByRecebeOS(true);
       res.json(departments);
-    } catch (err: any) {
-      res.status(500).json({ error: err.message });
+    } catch (err: unknown) {
+      res.status(500).json({ error: thrownMessage(err) });
     }
   }
 };
