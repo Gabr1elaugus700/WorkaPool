@@ -176,6 +176,7 @@ export function OverviewCustomerDetailView() {
             detail.commercialSummary.marginPercentWeightedByRevenue
           }
           topMix={detail.topMix}
+          tendencia={detail.tendencia}
           onViewProducts={() =>
             setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
           }

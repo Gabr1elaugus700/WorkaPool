@@ -1,8 +1,14 @@
 import { ArrowRight } from "lucide-react";
 import { OverviewCustomerSectionCard } from "../OverviewCustomerSectionCard";
 import { SignalGadget } from "../signals";
-import type { OverviewCustomerTopMixEntry } from "../../types/overviewCustomerDetail.types";
+import type { SignalTone } from "../signals";
+import type {
+  OverviewCustomerTendencia,
+  OverviewCustomerTendenciaLabel,
+  OverviewCustomerTopMixEntry,
+} from "../../types/overviewCustomerDetail.types";
 import { resolveOverviewCustomerRecenciaSignal } from "../../utils/overviewCustomerRecencia.utils";
+import { OverviewCustomerTendenciaSparkline } from "./OverviewCustomerTendenciaSparkline";
 import {
   formatDaysSinceLastPurchase,
   formatPurchaseFrequencyDays,
@@ -21,8 +27,40 @@ export type OverviewCustomerSellerSummaryProps = {
   recencia: OverviewCustomerSellerSummaryRecencia;
   marginPercentWeightedByRevenue: number | null;
   topMix: OverviewCustomerTopMixEntry[];
+  tendencia: OverviewCustomerTendencia;
   onViewProducts?: () => void;
 };
+
+const TENDENCIA_TONE: Record<OverviewCustomerTendenciaLabel, SignalTone> = {
+  subindo: "success",
+  caindo: "danger",
+  // "estável" is the resting state — neutral, never a new hue.
+  estavel: "neutral",
+};
+
+function formatTendenciaValue(tendencia: OverviewCustomerTendencia): string {
+  if (tendencia.label === "estavel" || tendencia.pct == null) {
+    return "Estável";
+  }
+  const signed = tendencia.pct > 0 ? `+${formatOverviewPercent(tendencia.pct)}` : formatOverviewPercent(tendencia.pct);
+  return signed;
+}
+
+function TendenciaGadget({ tendencia }: { tendencia: OverviewCustomerTendencia }) {
+  const tone = TENDENCIA_TONE[tendencia.label];
+
+  return (
+    <div className="space-y-2">
+      <SignalGadget
+        label="Tendência 12m"
+        tone={tone}
+        value={formatTendenciaValue(tendencia)}
+        hint="vs. 12 meses anteriores"
+      />
+      <OverviewCustomerTendenciaSparkline series={tendencia.series12m} tone={tone} />
+    </div>
+  );
+}
 
 function recenciaHint(purchaseFrequencyDays: number | null): string {
   if (purchaseFrequencyDays == null || purchaseFrequencyDays <= 0) {
@@ -86,6 +124,7 @@ export function OverviewCustomerSellerSummary({
   recencia,
   marginPercentWeightedByRevenue,
   topMix,
+  tendencia,
   onViewProducts,
 }: OverviewCustomerSellerSummaryProps) {
   const recenciaSignal = resolveOverviewCustomerRecenciaSignal(
@@ -110,6 +149,7 @@ export function OverviewCustomerSellerSummary({
           label="Margem ponderada"
           value={formatOverviewPercent(marginPercentWeightedByRevenue)}
         />
+        <TendenciaGadget tendencia={tendencia} />
         <TopMixList topMix={topMix} onViewProducts={onViewProducts} />
       </div>
     </OverviewCustomerSectionCard>

@@ -126,3 +126,25 @@ export type OverviewCustomerRecentCommercialMotion = {
 export type OverviewCustomerRecentCommercialMotionSnapshot = {
   customers: Record<string, OverviewCustomerRecentCommercialMotion>;
 };
+
+/**
+ * Tendência 12m (WOR-93): faturamento dos últimos 12 meses vs. os 12 meses
+ * anteriores, classificado por banda morta de ±10%.
+ *   subindo  → +Δ acima de +10%   (tone success)
+ *   estavel  → dentro de ±10% OU sem base comparável nos 12m anteriores
+ *   caindo   → −Δ abaixo de −10%   (tone danger)
+ * `pct` é o %Δ (null quando não há faturamento nos 12m anteriores).
+ * `series12m` é o faturamento mensal da janela recente (antigo → recente),
+ * usado para o sparkline.
+ */
+export type OverviewCustomerTendenciaLabel = "subindo" | "estavel" | "caindo";
+
+export type OverviewCustomerTendencia = {
+  pct: number | null;
+  label: OverviewCustomerTendenciaLabel;
+  series12m: number[];
+};
+
+export type OverviewCustomerTendenciaSnapshot = {
+  customers: Record<string, OverviewCustomerTendencia>;
+};

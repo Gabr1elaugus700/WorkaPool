@@ -33,6 +33,14 @@ export type OverviewCustomerTopMixEntry = {
   revenueShare: number;
 };
 
+export type OverviewCustomerTendenciaLabel = "subindo" | "estavel" | "caindo";
+
+export type OverviewCustomerTendencia = {
+  pct: number | null;
+  label: OverviewCustomerTendenciaLabel;
+  series12m: number[];
+};
+
 export type OverviewCustomerDetailResponse = {
   customer: OverviewCustomerIdentity;
   commercialSummary: {
@@ -54,6 +62,7 @@ export type OverviewCustomerDetailResponse = {
   };
   orderCounts?: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  tendencia: OverviewCustomerTendencia;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;

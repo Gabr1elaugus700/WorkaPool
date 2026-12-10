@@ -12,6 +12,11 @@ const baseProps = {
     { productCode: "P2", productName: "Produto Dois", revenueShare: 25 },
     { productCode: "P3", productName: "Produto Tres", revenueShare: 15 },
   ],
+  tendencia: {
+    pct: 20,
+    label: "subindo" as const,
+    series12m: [0, 0, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550],
+  },
 };
 
 describe("OverviewCustomerSellerSummary", () => {
@@ -86,5 +91,46 @@ describe("OverviewCustomerSellerSummary", () => {
 
     assert.match(markup, /Resumo pro vendedor/);
     assert.match(markup, /Sem compras registradas/);
+  });
+
+  it("renders the tendência signal with its sparkline when subindo", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerSellerSummary, baseProps),
+    );
+
+    assert.match(markup, /Tend/); // "Tendência"
+    assert.match(markup, /\+20,00%/);
+    // success tone -> primary accent on the value
+    assert.match(markup, /text-primary/);
+    // minimal recharts sparkline surface
+    assert.match(markup, /recharts-surface/);
+  });
+
+  it("colors a caindo tendência as danger", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerSellerSummary, {
+        ...baseProps,
+        recencia: { daysSinceLastPurchase: 5, purchaseFrequencyDays: 30 },
+        tendencia: {
+          pct: -25,
+          label: "caindo" as const,
+          series12m: [500, 450, 400, 350, 300, 250, 200, 150, 100, 50, 25, 10],
+        },
+      }),
+    );
+
+    assert.match(markup, /-25,00%/);
+    assert.match(markup, /text-destructive/);
+  });
+
+  it("renders a neutral estável tendência without a numeric delta", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerSellerSummary, {
+        ...baseProps,
+        tendencia: { pct: null, label: "estavel" as const, series12m: [] },
+      }),
+    );
+
+    assert.match(markup, /Est[aá]vel/);
   });
 });
