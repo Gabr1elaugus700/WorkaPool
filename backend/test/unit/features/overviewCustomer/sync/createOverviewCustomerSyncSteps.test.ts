@@ -153,9 +153,26 @@ describe("createOverviewCustomerSyncSteps", () => {
           customers: [{ customerCode: 123, primaryCodRep: 10, revenue12m: 1000 }],
         }),
       },
+      {
+        fetchSeed: async () => ({
+          rows: [
+            {
+              customerCode: 123,
+              month: "2026-08",
+              revenue: 1000,
+              volume: 10,
+              orderCount: 2,
+              marginPercent: 15,
+            },
+          ],
+        }),
+      },
+      {
+        fetchSeed: async () => summarySeed,
+      },
     );
 
-    assert.strictEqual(steps.length, 9);
+    assert.strictEqual(steps.length, 10);
     assert.strictEqual(steps[0].name, "dados-gerais-cliente");
     assert.strictEqual(steps[1].name, "resumo-comercial");
     assert.strictEqual(steps[4].name, "ganhos-por-grupo");
@@ -163,6 +180,7 @@ describe("createOverviewCustomerSyncSteps", () => {
     assert.strictEqual(steps[6].name, "tendencia-12m");
     assert.strictEqual(steps[7].name, "produtos-parados");
     assert.strictEqual(steps[8].name, "relevancia-carteira");
+    assert.strictEqual(steps[9].name, "status-cliente");
 
     const firstResult = await steps[0].execute();
     assert.ok(typeof firstResult === "object" && firstResult !== null);
@@ -264,6 +282,21 @@ describe("createOverviewCustomerSyncSteps", () => {
       classe: "A",
       percentualCarteira: 100,
     });
+
+    const statusResult = await steps[9].execute();
+    assert.ok(typeof statusResult === "object" && statusResult !== null);
+    const statusRecord = statusResult as {
+      customers: Record<string, { estado: string; tone: string; label: string }>;
+      metadata: { customerCount: number };
+    };
+    assert.strictEqual(statusRecord.metadata.customerCount, 1);
+    // Single month of revenue (no prior window) -> estável trend; single order
+    // -> no computable ciclo -> neutral default "Estável".
+    assert.deepStrictEqual(statusRecord.customers["123"], {
+      estado: "estavel",
+      tone: "neutral",
+      label: "Estável",
+    });
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {
@@ -296,6 +329,8 @@ describe("createOverviewCustomerSyncSteps", () => {
       { fetchSeed: async () => ({ rows: [] }) },
       { fetchSeed: async () => ({ lines: [] }) },
       { fetchSeed: async () => ({ customers: [] }) },
+      { fetchSeed: async () => ({ rows: [] }) },
+      { fetchSeed: async () => ({ lines: [] }) },
     );
 
     const monthlyResult = await steps[2].execute();

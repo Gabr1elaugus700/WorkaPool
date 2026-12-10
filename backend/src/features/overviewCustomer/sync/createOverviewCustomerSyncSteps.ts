@@ -16,6 +16,7 @@ import { materializeOverviewCustomerTendencia } from "./materializeOverviewCusto
 import { materializeOverviewCustomerStoppedProducts } from "./materializeOverviewCustomerStoppedProducts";
 import { materializeOverviewCustomerRelevancia } from "./materializeOverviewCustomerRelevancia";
 import { OverviewCustomerRelevanciaSeniorQuery } from "./OverviewCustomerRelevanciaSeniorQuery";
+import { materializeOverviewCustomerStatus } from "./materializeOverviewCustomerStatus";
 
 const STEP_NAMES = [
   "dados-gerais-cliente",
@@ -27,6 +28,7 @@ const STEP_NAMES = [
   "tendencia-12m",
   "produtos-parados",
   "relevancia-carteira",
+  "status-cliente",
 ] as const;
 
 export type ProdutoGrupoMapReader = {
@@ -61,6 +63,15 @@ export function createOverviewCustomerSyncSteps(
     new OverviewCustomerPurchasedProductsSeniorQuery(),
   relevanciaQuery: Pick<OverviewCustomerRelevanciaSeniorQuery, "fetchSeed"> =
     new OverviewCustomerRelevanciaSeniorQuery(),
+  // status-cliente reuses the tendência (monthly-revenue) and recência
+  // (commercial-summary) materializers; steps are independent, so it fetches
+  // its own seeds through its own query doubles.
+  statusMonthlyQuery: Pick<OverviewCustomerMonthlyEvolutionSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerMonthlyEvolutionSeniorQuery(),
+  statusSummaryQuery: Pick<
+    OverviewCustomerCommercialSummarySeniorQuery,
+    "fetchSeed"
+  > = new OverviewCustomerCommercialSummarySeniorQuery(),
 ): SeniorStepExecutor[] {
   const identityStep: SeniorStepExecutor = {
     name: STEP_NAMES[0],
@@ -212,6 +223,27 @@ export function createOverviewCustomerSyncSteps(
     },
   };
 
+  const statusStep: SeniorStepExecutor = {
+    name: STEP_NAMES[9],
+    execute: async () => {
+      const [monthlySeed, summarySeed] = await Promise.all([
+        statusMonthlyQuery.fetchSeed(),
+        statusSummaryQuery.fetchSeed(),
+      ]);
+      const tendencia = materializeOverviewCustomerTendencia(monthlySeed);
+      const commercialSummary = materializeOverviewCustomerCommercialSummary(summarySeed);
+      const snapshot = materializeOverviewCustomerStatus({ tendencia, commercialSummary });
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
   return [
     identityStep,
     summaryStep,
@@ -222,5 +254,6 @@ export function createOverviewCustomerSyncSteps(
     tendencia12mStep,
     stoppedProductsStep,
     relevanciaStep,
+    statusStep,
   ];
 }

@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { OverviewCustomerSectionCard } from "../OverviewCustomerSectionCard";
-import { SignalGadget } from "../signals";
+import { SignalGadget, StatusBadge } from "../signals";
 import type { SignalTone } from "../signals";
 import type {
   OverviewCustomerTendencia,
@@ -8,6 +8,7 @@ import type {
   OverviewCustomerStoppedProductsSummary,
   OverviewCustomerRelevancia,
   OverviewCustomerRelevanciaClasse,
+  OverviewCustomerStatus,
   OverviewCustomerTopMixEntry,
 } from "../../types/overviewCustomerDetail.types";
 import { resolveOverviewCustomerRecenciaSignal } from "../../utils/overviewCustomerRecencia.utils";
@@ -29,6 +30,7 @@ export type OverviewCustomerSellerSummaryRecencia = {
 };
 
 export type OverviewCustomerSellerSummaryProps = {
+  status: OverviewCustomerStatus;
   recencia: OverviewCustomerSellerSummaryRecencia;
   marginPercentWeightedByRevenue: number | null;
   relevancia: OverviewCustomerRelevancia;
@@ -196,6 +198,7 @@ function StoppedProductsTeaser({
  * Renders only from the detail payload (first paint, no lazy fetches).
  */
 export function OverviewCustomerSellerSummary({
+  status,
   recencia,
   marginPercentWeightedByRevenue,
   relevancia,
@@ -218,7 +221,13 @@ export function OverviewCustomerSellerSummary({
       title="Resumo pro vendedor"
       description="posição da última sincronização"
     >
-      {/* Status do cliente (veredito 4 estados): slot renderizado por WOR-96 via <StatusBadge>. */}
+      {/* Status do cliente (veredito 4 estados) — badge semântico no topo do Resumo, nunca um número. */}
+      <div className="mb-5 flex items-center gap-2">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          Status do cliente
+        </span>
+        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+      </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <SignalGadget
           label="Recência"

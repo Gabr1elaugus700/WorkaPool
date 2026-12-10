@@ -178,3 +178,27 @@ export type OverviewCustomerRelevancia = {
 export type OverviewCustomerRelevanciaSnapshot = {
   customers: Record<string, OverviewCustomerRelevancia>;
 };
+
+/**
+ * Status do cliente (WOR-96): veredito em 4 estados derivado de tendência +
+ * recência no sync, renderizado como badge semântico — nunca um número.
+ *   ativo   → Ativo/saudável (tone success)
+ *   estavel → Estável        (tone neutral — estado de repouso, sem cor nova)
+ *   atencao → Em atenção     (tone warning)
+ *   risco   → Em risco       (tone danger — pior estado, não cliente perdido)
+ * `tone` acompanha o `estado` (escala Semantic Status Rule do DESIGN.md) e
+ * `label` é o texto pt-BR exibido no badge.
+ */
+export type OverviewCustomerStatusEstado = "ativo" | "estavel" | "atencao" | "risco";
+
+export type OverviewCustomerStatusTone = "success" | "neutral" | "warning" | "danger";
+
+export type OverviewCustomerStatus = {
+  estado: OverviewCustomerStatusEstado;
+  tone: OverviewCustomerStatusTone;
+  label: string;
+};
+
+export type OverviewCustomerStatusSnapshot = {
+  customers: Record<string, OverviewCustomerStatus>;
+};
