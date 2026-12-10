@@ -1,3 +1,5 @@
+import type { OverviewCustomerStoppedProduct } from "./overviewCustomerStoppedProducts.types";
+
 export type BranchIndicator = "MGA" | "CTB" | "BOTH";
 
 export type OverviewCustomerIdentity = {
@@ -33,6 +35,11 @@ export type OverviewCustomerTopMixEntry = {
   revenueShare: number;
 };
 
+export type OverviewCustomerStoppedProductsSummary = {
+  count: number;
+  top3: OverviewCustomerStoppedProduct[];
+};
+
 export type OverviewCustomerDetailResponse = {
   customer: OverviewCustomerIdentity;
   commercialSummary: {
@@ -54,6 +61,7 @@ export type OverviewCustomerDetailResponse = {
   };
   orderCounts?: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  stoppedProductsSummary: OverviewCustomerStoppedProductsSummary;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
