@@ -56,13 +56,14 @@ describe("OverviewCustomerSellerSummary", () => {
     assert.match(markup, /posição da última sincronização/);
   });
 
-  it("renders the status do cliente verdict as a semantic badge (no number)", () => {
+  it("renders the status do cliente verdict as a semantic pill (no number)", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerSellerSummary, baseProps),
     );
 
-    assert.match(markup, /Status do cliente/);
     assert.match(markup, /Ativo\/saudável/);
+    assert.match(markup, /sem nota numérica/);
+    assert.doesNotMatch(markup, /\bnota\s*\d/);
   });
 
   it("colors the status badge danger for an 'Em risco' verdict", () => {
@@ -134,7 +135,7 @@ describe("OverviewCustomerSellerSummary", () => {
       React.createElement(OverviewCustomerSellerSummary, baseProps),
     );
 
-    assert.match(markup, /Deixou de comprar/);
+    assert.match(markup, /Produtos parados/);
     assert.match(markup, /2 parados/);
     assert.match(markup, /text-warning/);
     assert.match(markup, /O que ele parou de comprar/);

@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { OverviewCustomerSectionCard } from "../OverviewCustomerSectionCard";
-import { SignalGadget, StatusBadge } from "../signals";
+import { SignalGadget } from "../signals";
 import type { SignalTone } from "../signals";
 import type {
   OverviewCustomerTendencia,
@@ -60,17 +61,26 @@ function TendenciaGadget({ tendencia }: { tendencia: OverviewCustomerTendencia }
   const tone = TENDENCIA_TONE[tendencia.label];
 
   return (
-    <div className="space-y-2">
-      <SignalGadget
-        label="Tendência 12m"
-        tone={tone}
-        value={formatTendenciaValue(tendencia)}
-        hint="vs. 12 meses anteriores"
-      />
-      <OverviewCustomerTendenciaSparkline series={tendencia.series12m} tone={tone} />
-    </div>
+    <SignalGadget
+      card
+      label="Tendência 12m"
+      tone={tone}
+      value={formatTendenciaValue(tendencia)}
+      hint="vs. 12 meses anteriores"
+      footer={
+        <OverviewCustomerTendenciaSparkline series={tendencia.series12m} tone={tone} />
+      }
+    />
   );
 }
+
+// Status verdict pill (4 states) — a soft tone-tinted chip, never a number.
+const STATUS_PILL_CLASS: Record<SignalTone, string> = {
+  success: "bg-primary/10 text-primary",
+  warning: "bg-warning/15 text-warning",
+  danger: "bg-destructive/10 text-destructive",
+  neutral: "bg-muted text-muted-foreground",
+};
 
 function recenciaHint(purchaseFrequencyDays: number | null): string {
   if (purchaseFrequencyDays == null || purchaseFrequencyDays <= 0) {
@@ -221,37 +231,52 @@ export function OverviewCustomerSellerSummary({
       title="Resumo pro vendedor"
       description="posição da última sincronização"
     >
-      {/* Status do cliente (veredito 4 estados) — badge semântico no topo do Resumo, nunca um número. */}
-      <div className="mb-5 flex items-center gap-2">
-        <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          Status do cliente
+      {/* Status do cliente (veredito 4 estados) — pill semântico no topo, nunca um número. */}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <span
+          className={cn(
+            "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[15px] font-bold",
+            STATUS_PILL_CLASS[status.tone],
+          )}
+        >
+          <span className="h-2.5 w-2.5 rounded-full bg-current" aria-hidden="true" />
+          {status.label}
         </span>
-        <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
+        <span className="text-xs text-muted-foreground">
+          Definido por tendência + recência — sem nota numérica.
+        </span>
       </div>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <SignalGadget
+          card
           label="Recência"
           tone={recenciaSignal.tone}
           value={formatDaysSinceLastPurchase(recencia.daysSinceLastPurchase)}
           hint={recenciaHint(recencia.purchaseFrequencyDays)}
         />
-        <SignalGadget
-          label="Margem ponderada"
-          value={formatOverviewPercent(marginPercentWeightedByRevenue)}
-        />
         <TendenciaGadget tendencia={tendencia} />
         <SignalGadget
-          label="Deixou de comprar"
+          card
+          label="Produtos parados"
           tone={stoppedSignal.tone}
           value={`${formatOverviewNumber(stoppedProducts.count)} parados`}
           hint="SKUs parados além do próprio ciclo"
         />
         <SignalGadget
+          card
           label="Relevância na carteira"
           tone={relevanciaTone(relevancia.classe)}
           value={relevanciaValue(relevancia)}
           hint="Posição na carteira do representante"
         />
+        <SignalGadget
+          card
+          label="Margem ponderada"
+          value={formatOverviewPercent(marginPercentWeightedByRevenue)}
+          hint="Ponderada pelo faturamento"
+        />
+      </div>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
         <TopMixList topMix={topMix} onViewProducts={onViewProducts} />
         <StoppedProductsTeaser
           stoppedProducts={stoppedProducts}

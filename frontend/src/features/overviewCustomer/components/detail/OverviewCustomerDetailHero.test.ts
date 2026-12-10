@@ -44,13 +44,13 @@ describe("OverviewCustomerDetailHero", () => {
     );
 
     assert.match(markup, /QUIBRAS QUIMICA BRASILEIRA/);
-    assert.match(markup, /Cód: #4821/);
+    assert.match(markup, /Cód #4821/);
     assert.match(markup, /Curitiba\/PR/);
     assert.match(markup, /CTB/);
     assert.match(markup, /12\.345\.678\/0001-90/);
     assert.match(markup, /QQ/);
-    assert.match(markup, /Faturamento · últimos 30 dias/);
-    assert.match(markup, /Últimos 12 meses/);
+    assert.match(markup, /Faturamento · 30 dias/);
+    assert.match(markup, /Faturamento · 12 meses/);
     assert.match(markup, /R\$\s*3\.636\.032,83/);
     assert.match(markup, /R\$\s*2\.890\.110,00/);
     assert.match(markup, /md:flex-row/);
@@ -65,7 +65,7 @@ describe("OverviewCustomerDetailHero", () => {
     assert.doesNotMatch(markup, /Últimos 60 dias/);
 
     const identityIdx = markup.indexOf("QUIBRAS QUIMICA BRASILEIRA");
-    const billingIdx = markup.indexOf("Faturamento · últimos 30 dias");
+    const billingIdx = markup.indexOf("Faturamento · 30 dias");
     const footerIdx = markup.indexOf("Vendedor responsável");
     assert.ok(identityIdx >= 0);
     assert.ok(billingIdx > identityIdx);
@@ -84,7 +84,7 @@ describe("OverviewCustomerDetailHero", () => {
 
     const tradeNameIdx = markup.indexOf("QUIBRAS QUIMICA BRASILEIRA");
     const buttonIdx = markup.indexOf('aria-label="Histórico de observações"');
-    const branchIdx = markup.indexOf("Filial:");
+    const branchIdx = markup.indexOf("Filial CTB");
     assert.ok(tradeNameIdx >= 0);
     assert.ok(buttonIdx > tradeNameIdx);
     assert.ok(branchIdx > buttonIdx);

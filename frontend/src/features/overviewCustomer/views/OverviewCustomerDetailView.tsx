@@ -208,6 +208,7 @@ export function OverviewCustomerDetailView() {
               products={products}
               isProductsLoading={purchasedProductsQuery.isLoading}
               isProductsError={purchasedProductsQuery.isError}
+              stoppedProductsSummary={detail.stoppedProductsSummary}
               invoicedOrders={recentInvoicedOrders}
               invoicedCountLast12Months={
                 recentCommercialMotionQuery.data?.invoicedCountLast12Months ??
