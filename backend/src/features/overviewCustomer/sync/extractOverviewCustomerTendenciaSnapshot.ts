@@ -14,7 +14,7 @@ const TENDENCIA_LABELS: readonly OverviewCustomerTendenciaLabel[] = [
 
 /**
  * Tolerant reader for the tendência snapshot slice. Accepts a bare
- * `{ customers }` payload, the legacy step key, and the explicit step key, and
+ * `{ customers }` payload, the step key, and the explicit step key, and
  * returns `null` when no valid slice is present so the use-case can degrade to
  * a neutral default rather than throwing (mirrors the purchased-products
  * extractor).
@@ -31,9 +31,9 @@ export function extractOverviewCustomerTendenciaSnapshot(
     return direct;
   }
 
-  const legacyStep = payload["tendencia-12m"];
-  if (isRecord(legacyStep)) {
-    const parsed = parseSnapshot(legacyStep);
+  const stepKey = payload["tendencia-12m"];
+  if (isRecord(stepKey)) {
+    const parsed = parseSnapshot(stepKey);
     if (parsed) {
       return parsed;
     }

@@ -13,9 +13,13 @@ import type {
  * (`materializeOverviewCustomerTendencia` and
  * `materializeOverviewCustomerCommercialSummary`): the status step runs those
  * two materializers on seeds it fetches itself and feeds their snapshots here.
- * Deriving from their outputs — rather than re-deriving tendência/recência —
- * guarantees the badge always agrees with the tendência and recência the UI
- * shows (no drift; see MAP RISK #2: sync steps are independent).
+ * The `status-cliente` step fetches its OWN monthly-revenue and
+ * commercial-summary seeds (independent Senior queries) and runs those
+ * materializers again — it does NOT read the already-materialized
+ * tendência/recência snapshots. So agreement with the tendência and recência
+ * the UI shows holds only WITHIN a single sync run, because both derivations
+ * start from the same Senior source data in that run — not from any cross-step
+ * read (see MAP RISK #2: sync steps are independent).
  */
 export type OverviewCustomerStatusSeed = {
   tendencia: OverviewCustomerTendenciaSnapshot;

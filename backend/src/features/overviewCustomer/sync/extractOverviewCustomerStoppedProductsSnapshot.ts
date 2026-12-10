@@ -17,9 +17,9 @@ export function extractOverviewCustomerStoppedProductsSnapshot(
     return direct;
   }
 
-  const legacyStep = payload["produtos-parados"];
-  if (isRecord(legacyStep)) {
-    const parsed = parseSnapshot(legacyStep);
+  const stepKey = payload["produtos-parados"];
+  if (isRecord(stepKey)) {
+    const parsed = parseSnapshot(stepKey);
     if (parsed) {
       return parsed;
     }
