@@ -16,7 +16,6 @@ export default tseslint.config(
   },
   {
     files: ["src/features/**/*.ts"],
-    ignores: ["src/features/**/scripts/**"],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
@@ -28,8 +27,14 @@ export default tseslint.config(
       "@typescript-eslint": tseslint.plugin,
     },
     rules: {
-      "no-restricted-syntax": ["error", requireCall],
       "@typescript-eslint/no-explicit-any": "error",
+    },
+  },
+  {
+    files: ["src/features/**/*.ts"],
+    ignores: ["src/features/**/scripts/**"],
+    rules: {
+      "no-restricted-syntax": ["error", requireCall],
     },
   },
   {
