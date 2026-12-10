@@ -2,10 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { MapPin, MessageSquare } from "lucide-react";
 import React from "react";
 import { cn } from "@/lib/utils";
-import type {
-  OverviewCustomerIdentity,
-  OverviewCustomerOrderCounts,
-} from "../../types/overviewCustomerDetail.types";
+import type { OverviewCustomerIdentity } from "../../types/overviewCustomerDetail.types";
 import {
   deriveOverviewCustomerInitials,
   formatOverviewBranchIndicator,
@@ -19,7 +16,6 @@ import {
   formatOverviewCurrency,
   formatOverviewNumber,
 } from "../../utils/overviewCustomerFormatters";
-import { OverviewCustomerHealthScoreMock } from "./OverviewCustomerHealthScoreMock";
 
 export type OverviewCustomerDetailHeroCommercialSignals = {
   purchaseFrequencyDays: number | null;
@@ -37,7 +33,6 @@ type OverviewCustomerDetailHeroProps = {
   customer: OverviewCustomerIdentity;
   commercialSignals: OverviewCustomerDetailHeroCommercialSignals;
   billing: OverviewCustomerDetailHeroBilling;
-  orderCounts?: OverviewCustomerOrderCounts | null;
   onOpenObservations?: () => void;
 };
 
@@ -95,7 +90,6 @@ export function OverviewCustomerDetailHero({
   customer,
   commercialSignals,
   billing,
-  orderCounts,
   onOpenObservations,
 }: OverviewCustomerDetailHeroProps) {
   const initials = deriveOverviewCustomerInitials(customer.tradeName);
@@ -183,11 +177,6 @@ export function OverviewCustomerDetailHero({
         </div>
         <BillingColumn billing={billing} />
       </div>
-      <OverviewCustomerHealthScoreMock
-        daysSinceLastPurchase={commercialSignals.daysSinceLastPurchase}
-        purchaseFrequencyDays={commercialSignals.purchaseFrequencyDays}
-        orderCounts={orderCounts}
-      />
       <div className="grid grid-cols-1 border-t border-border/80 bg-card text-card-foreground sm:grid-cols-2 lg:grid-cols-5">
         <FooterItem
           label="Vendedor responsável"

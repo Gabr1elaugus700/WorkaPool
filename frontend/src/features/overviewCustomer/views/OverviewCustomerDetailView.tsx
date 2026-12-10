@@ -16,6 +16,7 @@ import { OverviewCustomerMonthlyEvolutionSection } from "../components/OverviewC
 import { OverviewCustomerDetailFirstPaintSkeleton } from "../components/detail/OverviewCustomerDetailFirstPaintSkeleton";
 import { OverviewCustomerDetailMotionPanel } from "../components/detail/OverviewCustomerDetailMotionPanel";
 import { OverviewCustomerDetailProductsPanel } from "../components/detail/OverviewCustomerDetailProductsPanel";
+import { OverviewCustomerSellerSummary } from "../components/detail/OverviewCustomerSellerSummary";
 import { OverviewCustomerSectionCard } from "../components/OverviewCustomerSectionCard";
 import { OverviewCustomerStateMessage } from "../components/OverviewCustomerStateMessage";
 import { useOverviewCustomerDetail } from "../hooks/useOverviewCustomerDetail";
@@ -154,7 +155,6 @@ export function OverviewCustomerDetailView() {
         />
         <OverviewCustomerDetailHero
           customer={detail.customer}
-          orderCounts={detail.orderCounts}
           onOpenObservations={() => setObservationsOpen(true)}
           commercialSignals={{
             purchaseFrequencyDays: detail.commercialSummary.purchaseFrequencyDays,
@@ -166,6 +166,19 @@ export function OverviewCustomerDetailView() {
             revenueLast12Months: detail.commercialSummary.revenueLast12Months,
             volumeLast12Months: detail.commercialSummary.volumeLast12Months,
           }}
+        />
+        <OverviewCustomerSellerSummary
+          recencia={{
+            daysSinceLastPurchase: detail.commercialSummary.daysSinceLastPurchase,
+            purchaseFrequencyDays: detail.commercialSummary.purchaseFrequencyDays,
+          }}
+          marginPercentWeightedByRevenue={
+            detail.commercialSummary.marginPercentWeightedByRevenue
+          }
+          topMix={detail.topMix}
+          onViewProducts={() =>
+            setActiveTab(OVERVIEW_CUSTOMER_DETAIL_TABS.products.id)
+          }
         />
         <OverviewCustomerDetailTabs
           activeTab={activeTab}

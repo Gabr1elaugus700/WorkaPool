@@ -414,6 +414,142 @@ describe("Overview customer detail HTTP", () => {
     });
   });
 
+  it("includes top 3 mix products by revenue share on first paint", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-topmix-1",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: {
+              "123": {
+                customerCode: 123,
+                tradeName: "Cliente A",
+                document: "00.000.000/0001-00",
+                city: "Maringa",
+                state: "PR",
+                segment: "Construcao",
+                registrationDate: "2024-01-15",
+                primaryCodRep: 10,
+                firstInvoicedPurchaseAt: "2024-02-01",
+                lastInvoicedPurchaseAt: "2026-08-01",
+                branchIndicator: "MGA",
+              },
+            },
+          },
+          "produtos-comprados": {
+            customers: {
+              "123": [
+                {
+                  productCode: "P1",
+                  productName: "Produto 1",
+                  quantity: 10,
+                  volume: 5,
+                  revenue: 500,
+                  averagePrice: 50,
+                  marginPercentWeightedByRevenue: 20,
+                  firstPurchaseAt: "2024-01-10",
+                  lastPurchaseAt: "2026-07-10",
+                  frequencyDays: 30,
+                  revenueShare: 50,
+                },
+                {
+                  productCode: "P2",
+                  productName: "Produto 2",
+                  quantity: 8,
+                  volume: 4,
+                  revenue: 250,
+                  averagePrice: 31.25,
+                  marginPercentWeightedByRevenue: 18,
+                  firstPurchaseAt: "2024-02-10",
+                  lastPurchaseAt: "2026-06-10",
+                  frequencyDays: 40,
+                  revenueShare: 25,
+                },
+                {
+                  productCode: "P3",
+                  productName: "Produto 3",
+                  quantity: 5,
+                  volume: 2,
+                  revenue: 150,
+                  averagePrice: 30,
+                  marginPercentWeightedByRevenue: 15,
+                  firstPurchaseAt: "2024-03-10",
+                  lastPurchaseAt: "2026-05-10",
+                  frequencyDays: 50,
+                  revenueShare: 15,
+                },
+                {
+                  productCode: "P4",
+                  productName: "Produto 4",
+                  quantity: 3,
+                  volume: 1,
+                  revenue: 100,
+                  averagePrice: 33.33,
+                  marginPercentWeightedByRevenue: 12,
+                  firstPurchaseAt: "2024-04-10",
+                  lastPurchaseAt: "2026-04-10",
+                  frequencyDays: 60,
+                  revenueShare: 10,
+                },
+              ],
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("VENDAS", 10)}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.topMix, [
+      { productCode: "P1", productName: "Produto 1", revenueShare: 50 },
+      { productCode: "P2", productName: "Produto 2", revenueShare: 25 },
+      { productCode: "P3", productName: "Produto 3", revenueShare: 15 },
+    ]);
+  });
+
+  it("returns an empty top mix when the customer has no purchased-products slice", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-topmix-empty",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          customers: {
+            "123": {
+              customerCode: 123,
+              tradeName: "Cliente A",
+              document: "00.000.000/0001-00",
+              city: "Maringa",
+              state: "PR",
+              segment: "Construcao",
+              registrationDate: "2024-01-15",
+              primaryCodRep: 10,
+              firstInvoicedPurchaseAt: "2024-02-01",
+              lastInvoicedPurchaseAt: "2026-08-01",
+              branchIndicator: "MGA",
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body.topMix, []);
+  });
+
   it("allows ADMIN and GERENTE_DPTO for any synced customer", async () => {
     const store = new InMemoryOverviewCustomerSyncStore();
     store.seedSuccessfulSnapshot(
