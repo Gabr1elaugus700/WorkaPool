@@ -81,7 +81,7 @@ export const SellersList: React.FC<SellersListProps> = ({
     if (reasonUpper.includes("ESTOQUE") || reasonUpper.includes("STOCK")) {
       return (
         <span className="px-3 py-1 rounded-full bg-yellow-50 text-yellow-600 text-sm font-medium">
-          PREÇO
+          ESTOQUE
         </span>
       );
     }
