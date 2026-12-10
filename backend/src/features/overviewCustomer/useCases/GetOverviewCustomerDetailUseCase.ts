@@ -1,10 +1,12 @@
 import type { OverviewCustomerSyncStore } from "../sync/ports";
 import { extractOverviewCustomerCommercialSummarySnapshot } from "../sync/extractOverviewCustomerCommercialSummarySnapshot";
 import { extractOverviewCustomerPurchasedProductsSnapshot } from "../sync/extractOverviewCustomerPurchasedProductsSnapshot";
+import { extractOverviewCustomerRelevanciaSnapshot } from "../sync/extractOverviewCustomerRelevanciaSnapshot";
 import type {
   OverviewCustomerCommercialSummary,
   OverviewCustomerIdentity,
   OverviewCustomerPurchasedProduct,
+  OverviewCustomerRelevancia,
 } from "../models/OverviewCustomerIdentity";
 import {
   buildOverviewCustomerOrderCounts,
@@ -32,6 +34,7 @@ export type OverviewCustomerDetailResult = {
   commercialSummary: OverviewCustomerCommercialSummary;
   orderCounts: OverviewCustomerOrderCounts;
   topMix: OverviewCustomerTopMixEntry[];
+  relevancia: OverviewCustomerRelevancia;
   sync: {
     lastSuccessfulSyncAt: string | null;
     servedSnapshotId: string;
@@ -63,6 +66,10 @@ export class GetOverviewCustomerDetailUseCase {
       purchasedProductsSnapshot?.customers[String(input.customerCode)] ?? [];
     const topMix = buildTopMix(purchasedProducts);
 
+    const relevanciaSnapshot = extractOverviewCustomerRelevanciaSnapshot(snapshot.payload);
+    const relevancia =
+      relevanciaSnapshot?.customers[String(input.customerCode)] ?? emptyRelevancia();
+
     return {
       customer: {
         ...customer,
@@ -75,6 +82,7 @@ export class GetOverviewCustomerDetailUseCase {
       commercialSummary,
       orderCounts: buildOverviewCustomerOrderCounts(customer),
       topMix,
+      relevancia,
       sync: {
         lastSuccessfulSyncAt: lastSuccessfulSyncAt
           ? lastSuccessfulSyncAt.toISOString()
@@ -96,6 +104,10 @@ function buildTopMix(
       productName: product.productName,
       revenueShare: product.revenueShare,
     }));
+}
+
+function emptyRelevancia(): OverviewCustomerRelevancia {
+  return { classe: null, percentualCarteira: null };
 }
 
 function emptyCommercialSummary(): OverviewCustomerCommercialSummary {
