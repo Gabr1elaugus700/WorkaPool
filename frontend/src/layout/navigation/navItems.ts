@@ -7,6 +7,7 @@ import {
   Package,
   PackageX,
   RefreshCw,
+  Tags,
   Truck,
   UserCog,
 } from "lucide-react";
@@ -18,6 +19,10 @@ import {
 import { IBC_EXPEDICAO_ROLES } from "@/features/ibc/utils/canAccessExpedicaoIbc";
 import { IBC_CADASTRO_VIEW_ROLES } from "@/features/ibc/utils/ibcCadastroPermissions";
 import { controleIbcSections } from "@/features/ibc/utils/controleIbcSections";
+import {
+  MOTIVOS_PERDA_PATH,
+  MOTIVOS_PERDA_ROLES,
+} from "@/features/orderLoss/utils/motivoPerdaRoutes";
 
 export type NavItemGroup = "main" | "admin";
 
@@ -56,6 +61,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     group: "main",
     allowedRoles: ["ADMIN", "GERENTE_DPTO"],
     showOnMobile: true,
+  },
+  {
+    label: "Motivos de Perda",
+    to: MOTIVOS_PERDA_PATH,
+    icon: Tags,
+    group: "main",
+    allowedRoles: MOTIVOS_PERDA_ROLES,
   },
   {
     label: "Cargas",

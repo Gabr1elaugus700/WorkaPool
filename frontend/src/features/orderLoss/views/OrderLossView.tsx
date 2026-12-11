@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { parseOrderLossCustomerCodeParam } from "@/features/overviewCustomer/utils/overviewCustomerOrderLoss.utils";
 import DefaultLayout from "@/layout/DefaultLayout";
 import { SellersList } from "../components/SellersList";
@@ -13,6 +13,7 @@ import {
   LostOrderFromSapiens,
   LegacyOrder,
 } from "../types/orderLoss.types";
+import { MOTIVOS_PERDA_PATH } from "../utils/motivoPerdaRoutes";
 import { normalizeOrderNumberKey } from "../utils/orderNumberKey";
 
 type FilterType = "all" | "pending" | "justified";
@@ -305,6 +306,12 @@ export const OrderLossView = () => {
               <p className="text-start font-light text-gray-600 mt-2">
                 Acompanhe negociações em andamento e pedidos perdidos
               </p>
+              <Link
+                to={MOTIVOS_PERDA_PATH}
+                className="mt-2 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                Motivos de Perda
+              </Link>
             </div>
             <ExportButton
               filteredSellers={filteredSellers}
