@@ -129,4 +129,56 @@ describe("OverviewCustomerMixGruposTable", () => {
 
     assert.doesNotMatch(markup, /aria-expanded/);
   });
+
+  it("auto-expands a group matched by codder, revealing its derivações without a prop seed", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [groupWithDerivacoes],
+        // searching a packaging code auto-expands the matched group
+        searchTerm: "5",
+      }),
+    );
+
+    assert.match(markup, /aria-expanded="true"/);
+    assert.match(markup, /Derivação 5/);
+  });
+
+  it("narrows and keeps 25 distinct from 25C when searching by codder", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [groupWithDerivacoes],
+        searchTerm: "25C",
+      }),
+    );
+
+    assert.match(markup, /aria-expanded="true"/);
+    // only the matched packaging shows; the base '5' is narrowed out
+    assert.match(markup, /Derivação 25C/);
+    assert.doesNotMatch(markup, /Derivação 5\b/);
+  });
+
+  it("returns to the collapsed state when the term is cleared", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [groupWithDerivacoes],
+        searchTerm: "",
+      }),
+    );
+
+    assert.match(markup, /aria-expanded="false"/);
+    assert.doesNotMatch(markup, /Derivação 5/);
+    assert.doesNotMatch(markup, /Derivação 25C/);
+  });
+
+  it("does not match by an internal product code (codpro stays out of search)", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [groupWithDerivacoes],
+        // 101072 is a codpro — never part of the tree's data, so no match
+        searchTerm: "101072",
+      }),
+    );
+
+    assert.match(markup, /Nenhum grupo corresponde à busca/i);
+  });
 });

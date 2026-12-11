@@ -39,6 +39,11 @@ export function OverviewCustomerMixGruposTable({
   );
 
   const filteredRows = filterMixGruposBySearchTerm(rows, searchTerm);
+  // While a search is active every matched group auto-expands to reveal the
+  // matched derivações; clearing the term returns to the manual expand state
+  // (collapsed by default). Driving this from the term — not from persisted
+  // state — is what makes "clear term → collapse again" fall out naturally.
+  const isSearching = searchTerm.trim().length > 0;
 
   if (filteredRows.length === 0) {
     return (
@@ -87,7 +92,7 @@ export function OverviewCustomerMixGruposTable({
         <TableBody>
           {filteredRows.map((row) => {
             const hasDerivacoes = row.derivacoes.length > 0;
-            const isExpanded = expandedGroups.has(row.groupCode);
+            const isExpanded = isSearching || expandedGroups.has(row.groupCode);
             const derivacoesId = `mix-grupo-derivacoes-${row.groupCode}`;
 
             return (
