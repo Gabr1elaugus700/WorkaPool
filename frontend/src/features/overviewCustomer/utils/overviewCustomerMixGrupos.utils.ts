@@ -1,5 +1,17 @@
 import type { OverviewCustomerMixGrupo } from "../types/overviewCustomerMixGrupos.types";
 
+// Label shown for a derivação (embalagem) row in the tree. A sale line with no
+// codder carries an empty derivationCode (the empty string is its identity on
+// the wire); rendering "Derivação " with nothing after it looks broken, so an
+// empty/blank code falls back to a clear pt-BR label. Non-empty codders are
+// shown verbatim — "25" and "25C" stay distinct.
+export function formatDerivacaoLabel(derivationCode: string): string {
+  if (derivationCode.trim().length === 0) {
+    return "Derivação (sem embalagem)";
+  }
+  return `Derivação ${derivationCode}`;
+}
+
 // Search speaks the grupo/embalagem vocabulary: it matches the group name
 // (desgrp), the group code (codgrp) and each packaging code (codder). It never
 // touches codpro — the internal product code is not even part of the DTO.

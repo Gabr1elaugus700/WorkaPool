@@ -12,8 +12,9 @@ export type OverviewCustomerMixGruposLine = {
   // code means the codpro has no group registered and falls into OUTROS.
   groupCode: string | null;
   groupName: string | null;
-  // codder (VARCHAR, "25" != "25C"). Selected and carried per line, but the
-  // derivação level is only aggregated in WOR-104 — unused here.
+  // codder (VARCHAR, "25" != "25C"). Carried per line and aggregated into the
+  // derivação level (WOR-104); a null/empty codder keeps the empty string as
+  // its identity on the wire.
   derivationCode: string;
   quantityInvoiced: number;
   quantityReturned: number;
@@ -25,8 +26,8 @@ export type OverviewCustomerMixGruposSeed = {
   lines: OverviewCustomerMixGruposLine[];
 };
 
-// WOR-104 will populate this per (codgrp, codder). Kept on the group row now so
-// the snapshot shape is stable across tickets.
+// One derivação (embalagem) row per (codgrp, codder), nested under its group
+// row. Populated from the per-line codder aggregation (WOR-104/105).
 export type OverviewCustomerMixGrupoDerivacaoRow = {
   derivationCode: string;
   quantity: number;
