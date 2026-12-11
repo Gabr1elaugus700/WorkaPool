@@ -35,6 +35,7 @@ describe("navItems.utils", () => {
     assert.deepEqual(labels("ADMIN", "main"), [
       "CRM",
       "Pedidos Perdidos",
+      "Motivos de Perda",
       "Cargas",
       "Expedição IBC",
       "Gestão de IBC",
@@ -55,6 +56,7 @@ describe("navItems.utils", () => {
     assert.deepEqual(labels("GERENTE_DPTO", "main"), [
       "CRM",
       "Pedidos Perdidos",
+      "Motivos de Perda",
       "Cargas",
       "Gestão de IBC",
       "Controle IBC",
@@ -111,6 +113,9 @@ describe("navItems.utils", () => {
     assert.equal(isNavPathActive("/expedicao-ibc", "/expedicao-ibc/10/fechar-viagem"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/controle-ibc"), false);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibcx"), false);
+    assert.equal(isNavPathActive("/order-loss", "/order-loss"), true);
+    assert.equal(isNavPathActive("/order-loss", "/order-loss/motivos"), false);
+    assert.equal(isNavPathActive("/order-loss/motivos", "/order-loss/motivos"), true);
   });
 
   it("keeps the three IBC shortcuts on the mobile bar when the role can open them", () => {
