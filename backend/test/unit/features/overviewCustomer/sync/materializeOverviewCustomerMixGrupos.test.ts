@@ -69,8 +69,19 @@ describe("materializeOverviewCustomerMixGrupos", () => {
     assert.strictEqual(g1.weightedPriceNumerator, 1000);
     assert.strictEqual(g1.weightedMarginNumerator, 46000);
     assert.strictEqual(g1.weightedMarginDenominator, 1000);
-    // WOR-103 is group level only
-    assert.deepStrictEqual(g1.derivacoes, []);
+    // both codpros share the same packaging "5" -> a single derivação that
+    // carries the whole group, re-aggregated from the same component sums.
+    assert.strictEqual(g1.derivacoes.length, 1);
+    const d5 = g1.derivacoes[0];
+    assert.strictEqual(d5.derivationCode, "5");
+    assert.strictEqual(d5.quantity, 40);
+    assert.strictEqual(d5.volume, 40);
+    assert.strictEqual(d5.revenue, 1000);
+    assert.strictEqual(d5.averagePrice, 25);
+    assert.strictEqual(d5.marginPercentWeightedByRevenue, 46);
+    assert.strictEqual(d5.lastPurchaseAt, "2024-06-15");
+    // single derivação -> 100% within the group
+    assert.strictEqual(d5.revenueShareInGroup, 100);
   });
 
   it("buckets codpros without a group into OUTROS and keeps it last", () => {
@@ -192,5 +203,126 @@ describe("materializeOverviewCustomerMixGrupos", () => {
 
     assert.ok("1" in snapshot.customers);
     assert.strictEqual("2" in snapshot.customers, false);
+  });
+
+  describe("derivação level (WOR-104)", () => {
+    it("sums several codpros of the group into one derivação per codder", () => {
+      // Three codpros of G1, two packagings. Packaging "5" is fed by A1+A3,
+      // packaging "45" by A2 alone — the derivação total must sum across codpros.
+      const snapshot = materializeOverviewCustomerMixGrupos({
+        lines: [
+          line({ productCode: "A1", derivationCode: "5", quantityInvoiced: 10, unitPrice: 10 }),
+          line({ productCode: "A2", derivationCode: "45", quantityInvoiced: 4, unitPrice: 50 }),
+          line({ productCode: "A3", derivationCode: "5", quantityInvoiced: 6, unitPrice: 20 }),
+        ],
+      });
+
+      const g1 = snapshot.customers["1"][0];
+      // one group, two derivações
+      assert.strictEqual(g1.derivacoes.length, 2);
+      // ordered by revenue desc: "5" rev (100+120)=220, "45" rev 200
+      assert.deepStrictEqual(
+        g1.derivacoes.map((d) => d.derivationCode),
+        ["5", "45"],
+      );
+      const d5 = g1.derivacoes[0];
+      assert.strictEqual(d5.quantity, 16);
+      assert.strictEqual(d5.volume, 16);
+      assert.strictEqual(d5.revenue, 220);
+      // volume-weighted price across A1+A3 = (10*10 + 20*6) / 16 = 220/16 = 13.75
+      assert.strictEqual(d5.averagePrice, 13.75);
+      // group revenue = 220 + 200 = 420; shares within the group
+      assert.strictEqual(d5.revenueShareInGroup, 52.38);
+      assert.strictEqual(g1.derivacoes[1].revenueShareInGroup, 47.62);
+      // group totals re-aggregated from its derivações
+      assert.strictEqual(g1.revenue, 420);
+      assert.strictEqual(g1.quantity, 20);
+    });
+
+    it("treats 25 and 25C as distinct packagings (never merges the suffix)", () => {
+      const snapshot = materializeOverviewCustomerMixGrupos({
+        lines: [
+          line({ productCode: "A1", derivationCode: "25", quantityInvoiced: 10, unitPrice: 30 }),
+          line({ productCode: "A2", derivationCode: "25C", quantityInvoiced: 5, unitPrice: 20 }),
+        ],
+      });
+
+      const g1 = snapshot.customers["1"][0];
+      assert.strictEqual(g1.derivacoes.length, 2);
+      // "25" rev 300 > "25C" rev 100 -> "25" first, suffix preserved verbatim
+      assert.deepStrictEqual(
+        g1.derivacoes.map((d) => d.derivationCode),
+        ["25", "25C"],
+      );
+      assert.strictEqual(g1.derivacoes[0].revenue, 300);
+      assert.strictEqual(g1.derivacoes[1].revenue, 100);
+    });
+
+    it("expands the OUTROS bucket into its own derivações", () => {
+      const snapshot = materializeOverviewCustomerMixGrupos({
+        lines: [
+          line({ productCode: "A1", groupCode: "G1", groupName: "ACIDOS", derivationCode: "5" }),
+          line({
+            productCode: "Z9",
+            groupCode: null,
+            groupName: null,
+            derivationCode: "45",
+            quantityInvoiced: 3,
+            unitPrice: 10,
+          }),
+          line({
+            productCode: "Z8",
+            groupCode: null,
+            groupName: null,
+            derivationCode: "5",
+            quantityInvoiced: 2,
+            unitPrice: 10,
+          }),
+        ],
+      });
+
+      const groups = snapshot.customers["1"];
+      const outros = groups.find((g) => g.groupCode === "OUTROS");
+      assert.ok(outros);
+      // OUTROS has its own packagings "45" (rev 30) and "5" (rev 20)
+      assert.deepStrictEqual(
+        outros.derivacoes.map((d) => d.derivationCode),
+        ["45", "5"],
+      );
+      assert.strictEqual(outros.derivacoes[0].revenue, 30);
+      assert.strictEqual(outros.derivacoes[1].revenue, 20);
+    });
+
+    it("reports a null derivação margin when no line carries one", () => {
+      const snapshot = materializeOverviewCustomerMixGrupos({
+        lines: [
+          line({ derivationCode: "5", lineMarginPercent: null, quantityInvoiced: 4, unitPrice: 10 }),
+        ],
+      });
+
+      const g1 = snapshot.customers["1"][0];
+      assert.strictEqual(g1.derivacoes[0].marginPercentWeightedByRevenue, null);
+      assert.strictEqual(g1.marginPercentWeightedByRevenue, null);
+    });
+
+    it("has derivação revenue shares summing to ~100% within each group", () => {
+      const snapshot = materializeOverviewCustomerMixGrupos({
+        lines: [
+          line({ groupCode: "G1", derivationCode: "5", quantityInvoiced: 7, unitPrice: 13 }),
+          line({ groupCode: "G1", derivationCode: "45", quantityInvoiced: 3, unitPrice: 29 }),
+          line({ groupCode: "G1", derivationCode: "25C", quantityInvoiced: 11, unitPrice: 3 }),
+          line({ groupCode: "G2", derivationCode: "5", quantityInvoiced: 5, unitPrice: 8 }),
+          line({ groupCode: "G2", derivationCode: "45", quantityInvoiced: 2, unitPrice: 40 }),
+        ],
+      });
+
+      for (const group of snapshot.customers["1"]) {
+        const sum = group.derivacoes.reduce((acc, d) => acc + d.revenueShareInGroup, 0);
+        assert.ok(
+          Math.abs(sum - 100) < 0.05,
+          `derivação shares of ${group.groupCode} should sum to ~100, got ${sum}`,
+        );
+      }
+    });
   });
 });

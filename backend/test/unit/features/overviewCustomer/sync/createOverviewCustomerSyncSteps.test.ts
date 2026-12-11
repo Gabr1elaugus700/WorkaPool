@@ -325,14 +325,22 @@ describe("createOverviewCustomerSyncSteps", () => {
     const mixGruposRecord = mixGruposResult as {
       customers: Record<
         string,
-        Array<{ groupCode: string; groupName: string; derivacoes: unknown[] }>
+        Array<{
+          groupCode: string;
+          groupName: string;
+          derivacoes: Array<{ derivationCode: string; revenueShareInGroup: number }>;
+        }>
       >;
       metadata: { customerCount: number };
     };
     assert.strictEqual(mixGruposRecord.metadata.customerCount, 1);
-    assert.strictEqual(mixGruposRecord.customers["123"][0].groupCode, "G01");
-    assert.strictEqual(mixGruposRecord.customers["123"][0].groupName, "TUBOS");
-    assert.deepStrictEqual(mixGruposRecord.customers["123"][0].derivacoes, []);
+    const mixGroup = mixGruposRecord.customers["123"][0];
+    assert.strictEqual(mixGroup.groupCode, "G01");
+    assert.strictEqual(mixGroup.groupName, "TUBOS");
+    // WOR-104: the step now publishes the group's packagings (codder).
+    assert.strictEqual(mixGroup.derivacoes.length, 1);
+    assert.strictEqual(mixGroup.derivacoes[0].derivationCode, "5");
+    assert.strictEqual(mixGroup.derivacoes[0].revenueShareInGroup, 100);
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {

@@ -64,9 +64,8 @@ export type OverviewCustomerMixGruposSnapshot = {
   customers: Record<string, OverviewCustomerMixGrupoRow[]>;
 };
 
-type GroupAccumulator = {
-  groupCode: string;
-  groupName: string;
+type DerivationAccumulator = {
+  derivationCode: string;
   quantity: number;
   volume: number;
   revenue: number;
@@ -74,6 +73,14 @@ type GroupAccumulator = {
   weightedMarginNumerator: number;
   weightedMarginDenominator: number;
   lastPurchaseAt: string;
+};
+
+type GroupAccumulator = {
+  groupCode: string;
+  groupName: string;
+  // The group is aggregated per (codgrp, codder); its totals are re-derived
+  // from these derivação component sums so group and derivações stay consistent.
+  derivations: Map<string, DerivationAccumulator>;
 };
 
 type CustomerAccumulator = {
@@ -109,17 +116,22 @@ export function materializeOverviewCustomerMixGrupos(
 
     const customer = getOrCreateCustomer(byCustomer, line.customerCode);
     customer.totalRevenue += revenue;
-    const group = getOrCreateGroup(customer.groups, groupCode, groupName, line.issuedAt);
+    const group = getOrCreateGroup(customer.groups, groupCode, groupName);
+    const derivation = getOrCreateDerivation(
+      group.derivations,
+      line.derivationCode,
+      line.issuedAt,
+    );
 
-    group.quantity += netQuantity;
-    group.volume += volume;
-    group.revenue += revenue;
-    group.weightedPriceNumerator += line.unitPrice * volume;
-    group.lastPurchaseAt = maxDate(group.lastPurchaseAt, line.issuedAt);
+    derivation.quantity += netQuantity;
+    derivation.volume += volume;
+    derivation.revenue += revenue;
+    derivation.weightedPriceNumerator += line.unitPrice * volume;
+    derivation.lastPurchaseAt = maxDate(derivation.lastPurchaseAt, line.issuedAt);
 
     if (line.lineMarginPercent !== null && Number.isFinite(line.lineMarginPercent)) {
-      group.weightedMarginNumerator += revenue * line.lineMarginPercent;
-      group.weightedMarginDenominator += revenue;
+      derivation.weightedMarginNumerator += revenue * line.lineMarginPercent;
+      derivation.weightedMarginDenominator += revenue;
     }
   }
 
@@ -130,29 +142,8 @@ export function materializeOverviewCustomerMixGrupos(
     }
 
     const rows = Array.from(customer.groups.values())
-      .filter((group) => group.volume > 0 && group.revenue > 0)
-      .map((group): OverviewCustomerMixGrupoRow => {
-        const weightedMargin =
-          group.weightedMarginDenominator > 0
-            ? group.weightedMarginNumerator / group.weightedMarginDenominator
-            : null;
-        return {
-          groupCode: group.groupCode,
-          groupName: group.groupName,
-          quantity: round2(group.quantity),
-          volume: round2(group.volume),
-          revenue: round2(group.revenue),
-          averagePrice: round2(group.weightedPriceNumerator / group.volume),
-          marginPercentWeightedByRevenue:
-            weightedMargin === null ? null : round2(weightedMargin),
-          lastPurchaseAt: group.lastPurchaseAt,
-          revenueShare: round2((group.revenue / customer.totalRevenue) * 100),
-          weightedPriceNumerator: round2(group.weightedPriceNumerator),
-          weightedMarginNumerator: round2(group.weightedMarginNumerator),
-          weightedMarginDenominator: round2(group.weightedMarginDenominator),
-          derivacoes: [],
-        };
-      });
+      .map((group) => buildGroupRow(group, customer.totalRevenue))
+      .filter((row): row is OverviewCustomerMixGrupoRow => row !== null);
 
     rows.sort(compareGroupRows);
     if (rows.length > 0) {
@@ -197,7 +188,6 @@ function getOrCreateGroup(
   groups: Map<string, GroupAccumulator>,
   groupCode: string,
   groupName: string,
-  issuedAt: string,
 ): GroupAccumulator {
   const existing = groups.get(groupCode);
   if (existing) {
@@ -206,6 +196,23 @@ function getOrCreateGroup(
   const created: GroupAccumulator = {
     groupCode,
     groupName,
+    derivations: new Map(),
+  };
+  groups.set(groupCode, created);
+  return created;
+}
+
+function getOrCreateDerivation(
+  derivations: Map<string, DerivationAccumulator>,
+  derivationCode: string,
+  issuedAt: string,
+): DerivationAccumulator {
+  const existing = derivations.get(derivationCode);
+  if (existing) {
+    return existing;
+  }
+  const created: DerivationAccumulator = {
+    derivationCode,
     quantity: 0,
     volume: 0,
     revenue: 0,
@@ -214,8 +221,96 @@ function getOrCreateGroup(
     weightedMarginDenominator: 0,
     lastPurchaseAt: issuedAt,
   };
-  groups.set(groupCode, created);
+  derivations.set(derivationCode, created);
   return created;
+}
+
+// Re-derives the group's totals and weighted sums from its derivações so the
+// two levels stay consistent, and attaches the derivação rows (revenue desc).
+// Returns null when the group carries no positive volume/revenue.
+function buildGroupRow(
+  group: GroupAccumulator,
+  customerTotalRevenue: number,
+): OverviewCustomerMixGrupoRow | null {
+  const derivationAccumulators = Array.from(group.derivations.values()).filter(
+    (derivation) => derivation.volume > 0 && derivation.revenue > 0,
+  );
+
+  let quantity = 0;
+  let volume = 0;
+  let revenue = 0;
+  let weightedPriceNumerator = 0;
+  let weightedMarginNumerator = 0;
+  let weightedMarginDenominator = 0;
+  let lastPurchaseAt = "";
+  for (const derivation of derivationAccumulators) {
+    quantity += derivation.quantity;
+    volume += derivation.volume;
+    revenue += derivation.revenue;
+    weightedPriceNumerator += derivation.weightedPriceNumerator;
+    weightedMarginNumerator += derivation.weightedMarginNumerator;
+    weightedMarginDenominator += derivation.weightedMarginDenominator;
+    lastPurchaseAt = maxDate(lastPurchaseAt, derivation.lastPurchaseAt);
+  }
+
+  if (volume <= 0 || revenue <= 0) {
+    return null;
+  }
+
+  const derivacoes = derivationAccumulators
+    .map((derivation): OverviewCustomerMixGrupoDerivacaoRow => {
+      const weightedMargin =
+        derivation.weightedMarginDenominator > 0
+          ? derivation.weightedMarginNumerator / derivation.weightedMarginDenominator
+          : null;
+      return {
+        derivationCode: derivation.derivationCode,
+        quantity: round2(derivation.quantity),
+        volume: round2(derivation.volume),
+        revenue: round2(derivation.revenue),
+        averagePrice: round2(derivation.weightedPriceNumerator / derivation.volume),
+        marginPercentWeightedByRevenue:
+          weightedMargin === null ? null : round2(weightedMargin),
+        lastPurchaseAt: derivation.lastPurchaseAt,
+        revenueShareInGroup: round2((derivation.revenue / revenue) * 100),
+        weightedPriceNumerator: round2(derivation.weightedPriceNumerator),
+        weightedMarginNumerator: round2(derivation.weightedMarginNumerator),
+        weightedMarginDenominator: round2(derivation.weightedMarginDenominator),
+      };
+    })
+    .sort(compareDerivationRows);
+
+  const groupWeightedMargin =
+    weightedMarginDenominator > 0
+      ? weightedMarginNumerator / weightedMarginDenominator
+      : null;
+
+  return {
+    groupCode: group.groupCode,
+    groupName: group.groupName,
+    quantity: round2(quantity),
+    volume: round2(volume),
+    revenue: round2(revenue),
+    averagePrice: round2(weightedPriceNumerator / volume),
+    marginPercentWeightedByRevenue:
+      groupWeightedMargin === null ? null : round2(groupWeightedMargin),
+    lastPurchaseAt,
+    revenueShare: round2((revenue / customerTotalRevenue) * 100),
+    weightedPriceNumerator: round2(weightedPriceNumerator),
+    weightedMarginNumerator: round2(weightedMarginNumerator),
+    weightedMarginDenominator: round2(weightedMarginDenominator),
+    derivacoes,
+  };
+}
+
+function compareDerivationRows(
+  left: OverviewCustomerMixGrupoDerivacaoRow,
+  right: OverviewCustomerMixGrupoDerivacaoRow,
+): number {
+  if (left.revenue !== right.revenue) {
+    return right.revenue - left.revenue;
+  }
+  return left.derivationCode.localeCompare(right.derivationCode);
 }
 
 function compareGroupRows(
