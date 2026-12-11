@@ -19,3 +19,9 @@ export function shouldFetchStoppedProducts(
 ): boolean {
   return activeTab === "overview" || activeTab === "products";
 }
+
+export function shouldFetchMixGrupos(
+  activeTab: OverviewCustomerDetailTabId,
+): boolean {
+  return activeTab === "products";
+}

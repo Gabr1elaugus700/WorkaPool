@@ -22,9 +22,11 @@ import { OverviewCustomerStateMessage } from "../components/OverviewCustomerStat
 import { useOverviewCustomerDetail } from "../hooks/useOverviewCustomerDetail";
 import { useOverviewCustomerMonthlyEvolution } from "../hooks/useOverviewCustomerMonthlyEvolution";
 import { useOverviewCustomerPurchasedProducts } from "../hooks/useOverviewCustomerPurchasedProducts";
+import { useOverviewCustomerMixGrupos } from "../hooks/useOverviewCustomerMixGrupos";
 import { useOverviewCustomerStoppedProducts } from "../hooks/useOverviewCustomerStoppedProducts";
 import { useOverviewCustomerRecentCommercialMotion } from "../hooks/useOverviewCustomerRecentCommercialMotion";
 import {
+  shouldFetchMixGrupos,
   shouldFetchMonthlyEvolution,
   shouldFetchPurchasedProducts,
   shouldFetchRecentCommercialMotion,
@@ -62,6 +64,10 @@ export function OverviewCustomerDetailView() {
   const purchasedProductsQuery = useOverviewCustomerPurchasedProducts(
     customerCode,
     shouldFetchPurchasedProducts(activeTab),
+  );
+  const mixGruposQuery = useOverviewCustomerMixGrupos(
+    customerCode,
+    shouldFetchMixGrupos(activeTab),
   );
   const stoppedProductsQuery = useOverviewCustomerStoppedProducts(
     customerCode,
@@ -149,6 +155,7 @@ export function OverviewCustomerDetailView() {
 
   const monthlyRows = monthlyQuery.data?.monthly ?? [];
   const products = purchasedProductsQuery.data?.products ?? [];
+  const mixGrupos = mixGruposQuery.data?.groups ?? [];
   const stoppedProducts = stoppedProductsQuery.data?.products ?? [];
   const productCount = purchasedProductsQuery.data?.products.length ?? null;
   const recentInvoicedOrders = recentCommercialMotionQuery.data?.recentInvoicedOrders ?? [];
@@ -242,9 +249,9 @@ export function OverviewCustomerDetailView() {
           }
           productsPanel={
             <OverviewCustomerDetailProductsPanel
-              rows={products}
-              isLoading={purchasedProductsQuery.isLoading}
-              isError={purchasedProductsQuery.isError}
+              groups={mixGrupos}
+              isLoading={mixGruposQuery.isLoading}
+              isError={mixGruposQuery.isError}
               stoppedRows={stoppedProducts}
               isStoppedLoading={stoppedProductsQuery.isLoading}
               isStoppedError={stoppedProductsQuery.isError}
