@@ -43,6 +43,11 @@ export function createOverviewCustomerDetailRoutes(
     controller.getPurchasedProductsByCustomerCode,
   );
   router.get(
+    "/:clienteId/mix-grupos",
+    authMiddleware,
+    controller.getMixGruposByCustomerCode,
+  );
+  router.get(
     "/:clienteId/stopped-products",
     authMiddleware,
     controller.getStoppedProductsByCustomerCode,

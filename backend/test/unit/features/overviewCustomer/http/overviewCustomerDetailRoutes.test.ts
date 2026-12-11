@@ -8,6 +8,7 @@ import { GetOverviewCustomerDetailUseCase } from "../../../../../src/features/ov
 import { GetOverviewCustomerMonthlyEvolutionUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerMonthlyEvolutionUseCase";
 import { GetOverviewCustomerRecentCommercialMotionUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerRecentCommercialMotionUseCase";
 import { GetOverviewCustomerPurchasedProductsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerPurchasedProductsUseCase";
+import { GetOverviewCustomerMixGruposUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerMixGruposUseCase";
 import { GetOverviewCustomerStoppedProductsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerStoppedProductsUseCase";
 import { GetOverviewCustomerAbcGroupsUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerAbcGroupsUseCase";
 import { GetOverviewCustomerGroupAnaliseUseCase } from "../../../../../src/features/overviewCustomer/useCases/GetOverviewCustomerGroupAnaliseUseCase";
@@ -112,6 +113,7 @@ function createApp(
         store,
       ),
       getPurchasedProducts: new GetOverviewCustomerPurchasedProductsUseCase(store),
+      getMixGrupos: new GetOverviewCustomerMixGruposUseCase(store),
       getStoppedProducts: new GetOverviewCustomerStoppedProductsUseCase(store),
       getAbcGroups: new GetOverviewCustomerAbcGroupsUseCase(store),
       getGroupGanhos: new GetOverviewCustomerGroupGanhosUseCase(store),
@@ -1046,6 +1048,126 @@ describe("Overview customer detail HTTP", () => {
 
     assert.strictEqual(response.status, 403);
     assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
+  });
+
+  it("returns the mix-grupos tree DTO without leaking component sums", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-mix-1",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: { "123": identityCustomer(10) },
+          },
+          "mix-grupos": {
+            customers: {
+              "123": [
+                {
+                  groupCode: "G01",
+                  groupName: "ACIDOS",
+                  quantity: 40,
+                  volume: 40,
+                  revenue: 1000,
+                  averagePrice: 25,
+                  marginPercentWeightedByRevenue: 46,
+                  lastPurchaseAt: "2024-06-15",
+                  revenueShare: 100,
+                  weightedPriceNumerator: 1000,
+                  weightedMarginNumerator: 46000,
+                  weightedMarginDenominator: 1000,
+                  derivacoes: [],
+                },
+              ],
+            },
+          },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/mix-grupos")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body, {
+      customerCode: 123,
+      groups: [
+        {
+          groupCode: "G01",
+          groupName: "ACIDOS",
+          quantity: 40,
+          volume: 40,
+          revenue: 1000,
+          averagePrice: 25,
+          marginPercentWeightedByRevenue: 46,
+          lastPurchaseAt: "2024-06-15",
+          revenueShare: 100,
+          derivacoes: [],
+        },
+      ],
+    });
+  });
+
+  it("rejects unauthenticated mix-grupos access with 401", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    const app = createApp(store);
+
+    const response = await request(app).get("/api/overview/customers/123/mix-grupos");
+
+    assert.strictEqual(response.status, 401);
+  });
+
+  it("rejects unauthorized VENDAS on mix-grupos with 403", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-mix-403",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: { "123": identityCustomer(10) },
+          },
+          "mix-grupos": { customers: { "123": [] } },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/mix-grupos")
+      .set("Authorization", `Bearer ${createToken("VENDAS", 20)}`);
+
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
+  });
+
+  it("returns 404 on mix-grupos when the customer has no synced slice", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-mix-404",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: { "123": identityCustomer(10) },
+          },
+          "mix-grupos": { customers: {} },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/mix-grupos")
+      .set("Authorization", `Bearer ${createToken("ADMIN")}`);
+
+    assert.strictEqual(response.status, 404);
+    assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_NOT_FOUND");
   });
 
   it("returns stopped products payload ordered by faturamento histórico for authorized users", async () => {
