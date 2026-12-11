@@ -4,65 +4,65 @@ import { describe, it } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OverviewCustomerDetailProductsPanel } from "./OverviewCustomerDetailProductsPanel";
 
-const sampleRow = {
-  productCode: "101072",
-  productName: "Produto A",
-  quantity: 12,
-  volume: 6,
-  revenue: 280,
-  averagePrice: 23.33,
-  marginPercentWeightedByRevenue: 38.57,
-  firstPurchaseAt: "2024-01-10",
-  lastPurchaseAt: "2024-02-10",
-  frequencyDays: 31,
-  revenueShare: 73.68,
+const sampleGroup = {
+  groupCode: "G01",
+  groupName: "ACIDOS",
+  quantity: 40,
+  volume: 40,
+  revenue: 1000,
+  averagePrice: 25,
+  marginPercentWeightedByRevenue: 46,
+  lastPurchaseAt: "2024-06-15",
+  revenueShare: 87.34,
+  derivacoes: [],
 };
 
 describe("OverviewCustomerDetailProductsPanel", () => {
-  it("renders loading, empty, error and loaded states with product count", () => {
+  it("renders loading, empty, error and loaded states for the group mix", () => {
     const loading = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailProductsPanel, {
-        rows: [],
+        groups: [],
         isLoading: true,
         isError: false,
       }),
     );
-    assert.match(loading, /Carregando produtos comprados/i);
+    assert.match(loading, /Carregando mix por grupo/i);
 
     const empty = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailProductsPanel, {
-        rows: [],
+        groups: [],
         isLoading: false,
         isError: false,
       }),
     );
-    assert.match(empty, /Nenhum produto comprado disponível/i);
+    assert.match(empty, /Nenhum grupo de produto disponível/i);
 
     const error = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailProductsPanel, {
-        rows: [],
+        groups: [],
         isLoading: false,
         isError: true,
       }),
     );
-    assert.match(error, /Não foi possível carregar os produtos comprados/i);
+    assert.match(error, /Não foi possível carregar o mix por grupo/i);
 
     const loaded = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailProductsPanel, {
-        rows: [sampleRow],
+        groups: [sampleGroup],
         isLoading: false,
         isError: false,
       }),
     );
-    assert.match(loaded, /Produtos comprados \(1\)/i);
-    assert.match(loaded, /Buscar por nome ou código/i);
-    assert.match(loaded, /Produto A/);
+    assert.match(loaded, /Mix por grupo \(1\)/i);
+    assert.match(loaded, /Buscar por grupo ou código/i);
+    assert.match(loaded, /ACIDOS/);
+    assert.match(loaded, /Posição da última sincronização/i);
   });
 
   it("renders the 'Deixou de comprar' list with a tempo parado column", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerDetailProductsPanel, {
-        rows: [sampleRow],
+        groups: [sampleGroup],
         isLoading: false,
         isError: false,
         stoppedRows: [

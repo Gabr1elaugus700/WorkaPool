@@ -17,6 +17,8 @@ import { materializeOverviewCustomerStoppedProducts } from "./materializeOvervie
 import { materializeOverviewCustomerRelevancia } from "./materializeOverviewCustomerRelevancia";
 import { OverviewCustomerRelevanciaSeniorQuery } from "./OverviewCustomerRelevanciaSeniorQuery";
 import { materializeOverviewCustomerStatus } from "./materializeOverviewCustomerStatus";
+import { materializeOverviewCustomerMixGrupos } from "./materializeOverviewCustomerMixGrupos";
+import { OverviewCustomerMixGruposSeniorQuery } from "./OverviewCustomerMixGruposSeniorQuery";
 
 const STEP_NAMES = [
   "dados-gerais-cliente",
@@ -29,6 +31,7 @@ const STEP_NAMES = [
   "produtos-parados",
   "relevancia-carteira",
   "status-cliente",
+  "mix-grupos",
 ] as const;
 
 export type ProdutoGrupoMapReader = {
@@ -72,6 +75,10 @@ export function createOverviewCustomerSyncSteps(
     OverviewCustomerCommercialSummarySeniorQuery,
     "fetchSeed"
   > = new OverviewCustomerCommercialSummarySeniorQuery(),
+  // mix-grupos: group comes from the Senior LEFT JOIN on grppro (not the mirror),
+  // so this query reads sqlPool directly and needs no prisma injection.
+  mixGruposQuery: Pick<OverviewCustomerMixGruposSeniorQuery, "fetchSeed"> =
+    new OverviewCustomerMixGruposSeniorQuery(),
 ): SeniorStepExecutor[] {
   const identityStep: SeniorStepExecutor = {
     name: STEP_NAMES[0],
@@ -244,6 +251,22 @@ export function createOverviewCustomerSyncSteps(
     },
   };
 
+  const mixGruposStep: SeniorStepExecutor = {
+    name: STEP_NAMES[10],
+    execute: async () => {
+      const seed = await mixGruposQuery.fetchSeed();
+      const snapshot = materializeOverviewCustomerMixGrupos({ lines: seed.lines });
+
+      return {
+        customers: snapshot.customers,
+        metadata: {
+          customerCount: Object.keys(snapshot.customers).length,
+          generatedAt: new Date().toISOString(),
+        },
+      };
+    },
+  };
+
   return [
     identityStep,
     summaryStep,
@@ -255,5 +278,6 @@ export function createOverviewCustomerSyncSteps(
     stoppedProductsStep,
     relevanciaStep,
     statusStep,
+    mixGruposStep,
   ];
 }
