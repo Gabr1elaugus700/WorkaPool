@@ -18,24 +18,25 @@ import {
   formatOverviewNumber,
   formatOverviewPercent,
 } from "../../utils/overviewCustomerFormatters";
-import { filterMixGruposBySearchTerm } from "../../utils/overviewCustomerMixGrupos.utils";
+import {
+  filterMixGruposBySearchTerm,
+  formatDerivacaoLabel,
+} from "../../utils/overviewCustomerMixGrupos.utils";
 import { OverviewCustomerStateMessage } from "../OverviewCustomerStateMessage";
 
 type OverviewCustomerMixGruposTableProps = {
   rows: OverviewCustomerMixGrupo[];
   searchTerm: string;
-  // Group codes whose packagings start expanded. Defaults to none — the tree
-  // opens fully collapsed (spec). WOR-105 drives search auto-expand through it.
-  initiallyExpandedGroups?: string[];
 };
 
 export function OverviewCustomerMixGruposTable({
   rows,
   searchTerm,
-  initiallyExpandedGroups = [],
 }: OverviewCustomerMixGruposTableProps) {
+  // The tree opens fully collapsed (spec); manual expand/collapse is tracked
+  // here, while an active search auto-expands matched groups via `isSearching`.
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
-    () => new Set(initiallyExpandedGroups),
+    () => new Set<string>(),
   );
 
   const filteredRows = filterMixGruposBySearchTerm(rows, searchTerm);
@@ -180,7 +181,7 @@ function DerivacaoRow({
     >
       <TableCell>
         <div className="pl-7 text-sm text-muted-foreground">
-          Derivação {derivacao.derivationCode}
+          {formatDerivacaoLabel(derivacao.derivationCode)}
         </div>
       </TableCell>
       <TableCell className="text-right tabular-nums text-muted-foreground">

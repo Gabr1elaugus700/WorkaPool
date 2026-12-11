@@ -4,7 +4,10 @@ import type {
   OverviewCustomerMixDerivacao,
   OverviewCustomerMixGrupo,
 } from "../types/overviewCustomerMixGrupos.types";
-import { filterMixGruposBySearchTerm } from "./overviewCustomerMixGrupos.utils";
+import {
+  filterMixGruposBySearchTerm,
+  formatDerivacaoLabel,
+} from "./overviewCustomerMixGrupos.utils";
 
 function derivacao(
   overrides: Partial<OverviewCustomerMixDerivacao> = {},
@@ -132,5 +135,18 @@ describe("filterMixGruposBySearchTerm", () => {
 
     // 101072 is a codpro — never part of the DTO, so it can never match.
     assert.deepEqual(filterMixGruposBySearchTerm(rows, "101072"), []);
+  });
+});
+
+describe("formatDerivacaoLabel", () => {
+  it("prefixes a non-empty codder, keeping 25 distinct from 25C", () => {
+    assert.equal(formatDerivacaoLabel("5"), "Derivação 5");
+    assert.equal(formatDerivacaoLabel("25"), "Derivação 25");
+    assert.equal(formatDerivacaoLabel("25C"), "Derivação 25C");
+  });
+
+  it("falls back to a pt-BR label when the codder is empty or blank", () => {
+    assert.equal(formatDerivacaoLabel(""), "Derivação (sem embalagem)");
+    assert.equal(formatDerivacaoLabel("   "), "Derivação (sem embalagem)");
   });
 });

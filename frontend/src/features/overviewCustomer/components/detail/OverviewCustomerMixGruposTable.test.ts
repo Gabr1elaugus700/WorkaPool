@@ -101,12 +101,12 @@ describe("OverviewCustomerMixGruposTable", () => {
     assert.doesNotMatch(markup, /Derivação 25C/);
   });
 
-  it("reveals the group's derivações when it starts expanded", () => {
+  it("reveals all the group's derivações when a search matches the group itself", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerMixGruposTable, {
         rows: [groupWithDerivacoes],
-        searchTerm: "",
-        initiallyExpandedGroups: ["G01"],
+        // matching the group name keeps every derivação and auto-expands it
+        searchTerm: "ACIDOS",
       }),
     );
 
@@ -117,6 +117,36 @@ describe("OverviewCustomerMixGruposTable", () => {
     // the derivação Mix% is the share within the group
     assert.match(markup, /90,00%/);
     assert.match(markup, /10,00%/);
+  });
+
+  it("shows a pt-BR fallback label for a derivação with an empty codder", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [
+          {
+            ...sampleGroup,
+            derivacoes: [
+              {
+                derivationCode: "",
+                quantity: 40,
+                volume: 40,
+                revenue: 1000,
+                averagePrice: 25,
+                marginPercentWeightedByRevenue: 46,
+                lastPurchaseAt: "2024-06-15",
+                revenueShareInGroup: 100,
+              },
+            ],
+          },
+        ],
+        // matching the group name auto-expands it so the derivação renders
+        searchTerm: "ACIDOS",
+      }),
+    );
+
+    assert.match(markup, /Derivação \(sem embalagem\)/);
+    // never a trailing "Derivação " with nothing after it
+    assert.doesNotMatch(markup, /Derivação <\/div>/);
   });
 
   it("renders no toggle for a group without packagings", () => {
