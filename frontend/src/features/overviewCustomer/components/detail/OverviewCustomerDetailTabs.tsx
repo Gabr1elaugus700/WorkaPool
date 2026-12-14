@@ -83,7 +83,7 @@ export function OverviewCustomerDetailTabs({
               {tab.label}
               {tabId === OVERVIEW_CUSTOMER_DETAIL_TABS.products.id && productCount != null ? (
                 <Badge variant="secondary" className="text-xs">
-                  {productCount} itens
+                  {productCount} grupos
                 </Badge>
               ) : null}
             </button>

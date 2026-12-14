@@ -157,7 +157,7 @@ export function OverviewCustomerDetailView() {
   const products = purchasedProductsQuery.data?.products ?? [];
   const mixGrupos = mixGruposQuery.data?.groups ?? [];
   const stoppedProducts = stoppedProductsQuery.data?.products ?? [];
-  const productCount = purchasedProductsQuery.data?.products.length ?? null;
+  const productCount = mixGruposQuery.data?.groups.length ?? null;
   const recentInvoicedOrders = recentCommercialMotionQuery.data?.recentInvoicedOrders ?? [];
 
   return (
