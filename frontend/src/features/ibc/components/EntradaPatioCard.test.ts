@@ -118,6 +118,56 @@ describe("EntradaPatioCard — vínculo do checklist de entrada", () => {
     assert.deepEqual(chamadas, ["soda"]);
   });
 
+  it("com substituir mostra o checklist vinculado e confirma o comando", () => {
+    const chamadas: string[] = [];
+    const view = renderCard(
+      item({
+        escolha: "substituir",
+        sugestaoChecklistModeloId: "soda",
+        checklists: [{ checklistModeloId: "estrutura", nome: "Estrutural", inspecionada: false }],
+        opcoesChecklist: [
+          { checklistModeloId: "soda", nome: "Checklist Soda" },
+          { checklistModeloId: "estrutura", nome: "Estrutural" },
+        ],
+      }),
+      (checklistModeloId) => {
+        chamadas.push(checklistModeloId);
+      },
+    );
+
+    const seletor = view.getByRole("combobox", { name: "Checklist de entrada" });
+    assert.equal((seletor as HTMLSelectElement).value, "estrutura");
+    assert.deepEqual(chamadas, []);
+
+    rtl.fireEvent.click(view.getByRole("button", { name: "Vincular" }));
+
+    assert.deepEqual(chamadas, ["estrutura"]);
+  });
+
+  it("com substituir e sem operação não mostra o seletor", () => {
+    const view = rtl.render(
+      React.createElement(EntradaPatioCard, {
+        item: item({
+          escolha: "substituir",
+          sugestaoChecklistModeloId: null,
+          checklists: [{ checklistModeloId: "estrutura", nome: "Estrutural", inspecionada: false }],
+          opcoesChecklist: [{ checklistModeloId: "estrutura", nome: "Estrutural" }],
+        }),
+        concluindo: false,
+        operacao: false,
+        onInspecionar: () => undefined,
+        onConcluir: () => undefined,
+        onVincular: () => {
+          throw new Error("sem operação não chama o comando");
+        },
+      }),
+    );
+
+    assert.equal(view.queryByRole("combobox", { name: "Checklist de entrada" }), null);
+    assert.equal(view.queryByRole("button", { name: "Vincular" }), null);
+    assert.ok(view.getByText("Estrutural"));
+  });
+
   it("com nenhuma não mostra o seletor", () => {
     const view = renderCard(
       item({

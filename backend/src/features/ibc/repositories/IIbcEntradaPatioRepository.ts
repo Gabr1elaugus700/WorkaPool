@@ -4,6 +4,7 @@ import type {
   ContextoChecklistEntrada,
   DecidirAberturaEntrada,
   DecidirConclusaoEntrada,
+  DefinicaoChecklistEntrada,
   EntradaPatioAberta,
   EntradaPatioConcluida,
   EntradaPatioFilaItem,
@@ -25,13 +26,14 @@ export interface IIbcEntradaPatioRepository {
   lerContextoChecklistEntrada(ibcId: string): Promise<ContextoChecklistEntrada | null>;
 
   /**
-   * Trava o IBC, relê o contexto e grava só o vínculo que `decidir` devolve.
-   * Não apaga vínculo, não grava inspeção e não recalcula aptidão.
+   * Trava o IBC e relê o contexto. `criar` grava o vínculo. `substituir` apaga
+   * o checklist de entrada indicado e grava o novo. `manter` devolve o vínculo
+   * que já está no IBC. Não grava inspeção e não recalcula aptidão.
    */
   definirChecklistEntrada(
     ibcId: string,
     checklistModeloId: string,
-    decidir: (contexto: ContextoChecklistEntrada | null) => ChecklistEntradaGravado,
+    decidir: (contexto: ContextoChecklistEntrada | null) => DefinicaoChecklistEntrada,
   ): Promise<ChecklistEntradaGravado>;
 
   /** Trava o IBC e conclui a entrada pendente. `db` participa da transação do chamador. */

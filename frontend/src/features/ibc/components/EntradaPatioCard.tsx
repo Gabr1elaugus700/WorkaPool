@@ -29,10 +29,18 @@ export default function EntradaPatioCard({
 }: Props) {
   const pronta = entradaProntaParaConcluir(item);
   const motivo = item.motivoInaptidao ? ibcCadastroLabels.motivoInaptidao[item.motivoInaptidao] : null;
-  const mostraSeletor = operacao && item.escolha === "vincular";
-  const sugerido = item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === item.sugestaoChecklistModeloId)
-    ? item.sugestaoChecklistModeloId ?? ""
-    : "";
+  const mostraSeletor = operacao && (item.escolha === "vincular" || item.escolha === "substituir");
+  const vinculadoAgora =
+    item.escolha === "substituir"
+      ? (item.checklists.find((checklist) =>
+          item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === checklist.checklistModeloId),
+        )?.checklistModeloId ?? "")
+      : "";
+  const sugerido =
+    item.escolha === "vincular" &&
+    item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === item.sugestaoChecklistModeloId)
+      ? (item.sugestaoChecklistModeloId ?? "")
+      : vinculadoAgora;
   const [escolhido, setEscolhido] = useState(sugerido);
   const seletorId = `checklist-entrada-${item.id}`;
 

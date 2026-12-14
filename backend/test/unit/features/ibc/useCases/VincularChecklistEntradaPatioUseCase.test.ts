@@ -26,7 +26,7 @@ type IbcState = {
   motivoInaptidao: IbcMotivoInaptidao | null;
   primeiraInspecaoEm: Date | null;
   entrada: { id: string; abertoEm: Date; inspecionados: string[] } | null;
-  vinculos: Array<{ checklistModeloId: string; vinculadoEm: Date }>;
+  vinculos: Array<{ checklistModeloId: string; vinculadoEm: Date; vinculadoPorId?: string }>;
   padraoIds: string[];
   modelos: Modelo[];
 };
@@ -77,7 +77,11 @@ function montar(ibc: IbcState | null, ibcId: string, pedidoId: string | null): C
     motivoInaptidao: ibc.motivoInaptidao,
     primeiraInspecaoEm: ibc.primeiraInspecaoEm,
     entrada: ibc.entrada,
-    vinculos: ibc.vinculos.map((vinculo) => ({ ...exigir(vinculo.checklistModeloId), vinculadoEm: vinculo.vinculadoEm })),
+    vinculos: ibc.vinculos.map((vinculo) => ({
+      ...exigir(vinculo.checklistModeloId),
+      vinculadoEm: vinculo.vinculadoEm,
+      vinculadoPorId: vinculo.vinculadoPorId ?? "user-1",
+    })),
     padroes: ibc.padraoIds.map((id) => exigir(id)),
     catalogo: ibc.modelos,
     pedido: pedidoId ? porId.get(pedidoId) ?? null : null,
@@ -102,7 +106,17 @@ function setup(ibc: IbcState | null) {
     },
     async definirChecklistEntrada(ibcId: string, checklistModeloId: string, decidir) {
       definicoes.push(checklistModeloId);
-      const gravado = decidir(montar(ibc, ibcId, checklistModeloId));
+      const definicao = decidir(montar(ibc, ibcId, checklistModeloId));
+      if (definicao.acao === "manter") {
+        gravados.push(definicao.gravado);
+        return definicao.gravado;
+      }
+      if (definicao.acao === "substituir" && ibc) {
+        ibc.vinculos = ibc.vinculos.filter(
+          (vinculo) => vinculo.checklistModeloId !== definicao.removerChecklistModeloId,
+        );
+      }
+      const gravado = definicao.gravado;
       ibc?.vinculos.push({ checklistModeloId: gravado.checklistModeloId, vinculadoEm: gravado.vinculadoEm });
       gravados.push(gravado);
       return gravado;
@@ -225,7 +239,64 @@ describe("VincularChecklistEntradaPatioUseCase", () => {
     assert.deepEqual(escolha.opcoesChecklist, []);
   });
 
-  it("já com checklist de entrada responde nenhuma e recusa o comando", async () => {
+  it("substitui o checklist vinculado nesta entrada enquanto ele não foi inspecionado", async () => {
+    const avulso = modelo("avulso", [], { nome: "Avulso" });
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, ibc } = setup(ibcPendente({
+      modelos: [avulso, soda, estrutura],
+      padraoIds: ["soda"],
+      vinculos: [
+        { checklistModeloId: "avulso", vinculadoEm: VINCULO_ANTIGO },
+        { checklistModeloId: "soda", vinculadoEm: ABERTO },
+      ],
+    }));
+
+    const escolha = await useCase.lerEscolha("ibc-1");
+    const gravado = await useCase.execute({ ...comando, checklistModeloId: "estrutura" });
+
+    assert.equal(escolha.escolha, "substituir");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.deepEqual(
+      escolha.opcoesChecklist.map((opcao) => opcao.checklistModeloId),
+      ["soda", "estrutura"],
+    );
+    assert.equal(gravado.checklistModeloId, "estrutura");
+    assert.equal(gravado.situacao, "ENTRADA_PATIO");
+    assert.equal(gravado.vinculadoPorId, "user-9");
+    assert.equal(gravado.vinculadoEm.toISOString(), NOW.toISOString());
+    assert.deepEqual(
+      ibc?.vinculos.map((vinculo) => ({ id: vinculo.checklistModeloId, em: vinculo.vinculadoEm.toISOString() })),
+      [
+        { id: "avulso", em: VINCULO_ANTIGO.toISOString() },
+        { id: "estrutura", em: NOW.toISOString() },
+      ],
+    );
+  });
+
+  it("repetir o checklist já vinculado nesta entrada mantém o vínculo", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, ibc } = setup(ibcPendente({
+      modelos: [soda, estrutura],
+      padraoIds: ["estrutura"],
+      vinculos: [{ checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" }],
+    }));
+
+    const escolha = await useCase.lerEscolha("ibc-1");
+    const gravado = await useCase.execute(comando);
+
+    assert.equal(escolha.escolha, "substituir");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.equal(gravado.checklistModeloId, "soda");
+    assert.equal(gravado.vinculadoPorId, "user-1");
+    assert.equal(gravado.vinculadoEm.toISOString(), ABERTO.toISOString());
+    assert.deepEqual(ibc?.vinculos, [
+      { checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" },
+    ]);
+  });
+
+  it("recusa substituir quando o checklist de entrada foi vinculado antes da abertura", async () => {
     const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
     const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
     const { useCase, gravados, ibc } = setup(ibcPendente({
@@ -244,6 +315,154 @@ describe("VincularChecklistEntradaPatioUseCase", () => {
     assert.deepEqual(escolha.opcoesChecklist, [{ checklistModeloId: "estrutura", nome: "Estrutural" }]);
     assert.equal(gravados.length, 0);
     assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["soda"]);
+  });
+
+  it("recusa substituir depois da inspeção desta entrada nesse checklist", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, gravados, ibc } = setup(ibcPendente({
+      modelos: [soda, estrutura],
+      entrada: { id: "entrada-1", abertoEm: ABERTO, inspecionados: ["soda"] },
+      vinculos: [{ checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" }],
+    }));
+
+    const escolha = await useCase.lerEscolha("ibc-1");
+    await assert.rejects(
+      () => useCase.execute({ ...comando, checklistModeloId: "estrutura" }),
+      hasCode("IBC_ENTRADA_CHECKLIST_JA_DEFINIDO", 409),
+    );
+
+    assert.equal(escolha.escolha, "nenhuma");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.equal(gravados.length, 0);
+    assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["soda"]);
+  });
+
+  it("não trava a substituição por inspeção de outro checklist nem por inspeção anterior", async () => {
+    const avulso = modelo("avulso", [], { nome: "Avulso" });
+    const saida = modelo("saida", ["SAIDA_VIAGEM"], { nome: "Saída" });
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, ibc } = setup(ibcPendente({
+      primeiraInspecaoEm: PRIMEIRA_INSPECAO,
+      modelos: [avulso, saida, soda, estrutura],
+      entrada: { id: "entrada-1", abertoEm: ABERTO, inspecionados: ["avulso", "saida"] },
+      vinculos: [
+        { checklistModeloId: "avulso", vinculadoEm: VINCULO_ANTIGO, vinculadoPorId: "user-1" },
+        { checklistModeloId: "saida", vinculadoEm: VINCULO_ANTIGO, vinculadoPorId: "user-1" },
+        { checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" },
+      ],
+    }));
+
+    const escolha = await useCase.lerEscolha("ibc-1");
+    await useCase.execute({ ...comando, checklistModeloId: "estrutura" });
+
+    assert.equal(escolha.escolha, "substituir");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.deepEqual(
+      ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId),
+      ["avulso", "saida", "estrutura"],
+    );
+    assert.deepEqual(ibc?.entrada?.inspecionados, ["avulso", "saida"]);
+    assert.equal(ibc?.primeiraInspecaoEm?.toISOString(), PRIMEIRA_INSPECAO.toISOString());
+  });
+
+  it("recusa substituir quando há mais de um checklist de entrada", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const quimico = modelo("quimico", ["ENTRADA_PATIO"], { nome: "Químico" });
+    const { useCase, gravados, ibc } = setup(ibcPendente({
+      modelos: [soda, estrutura, quimico],
+      vinculos: [
+        { checklistModeloId: "soda", vinculadoEm: VINCULO_ANTIGO, vinculadoPorId: "user-1" },
+        { checklistModeloId: "estrutura", vinculadoEm: ABERTO, vinculadoPorId: "user-1" },
+      ],
+    }));
+
+    const escolha = await useCase.lerEscolha("ibc-1");
+    await assert.rejects(
+      () => useCase.execute({ ...comando, checklistModeloId: "quimico" }),
+      hasCode("IBC_ENTRADA_CHECKLIST_JA_DEFINIDO", 409),
+    );
+
+    assert.equal(escolha.escolha, "nenhuma");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.equal(gravados.length, 0);
+    assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["soda", "estrutura"]);
+  });
+
+  it("permite uma segunda substituição enquanto esta entrada não inspecionou o checklist", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, ibc } = setup(ibcPendente({
+      modelos: [soda, estrutura],
+      padraoIds: ["estrutura"],
+      vinculos: [{ checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" }],
+    }));
+
+    await useCase.execute({ ...comando, checklistModeloId: "estrutura" });
+    const escolha = await useCase.lerEscolha("ibc-1");
+    await useCase.execute({ ...comando, checklistModeloId: "soda" });
+
+    assert.equal(escolha.escolha, "substituir");
+    assert.equal(escolha.sugestaoChecklistModeloId, null);
+    assert.deepEqual(
+      escolha.opcoesChecklist.map((opcao) => opcao.checklistModeloId),
+      ["soda", "estrutura"],
+    );
+    assert.deepEqual(
+      ibc?.vinculos.map((vinculo) => ({ id: vinculo.checklistModeloId, em: vinculo.vinculadoEm.toISOString() })),
+      [{ id: "soda", em: NOW.toISOString() }],
+    );
+  });
+
+  it("não altera aptidão nem inspeção ao substituir", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, ibc } = setup(ibcPendente({
+      modelos: [soda, estrutura],
+      primeiraInspecaoEm: PRIMEIRA_INSPECAO,
+      vinculos: [{ checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" }],
+    }));
+    const antes = {
+      aptidao: ibc?.aptidao,
+      motivoInaptidao: ibc?.motivoInaptidao,
+      primeiraInspecaoEm: ibc?.primeiraInspecaoEm?.toISOString() ?? null,
+      inspecionados: ibc?.entrada?.inspecionados ?? [],
+    };
+
+    await useCase.execute({ ...comando, actorRole: Role.ADMIN, checklistModeloId: "estrutura" });
+
+    assert.deepEqual(
+      {
+        aptidao: ibc?.aptidao,
+        motivoInaptidao: ibc?.motivoInaptidao,
+        primeiraInspecaoEm: ibc?.primeiraInspecaoEm?.toISOString() ?? null,
+        inspecionados: ibc?.entrada?.inspecionados ?? [],
+      },
+      antes,
+    );
+    assert.equal(antes.aptidao, "INAPTO");
+    assert.equal(antes.motivoInaptidao, "AGUARDANDO_INSPECAO");
+    assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["estrutura"]);
+  });
+
+  it("recusa a substituição para papel que não é ADMIN nem ALMOX e não grava", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    for (const actorRole of [Role.LOGISTICA, Role.GERENTE_DPTO]) {
+      const { useCase, gravados, definicoes, ibc } = setup(ibcPendente({
+        modelos: [soda, estrutura],
+        vinculos: [{ checklistModeloId: "soda", vinculadoEm: ABERTO, vinculadoPorId: "user-1" }],
+      }));
+      await assert.rejects(
+        () => useCase.execute({ ...comando, actorRole, checklistModeloId: "estrutura" }),
+        hasCode("IBC_ENTRADA_FORBIDDEN", 403),
+      );
+      assert.equal(gravados.length, 0);
+      assert.equal(definicoes.length, 0);
+      assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["soda"]);
+    }
   });
 
   it("recusa o comando sem entrada pendente", async () => {

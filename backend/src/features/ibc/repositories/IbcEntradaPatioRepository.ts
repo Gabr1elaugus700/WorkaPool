@@ -6,6 +6,7 @@ import {
   ChecklistDaEntrada,
   ChecklistEntradaGravado,
   ContextoChecklistEntrada,
+  DefinicaoChecklistEntrada,
   DecidirAberturaEntrada,
   DecidirConclusaoEntrada,
   EntradaParaConcluir,
@@ -39,6 +40,7 @@ type Db = Prisma.TransactionClient | PrismaClient;
 const vinculoChecklistSelect = {
   checklistModeloId: true,
   vinculadoEm: true,
+  vinculadoPorId: true,
   checklistModelo: { select: modeloChecklistSelect },
 } satisfies Prisma.IbcChecklistVinculoSelect;
 
@@ -144,12 +146,19 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
   async definirChecklistEntrada(
     ibcId: string,
     checklistModeloId: string,
-    decidir: (contexto: ContextoChecklistEntrada | null) => ChecklistEntradaGravado,
+    decidir: (contexto: ContextoChecklistEntrada | null) => DefinicaoChecklistEntrada,
   ): Promise<ChecklistEntradaGravado> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "Ibc" WHERE "id" = ${ibcId} FOR UPDATE`;
       const contexto = await this.lerContexto(tx, ibcId, checklistModeloId);
-      const gravado = decidir(contexto);
+      const definicao = decidir(contexto);
+      if (definicao.acao === "manter") return definicao.gravado;
+      const gravado = definicao.gravado;
+      if (definicao.acao === "substituir") {
+        await tx.ibcChecklistVinculo.deleteMany({
+          where: { ibcId, checklistModeloId: definicao.removerChecklistModeloId },
+        });
+      }
       try {
         await tx.ibcChecklistVinculo.create({
           data: {
@@ -206,6 +215,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
       vinculos: ibc.checklistVinculos.map((vinculo) => ({
         ...paraModelo(vinculo.checklistModelo),
         vinculadoEm: vinculo.vinculadoEm,
+        vinculadoPorId: vinculo.vinculadoPorId,
       })),
       padroes: (ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
       catalogo: catalogo.map(paraModelo),
@@ -358,6 +368,7 @@ function paraFilaItem(row: EntradaPendenteRow, catalogo: ModeloChecklistEntrada[
     vinculos: row.ibc.checklistVinculos.map((vinculo) => ({
       ...paraModelo(vinculo.checklistModelo),
       vinculadoEm: vinculo.vinculadoEm,
+      vinculadoPorId: vinculo.vinculadoPorId,
     })),
     padroes: (row.ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
     catalogo,

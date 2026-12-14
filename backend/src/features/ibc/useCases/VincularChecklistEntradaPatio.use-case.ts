@@ -6,6 +6,7 @@ import { decidirChecklistEntrada, ehChecklistDeEntrada } from "../services/escol
 import type {
   ChecklistEntradaGravado,
   ContextoChecklistEntrada,
+  DefinicaoChecklistEntrada,
   EscolhaChecklistEntradaCard,
 } from "../types/IbcEntradaPatio.types";
 import { ibcChecklistNotFound } from "./GetIbcChecklist.use-case";
@@ -42,7 +43,8 @@ export class VincularChecklistEntradaPatioUseCase {
     return this.entradas.definirChecklistEntrada(input.ibcId, input.checklistModeloId, (contexto) => {
       const pendente = exigirEntradaPendente(contexto, input.ibcId);
       recusarChecklistIneligivel(pendente, input.checklistModeloId);
-      if (decidirChecklistEntrada(pendente).escolha === "nenhuma") {
+      const escolha = decidirChecklistEntrada(pendente).escolha;
+      if (escolha === "nenhuma") {
         throw new AppError({
           message: "Este IBC já tem checklist de entrada",
           statusCode: 409,
@@ -50,13 +52,39 @@ export class VincularChecklistEntradaPatioUseCase {
           details: { id: input.ibcId },
         });
       }
-      return {
+      const gravado: ChecklistEntradaGravado = {
         ibcId: input.ibcId,
         checklistModeloId: input.checklistModeloId,
         situacao: "ENTRADA_PATIO",
         vinculadoPorId: input.actorId,
         vinculadoEm,
       };
+      if (escolha === "substituir") {
+        const atuais = pendente.vinculos.filter(ehChecklistDeEntrada);
+        const atual = atuais[0];
+        if (!atual || atuais.length !== 1) {
+          throw new AppError({
+            message: "Este IBC já tem checklist de entrada",
+            statusCode: 409,
+            code: "IBC_ENTRADA_CHECKLIST_JA_DEFINIDO",
+            details: { id: input.ibcId },
+          });
+        }
+        if (atual.checklistModeloId === input.checklistModeloId) {
+          return {
+            acao: "manter",
+            gravado: {
+              ibcId: input.ibcId,
+              checklistModeloId: atual.checklistModeloId,
+              situacao: "ENTRADA_PATIO",
+              vinculadoPorId: atual.vinculadoPorId,
+              vinculadoEm: atual.vinculadoEm,
+            },
+          };
+        }
+        return { acao: "substituir", removerChecklistModeloId: atual.checklistModeloId, gravado };
+      }
+      return { acao: "criar", gravado };
     });
   }
 }

@@ -20,16 +20,16 @@ export function classificarEscolhaChecklistEntrada(
   return nenhumaComChecklistDeEntrada(entrada);
 }
 
-/**
- * WOR-107 devolve `nenhuma` para qualquer checklist de entrada já vinculado.
- * WOR-108 reclassifica para `substituir` o caso de exatamente um vínculo desta
- * entrada pendente (`vinculadoEm` em ou depois de `abertoEm`) sem inspeção
- * desta entrada nesse checklist. Permanecem `nenhuma`: vínculo anterior à
- * abertura, inspeção desta entrada e mais de um checklist de entrada.
- */
-export function nenhumaComChecklistDeEntrada(entrada: EntradaParaEscolhaChecklist): "nenhuma" {
-  if (entrada.checklistsDeEntrada.length === 0) return "nenhuma";
-  return "nenhuma";
+/** Chamada quando já existe checklist de entrada. `vincular` não sai daqui. */
+export function nenhumaComChecklistDeEntrada(
+  entrada: EntradaParaEscolhaChecklist,
+): Exclude<EscolhaChecklistEntrada, "vincular"> {
+  if (entrada.checklistsDeEntrada.length !== 1) return "nenhuma";
+  const checklist = entrada.checklistsDeEntrada[0];
+  if (!checklist) return "nenhuma";
+  if (checklist.vinculadoEm.getTime() < entrada.abertoEm.getTime()) return "nenhuma";
+  if (checklist.inspecionada) return "nenhuma";
+  return "substituir";
 }
 
 export function decidirChecklistEntrada(
@@ -47,8 +47,13 @@ export function decidirChecklistEntrada(
     checklistsDeEntrada,
   });
   const vinculados = new Set(contexto.vinculos.map((vinculo) => vinculo.checklistModeloId));
+  const atualId = escolha === "substituir" ? checklistsDeEntrada[0]?.checklistModeloId : undefined;
   const opcoesChecklist = contexto.catalogo
-    .filter((modelo) => ehChecklistDeEntrada(modelo) && !vinculados.has(modelo.checklistModeloId))
+    .filter(
+      (modelo) =>
+        ehChecklistDeEntrada(modelo) &&
+        (modelo.checklistModeloId === atualId || !vinculados.has(modelo.checklistModeloId)),
+    )
     .map((modelo) => ({ checklistModeloId: modelo.checklistModeloId, nome: modelo.nome }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const opcaoIds = new Set(opcoesChecklist.map((opcao) => opcao.checklistModeloId));

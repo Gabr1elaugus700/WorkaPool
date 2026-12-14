@@ -85,8 +85,7 @@ export type EntradaPatioConcluida = {
   concluidoEm: Date;
 };
 
-/** WOR-108 estende com `substituir`. */
-export type EscolhaChecklistEntrada = "vincular" | "nenhuma";
+export type EscolhaChecklistEntrada = "vincular" | "substituir" | "nenhuma";
 
 export type OpcaoChecklistEntrada = {
   checklistModeloId: string;
@@ -116,6 +115,7 @@ export type ModeloChecklistEntrada = {
 
 export type VinculoChecklistEntradaLido = ModeloChecklistEntrada & {
   vinculadoEm: Date;
+  vinculadoPorId: string;
 };
 
 /** Checklist de entrada já no IBC. WOR-108 lê `vinculadoEm` e `inspecionada`. */
@@ -152,6 +152,11 @@ export type ChecklistEntradaGravado = {
   vinculadoPorId: string;
   vinculadoEm: Date;
 };
+
+export type DefinicaoChecklistEntrada =
+  | { acao: "criar"; gravado: ChecklistEntradaGravado }
+  | { acao: "substituir"; removerChecklistModeloId: string; gravado: ChecklistEntradaGravado }
+  | { acao: "manter"; gravado: ChecklistEntradaGravado };
 
 export type EscolhaChecklistEntradaCard = {
   escolha: EscolhaChecklistEntrada;

@@ -21,7 +21,7 @@ export const entradaPatioChecklistContracts: RouteContract[] = [
     security: bearer,
     summary: "Vincula o checklist de entrada nesta entrada pendente",
     description:
-      "ADMIN e ALMOX. Só quando o IBC ainda não tem checklist de entrada. Grava o vínculo com situacao Entrada no pátio, autor e data de agora. Não recalcula aptidão e não grava inspeção.",
+      "ADMIN e ALMOX. Com a escolha vincular, grava o vínculo. Com substituir, apaga o checklist de entrada desta entrada e grava o novo, com situacao Entrada no pátio, autor e data de agora. Enviar de novo o checklist que já está vinculado mantém esse vínculo. Recusa nenhuma. Não recalcula aptidão e não grava inspeção.",
     request: {
       params: z.object({ id: z.string() }),
       body: IbcEntradaPatioHttpSchemas.vincularChecklist,
