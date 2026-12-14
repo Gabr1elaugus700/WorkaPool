@@ -11,6 +11,7 @@ import { AbrirEntradaPatioUseCase } from "../../useCases/AbrirEntradaPatio.use-c
 import { CadastrarIbcChegaramAMaisUseCase } from "../../useCases/CadastrarIbcChegaramAMais.use-case";
 import { ConcluirEntradaPatioUseCase } from "../../useCases/ConcluirEntradaPatio.use-case";
 import { ListEntradasPatioPendentesUseCase } from "../../useCases/ListEntradasPatioPendentes.use-case";
+import { VincularChecklistEntradaPatioUseCase } from "../../useCases/VincularChecklistEntradaPatio.use-case";
 
 export class IbcEntradaPatioController {
   static async listar(req: Request, res: Response): Promise<Response> {
@@ -57,6 +58,26 @@ export class IbcEntradaPatioController {
       return res.status(201).json(cadastrado);
     } catch (err: unknown) {
       return respondAppError(res, err, "Erro ao cadastrar o IBC de Chegaram a mais");
+    }
+  }
+
+  static async vincularChecklist(req: Request, res: Response): Promise<Response> {
+    try {
+      const parsed = IbcEntradaPatioHttpSchemas.vincularChecklist.safeParse(req.body);
+      if (!parsed.success) throw invalidBody("IBC_ENTRADA_CHECKLIST_INVALID_BODY", parsed.error.format());
+      const vinculo = await new VincularChecklistEntradaPatioUseCase(new IbcEntradaPatioRepository()).execute({
+        ...actor(req),
+        ibcId: String(req.params.id),
+        checklistModeloId: parsed.data.checklistModeloId,
+      });
+      return res.status(201).json({
+        checklistModeloId: vinculo.checklistModeloId,
+        situacao: vinculo.situacao,
+        vinculadoPorId: vinculo.vinculadoPorId,
+        vinculadoEm: vinculo.vinculadoEm.toISOString(),
+      });
+    } catch (err: unknown) {
+      return respondAppError(res, err, "Erro ao vincular checklist de entrada");
     }
   }
 

@@ -192,6 +192,9 @@ describe("ListEntradasPatioPendentesUseCase", () => {
         abertoEm: NOW,
         motivoInaptidao: "AGUARDANDO_INSPECAO",
         checklists: [{ checklistModeloId: "soda", nome: "Checklist Soda", inspecionada: false }],
+        escolha: "nenhuma",
+        sugestaoChecklistModeloId: null,
+        opcoesChecklist: [],
       },
     ];
     const repository = {

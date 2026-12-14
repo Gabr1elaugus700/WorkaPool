@@ -27,6 +27,9 @@ const CARGA: CargaAguardandoEntradaListItemDTO = {
       abertoEm: "2026-12-01T19:35:00.000Z",
       motivoInaptidao: "AGUARDANDO_INSPECAO",
       checklists: [],
+      escolha: "nenhuma",
+      sugestaoChecklistModeloId: null,
+      opcoesChecklist: [],
     },
   ],
 };

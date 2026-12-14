@@ -2,6 +2,8 @@ import type { IbcMotivoInaptidao } from "./ibcCadastro.types";
 
 export type EntradaPatioOrigem = "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
 
+export type EscolhaChecklistEntrada = "vincular" | "nenhuma";
+
 export type EntradaPatioFilaItem = {
   id: string;
   ibcId: string;
@@ -14,6 +16,9 @@ export type EntradaPatioFilaItem = {
     nome: string;
     inspecionada: boolean;
   }>;
+  escolha: EscolhaChecklistEntrada;
+  sugestaoChecklistModeloId: string | null;
+  opcoesChecklist: Array<{ checklistModeloId: string; nome: string }>;
 };
 
 export type EntradaPatioConcluida = {

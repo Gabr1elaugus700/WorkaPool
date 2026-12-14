@@ -28,6 +28,9 @@ function entrada(ibcId: string, identificador: string): EntradaPatioFilaItem {
     abertoEm: new Date("2026-12-01T19:00:00.000Z"),
     motivoInaptidao: "AGUARDANDO_INSPECAO",
     checklists: [],
+    escolha: "nenhuma",
+    sugestaoChecklistModeloId: null,
+    opcoesChecklist: [],
   };
 }
 

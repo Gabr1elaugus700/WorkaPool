@@ -13,6 +13,19 @@ export const ibcEntradaPatioService = {
   listar: (): Promise<EntradaPatioFilaItem[]> => apiFetchJson<EntradaPatioFilaItem[]>("/api/ibc/entradas-patio"),
   concluir: (ibcId: string): Promise<EntradaPatioConcluida> =>
     apiFetchJson<EntradaPatioConcluida>(`/api/ibc/${ibcId}/entrada-patio/concluir`, { method: "POST" }),
+  vincularChecklist: (
+    ibcId: string,
+    checklistModeloId: string,
+  ): Promise<{
+    checklistModeloId: string;
+    situacao: "ENTRADA_PATIO";
+    vinculadoPorId: string;
+    vinculadoEm: string;
+  }> =>
+    apiFetchJson(`/api/ibc/${ibcId}/entrada-patio/checklist`, {
+      method: "POST",
+      body: JSON.stringify({ checklistModeloId }),
+    }),
   cadastrarStage: (
     stageId: string,
     input: { homologado: boolean; grupoCodigo?: string },

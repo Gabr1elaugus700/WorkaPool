@@ -20,7 +20,7 @@ type Props = {
 };
 
 export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
-  const { allowed: podeOperarEntrada, concluir } = useEntradaPatio();
+  const { allowed: podeOperarEntrada, concluir, vincularChecklist } = useEntradaPatio();
   const [inspecionando, setInspecionando] = useState<EntradaPatioFilaItem | null>(null);
   const titulo = carga.destino.trim() || `Carga ${carga.codCar}`;
 
@@ -53,6 +53,10 @@ export default function ExpedicaoIbcEntradaDialog({ carga, onClose }: Props) {
                 item={item}
                 operacao={podeOperarEntrada}
                 concluindo={concluir.isPending && concluir.variables === item.ibcId}
+                vinculando={vincularChecklist.isPending && vincularChecklist.variables?.ibcId === item.ibcId}
+                onVincular={(checklistModeloId) => {
+                  vincularChecklist.mutate({ ibcId: item.ibcId, checklistModeloId });
+                }}
                 onInspecionar={setInspecionando}
                 onConcluir={(entrada) => {
                   void concluir.mutate(entrada.ibcId);

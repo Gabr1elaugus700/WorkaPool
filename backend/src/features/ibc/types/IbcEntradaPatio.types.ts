@@ -1,5 +1,6 @@
 import type { IbcMotivoInaptidao, IbcTipoCadastro } from "./IbcCadastro.types";
 import type { IbcCustodiaValue } from "./IbcExpedicao.types";
+import type { IbcChecklistMomento } from "../utils/ibcChecklistMomento";
 
 export type EntradaPatioOrigem = "RETORNO" | "TROCA" | "CHEGARAM_A_MAIS";
 
@@ -84,6 +85,14 @@ export type EntradaPatioConcluida = {
   concluidoEm: Date;
 };
 
+/** WOR-108 estende com `substituir`. */
+export type EscolhaChecklistEntrada = "vincular" | "nenhuma";
+
+export type OpcaoChecklistEntrada = {
+  checklistModeloId: string;
+  nome: string;
+};
+
 export type EntradaPatioFilaItem = {
   id: string;
   ibcId: string;
@@ -92,4 +101,60 @@ export type EntradaPatioFilaItem = {
   abertoEm: Date;
   motivoInaptidao: IbcMotivoInaptidao | null;
   checklists: Array<ChecklistDaEntrada & { inspecionada: boolean }>;
+  escolha: EscolhaChecklistEntrada;
+  sugestaoChecklistModeloId: string | null;
+  opcoesChecklist: OpcaoChecklistEntrada[];
+};
+
+export type ModeloChecklistEntrada = {
+  checklistModeloId: string;
+  nome: string;
+  ativo: boolean;
+  tipo: "IBC" | "VISTORIA";
+  momentos: IbcChecklistMomento[];
+};
+
+export type VinculoChecklistEntradaLido = ModeloChecklistEntrada & {
+  vinculadoEm: Date;
+};
+
+/** Checklist de entrada já no IBC. WOR-108 lê `vinculadoEm` e `inspecionada`. */
+export type ChecklistDeEntradaVinculado = {
+  checklistModeloId: string;
+  nome: string;
+  vinculadoEm: Date;
+  inspecionada: boolean;
+};
+
+export type EntradaParaEscolhaChecklist = {
+  abertoEm: Date;
+  checklistsDeEntrada: readonly ChecklistDeEntradaVinculado[];
+};
+
+export type ContextoChecklistEntrada = {
+  ibcId: string;
+  baixadoEm: Date | null;
+  produtoId: string | null;
+  aptidao: "APTO" | "INAPTO";
+  motivoInaptidao: IbcMotivoInaptidao | null;
+  primeiraInspecaoEm: Date | null;
+  entrada: { id: string; abertoEm: Date; inspecionados: readonly string[] } | null;
+  vinculos: VinculoChecklistEntradaLido[];
+  padroes: ModeloChecklistEntrada[];
+  catalogo: ModeloChecklistEntrada[];
+  pedido: ModeloChecklistEntrada | null;
+};
+
+export type ChecklistEntradaGravado = {
+  ibcId: string;
+  checklistModeloId: string;
+  situacao: "ENTRADA_PATIO";
+  vinculadoPorId: string;
+  vinculadoEm: Date;
+};
+
+export type EscolhaChecklistEntradaCard = {
+  escolha: EscolhaChecklistEntrada;
+  sugestaoChecklistModeloId: string | null;
+  opcoesChecklist: OpcaoChecklistEntrada[];
 };
