@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -34,17 +34,29 @@ export function OverviewCustomerMixGruposTable({
   searchTerm,
 }: OverviewCustomerMixGruposTableProps) {
   // The tree opens fully collapsed (spec); manual expand/collapse is tracked
-  // here, while an active search auto-expands matched groups via `isSearching`.
+  // here, and the search term drives it via the effect below.
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set<string>(),
   );
 
+  // Sync expand state to the search term: a non-empty term auto-expands every
+  // matched group (revealing its derivações); clearing the term collapses the
+  // whole tree again. The toggle still works in both modes because it mutates
+  // this same state rather than being overridden by an `isSearching` OR.
+  useEffect(() => {
+    const term = searchTerm.trim();
+    if (term.length > 0) {
+      setExpandedGroups(
+        new Set(
+          filterMixGruposBySearchTerm(rows, searchTerm).map((row) => row.groupCode),
+        ),
+      );
+    } else {
+      setExpandedGroups(new Set());
+    }
+  }, [searchTerm, rows]);
+
   const filteredRows = filterMixGruposBySearchTerm(rows, searchTerm);
-  // While a search is active every matched group auto-expands to reveal the
-  // matched derivações; clearing the term returns to the manual expand state
-  // (collapsed by default). Driving this from the term — not from persisted
-  // state — is what makes "clear term → collapse again" fall out naturally.
-  const isSearching = searchTerm.trim().length > 0;
 
   if (filteredRows.length === 0) {
     return (
@@ -93,7 +105,7 @@ export function OverviewCustomerMixGruposTable({
         <TableBody>
           {filteredRows.map((row) => {
             const hasDerivacoes = row.derivacoes.length > 0;
-            const isExpanded = isSearching || expandedGroups.has(row.groupCode);
+            const isExpanded = expandedGroups.has(row.groupCode);
             const derivacoesId = `mix-grupo-derivacoes-${row.groupCode}`;
 
             return (

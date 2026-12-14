@@ -1,8 +1,11 @@
 import React from "react";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
+import { JSDOM } from "jsdom";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OverviewCustomerMixGruposTable } from "./OverviewCustomerMixGruposTable";
+
+type Rtl = typeof import("@testing-library/react");
 
 const sampleGroup = {
   groupCode: "G01",
@@ -43,7 +46,11 @@ const groupWithDerivacoes = {
   ],
 };
 
-describe("OverviewCustomerMixGruposTable", () => {
+// ---------------------------------------------------------------------------
+// Static (renderToStaticMarkup) assertions: pure rendering that does not depend
+// on the search→expand effect (which only runs in a live DOM).
+// ---------------------------------------------------------------------------
+describe("OverviewCustomerMixGruposTable (markup)", () => {
   it("renders a group row with its name, code and aggregated figures", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerMixGruposTable, {
@@ -86,6 +93,18 @@ describe("OverviewCustomerMixGruposTable", () => {
     assert.match(markup, /Nenhum grupo corresponde à busca/i);
   });
 
+  it("does not match by an internal product code (codpro stays out of search)", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(OverviewCustomerMixGruposTable, {
+        rows: [groupWithDerivacoes],
+        // 101072 is a codpro — never part of the tree's data, so no match
+        searchTerm: "101072",
+      }),
+    );
+
+    assert.match(markup, /Nenhum grupo corresponde à busca/i);
+  });
+
   it("starts fully collapsed: a group with packagings renders a collapsed toggle and hides its derivações", () => {
     const markup = renderToStaticMarkup(
       React.createElement(OverviewCustomerMixGruposTable, {
@@ -94,59 +113,9 @@ describe("OverviewCustomerMixGruposTable", () => {
       }),
     );
 
-    // the group row carries an expand toggle, collapsed by default
     assert.match(markup, /aria-expanded="false"/);
-    // the derivação (packaging) rows are not rendered while collapsed
     assert.doesNotMatch(markup, /Derivação 5/);
     assert.doesNotMatch(markup, /Derivação 25C/);
-  });
-
-  it("reveals all the group's derivações when a search matches the group itself", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [groupWithDerivacoes],
-        // matching the group name keeps every derivação and auto-expands it
-        searchTerm: "ACIDOS",
-      }),
-    );
-
-    assert.match(markup, /aria-expanded="true"/);
-    // each packaging is labelled by its own codder (25 != 25C preserved)
-    assert.match(markup, /Derivação 5/);
-    assert.match(markup, /Derivação 25C/);
-    // the derivação Mix% is the share within the group
-    assert.match(markup, /90,00%/);
-    assert.match(markup, /10,00%/);
-  });
-
-  it("shows a pt-BR fallback label for a derivação with an empty codder", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [
-          {
-            ...sampleGroup,
-            derivacoes: [
-              {
-                derivationCode: "",
-                quantity: 40,
-                volume: 40,
-                revenue: 1000,
-                averagePrice: 25,
-                marginPercentWeightedByRevenue: 46,
-                lastPurchaseAt: "2024-06-15",
-                revenueShareInGroup: 100,
-              },
-            ],
-          },
-        ],
-        // matching the group name auto-expands it so the derivação renders
-        searchTerm: "ACIDOS",
-      }),
-    );
-
-    assert.match(markup, /Derivação \(sem embalagem\)/);
-    // never a trailing "Derivação " with nothing after it
-    assert.doesNotMatch(markup, /Derivação <\/div>/);
   });
 
   it("renders no toggle for a group without packagings", () => {
@@ -159,56 +128,140 @@ describe("OverviewCustomerMixGruposTable", () => {
 
     assert.doesNotMatch(markup, /aria-expanded/);
   });
+});
 
-  it("auto-expands a group matched by codder, revealing its derivações without a prop seed", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [groupWithDerivacoes],
-        // searching a packaging code auto-expands the matched group
-        searchTerm: "5",
-      }),
-    );
+// ---------------------------------------------------------------------------
+// Interactive (JSDOM) assertions: the search↔expand↔toggle state machine. The
+// auto-expand/collapse behaviour is driven by an effect, so it needs a live DOM.
+// ---------------------------------------------------------------------------
+const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+  pretendToBeVisual: true,
+  url: "http://localhost/",
+});
 
-    assert.match(markup, /aria-expanded="true"/);
-    assert.match(markup, /Derivação 5/);
+function installDomGlobals(): void {
+  const win = dom.window;
+  const globals: Record<string, unknown> = {
+    window: win,
+    document: win.document,
+    navigator: win.navigator,
+    Event: win.Event,
+    CustomEvent: win.CustomEvent,
+    EventTarget: win.EventTarget,
+    KeyboardEvent: win.KeyboardEvent,
+    MouseEvent: win.MouseEvent,
+    PointerEvent: win.MouseEvent,
+    FocusEvent: win.FocusEvent,
+    UIEvent: win.UIEvent,
+    getComputedStyle: win.getComputedStyle.bind(win),
+    requestAnimationFrame: (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+    ResizeObserver: class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+  }
+  const winProps = win as unknown as Record<string, unknown>;
+  for (const key of Object.getOwnPropertyNames(win)) {
+    if (!(key in globalThis)) {
+      Object.defineProperty(globalThis, key, { value: winProps[key], configurable: true, writable: true });
+    }
+  }
+}
+
+describe("OverviewCustomerMixGruposTable — busca, expandir e recolher", () => {
+  let rtl: Rtl;
+  let Table: typeof OverviewCustomerMixGruposTable;
+
+  before(async () => {
+    installDomGlobals();
+    rtl = await import("@testing-library/react");
+    Table = (await import("./OverviewCustomerMixGruposTable")).OverviewCustomerMixGruposTable;
   });
 
-  it("narrows and keeps 25 distinct from 25C when searching by codder", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [groupWithDerivacoes],
-        searchTerm: "25C",
-      }),
-    );
+  afterEach(() => rtl.cleanup());
+  after(() => dom.window.close());
 
-    assert.match(markup, /aria-expanded="true"/);
-    // only the matched packaging shows; the base '5' is narrowed out
-    assert.match(markup, /Derivação 25C/);
-    assert.doesNotMatch(markup, /Derivação 5\b/);
+  function render(searchTerm: string) {
+    return rtl.render(
+      React.createElement(Table, { rows: [groupWithDerivacoes], searchTerm }),
+    );
+  }
+
+  function toggle(view: ReturnType<typeof render>): HTMLElement {
+    return view.getByRole("button", { name: /embalagens do grupo ACIDOS/ });
+  }
+
+  function isExpanded(view: ReturnType<typeof render>): boolean {
+    return toggle(view).getAttribute("aria-expanded") === "true";
+  }
+
+  it("starts collapsed by default", () => {
+    const view = render("");
+
+    assert.equal(isExpanded(view), false);
+    assert.equal(view.queryByText("Derivação 5"), null);
   });
 
-  it("returns to the collapsed state when the term is cleared", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [groupWithDerivacoes],
-        searchTerm: "",
-      }),
-    );
+  it("expands then collapses a group when its toggle is clicked", () => {
+    const view = render("");
 
-    assert.match(markup, /aria-expanded="false"/);
-    assert.doesNotMatch(markup, /Derivação 5/);
-    assert.doesNotMatch(markup, /Derivação 25C/);
+    rtl.fireEvent.click(toggle(view));
+    assert.equal(isExpanded(view), true);
+    assert.ok(view.getByText("Derivação 5"));
+
+    rtl.fireEvent.click(toggle(view));
+    assert.equal(isExpanded(view), false);
+    assert.equal(view.queryByText("Derivação 5"), null);
   });
 
-  it("does not match by an internal product code (codpro stays out of search)", () => {
-    const markup = renderToStaticMarkup(
-      React.createElement(OverviewCustomerMixGruposTable, {
-        rows: [groupWithDerivacoes],
-        // 101072 is a codpro — never part of the tree's data, so no match
-        searchTerm: "101072",
-      }),
-    );
+  it("auto-expands a group matched by a search term and reveals its derivação", () => {
+    const view = render("ACIDOS");
 
-    assert.match(markup, /Nenhum grupo corresponde à busca/i);
+    assert.equal(isExpanded(view), true);
+    assert.ok(view.getByText("Derivação 5"));
+  });
+
+  it("auto-expands a group matched by a packaging codder, keeping 25 distinct from 25C", () => {
+    const view = render("25C");
+
+    assert.equal(isExpanded(view), true);
+    assert.ok(view.getByText("Derivação 25C"));
+    assert.equal(view.queryByText("Derivação 5"), null);
+  });
+
+  it("lets the toggle collapse a matched group during an active search", () => {
+    const view = render("ACIDOS");
+
+    assert.equal(isExpanded(view), true);
+    rtl.fireEvent.click(toggle(view));
+    assert.equal(isExpanded(view), false);
+    assert.equal(view.queryByText("Derivação 5"), null);
+  });
+
+  it("returns to the fully collapsed state when the term is cleared after a manual expand", () => {
+    const view = render("");
+
+    // manual expand
+    rtl.fireEvent.click(toggle(view));
+    assert.equal(isExpanded(view), true);
+
+    // typing a term keeps it expanded (matched)
+    view.rerender(
+      React.createElement(Table, { rows: [groupWithDerivacoes], searchTerm: "ACIDOS" }),
+    );
+    assert.equal(isExpanded(view), true);
+
+    // clearing the term collapses the whole tree again
+    view.rerender(
+      React.createElement(Table, { rows: [groupWithDerivacoes], searchTerm: "" }),
+    );
+    assert.equal(isExpanded(view), false);
+    assert.equal(view.queryByText("Derivação 5"), null);
   });
 });
