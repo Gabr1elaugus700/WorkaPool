@@ -7,7 +7,7 @@ import type {
   DefinicaoChecklistEntrada,
   EntradaPatioAberta,
   EntradaPatioConcluida,
-  EntradaPatioFilaItem,
+  EntradaPendenteLida,
 } from "../types/IbcEntradaPatio.types";
 
 export interface IIbcEntradaPatioRepository {
@@ -21,7 +21,7 @@ export interface IIbcEntradaPatioRepository {
     db?: Prisma.TransactionClient,
   ): Promise<EntradaPatioAberta>;
 
-  listPendentes(): Promise<EntradaPatioFilaItem[]>;
+  listPendentes(): Promise<EntradaPendenteLida[]>;
 
   lerContextoChecklistEntrada(ibcId: string): Promise<ContextoChecklistEntrada | null>;
 

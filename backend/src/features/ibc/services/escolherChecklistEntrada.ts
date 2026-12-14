@@ -1,9 +1,9 @@
 import { ibcChecklistMomento } from "../utils/ibcChecklistMomento";
 import type {
-  ContextoChecklistEntrada,
   EntradaParaEscolhaChecklist,
   EscolhaChecklistEntrada,
   EscolhaChecklistEntradaCard,
+  FatosChecklistEntrada,
   ModeloChecklistEntrada,
 } from "../types/IbcEntradaPatio.types";
 
@@ -17,11 +17,11 @@ export function classificarEscolhaChecklistEntrada(
   entrada: EntradaParaEscolhaChecklist,
 ): EscolhaChecklistEntrada {
   if (entrada.checklistsDeEntrada.length === 0) return "vincular";
-  return nenhumaComChecklistDeEntrada(entrada);
+  return escolherQuandoHaChecklistDeEntrada(entrada);
 }
 
 /** Chamada quando já existe checklist de entrada. `vincular` não sai daqui. */
-export function nenhumaComChecklistDeEntrada(
+export function escolherQuandoHaChecklistDeEntrada(
   entrada: EntradaParaEscolhaChecklist,
 ): Exclude<EscolhaChecklistEntrada, "vincular"> {
   if (entrada.checklistsDeEntrada.length !== 1) return "nenhuma";
@@ -32,23 +32,21 @@ export function nenhumaComChecklistDeEntrada(
   return "substituir";
 }
 
-export function decidirChecklistEntrada(
-  contexto: ContextoChecklistEntrada & { entrada: NonNullable<ContextoChecklistEntrada["entrada"]> },
-): EscolhaChecklistEntradaCard {
-  const inspecionados = new Set(contexto.entrada.inspecionados);
-  const checklistsDeEntrada = contexto.vinculos.filter(ehChecklistDeEntrada).map((vinculo) => ({
+export function decidirChecklistEntrada(fatos: FatosChecklistEntrada): EscolhaChecklistEntradaCard {
+  const inspecionados = new Set(fatos.entrada.inspecionados);
+  const checklistsDeEntrada = fatos.vinculos.filter(ehChecklistDeEntrada).map((vinculo) => ({
     checklistModeloId: vinculo.checklistModeloId,
     nome: vinculo.nome,
     vinculadoEm: vinculo.vinculadoEm,
     inspecionada: inspecionados.has(vinculo.checklistModeloId),
   }));
   const escolha = classificarEscolhaChecklistEntrada({
-    abertoEm: contexto.entrada.abertoEm,
+    abertoEm: fatos.entrada.abertoEm,
     checklistsDeEntrada,
   });
-  const vinculados = new Set(contexto.vinculos.map((vinculo) => vinculo.checklistModeloId));
+  const vinculados = new Set(fatos.vinculos.map((vinculo) => vinculo.checklistModeloId));
   const atualId = escolha === "substituir" ? checklistsDeEntrada[0]?.checklistModeloId : undefined;
-  const opcoesChecklist = contexto.catalogo
+  const opcoesChecklist = fatos.catalogo
     .filter(
       (modelo) =>
         ehChecklistDeEntrada(modelo) &&
@@ -59,7 +57,7 @@ export function decidirChecklistEntrada(
   const opcaoIds = new Set(opcoesChecklist.map((opcao) => opcao.checklistModeloId));
   const padroesElegiveis = [
     ...new Set(
-      contexto.padroes
+      fatos.padroes
         .map((padrao) => padrao.checklistModeloId)
         .filter((checklistModeloId) => opcaoIds.has(checklistModeloId)),
     ),

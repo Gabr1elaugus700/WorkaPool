@@ -7,7 +7,8 @@ import { IIbcEntradaPatioRepository } from "../../../../../src/features/ibc/repo
 import {
   ConclusaoEntradaPersistencia,
   EntradaParaConcluir,
-  EntradaPatioFilaItem,
+  EntradaPendenteLida,
+  ModeloChecklistEntrada,
 } from "../../../../../src/features/ibc/types/IbcEntradaPatio.types";
 import { AppError } from "../../../../../src/utils/AppError";
 
@@ -182,28 +183,37 @@ describe("ConcluirEntradaPatioUseCase", () => {
 });
 
 describe("ListEntradasPatioPendentesUseCase", () => {
-  it("lista a fila para ALMOX e recusa outros papéis", async () => {
-    const fila: EntradaPatioFilaItem[] = [
-      {
-        id: "entrada-1",
-        ibcId: "ibc-1",
-        identificador: "HMS00001",
-        origem: "RETORNO",
-        abertoEm: NOW,
-        motivoInaptidao: "AGUARDANDO_INSPECAO",
-        checklists: [{ checklistModeloId: "soda", nome: "Checklist Soda", inspecionada: false }],
-        escolha: "nenhuma",
-        sugestaoChecklistModeloId: null,
-        opcoesChecklist: [],
-      },
-    ];
+  it("decide vincular na fila para ALMOX e recusa outros papéis", async () => {
+    const soda: ModeloChecklistEntrada = {
+      checklistModeloId: "soda",
+      nome: "Checklist Soda",
+      ativo: true,
+      tipo: "IBC",
+      momentos: ["ENTRADA_PATIO"],
+    };
+    const lida: EntradaPendenteLida = {
+      id: "entrada-1",
+      ibcId: "ibc-1",
+      identificador: "HMS00001",
+      origem: "RETORNO",
+      abertoEm: NOW,
+      motivoInaptidao: "AGUARDANDO_INSPECAO",
+      inspecionados: [],
+      vinculos: [],
+      padroes: [soda],
+      catalogo: [soda],
+    };
     const repository = {
       async listPendentes() {
-        return fila;
+        return [lida];
       },
     } as Pick<IIbcEntradaPatioRepository, "listPendentes">;
     const useCase = new ListEntradasPatioPendentesUseCase(repository);
-    assert.equal(await useCase.execute(Role.ALMOX), fila);
+    const fila = await useCase.execute(Role.ALMOX);
+    assert.equal(fila[0]?.identificador, "HMS00001");
+    assert.equal(fila[0]?.escolha, "vincular");
+    assert.equal(fila[0]?.sugestaoChecklistModeloId, "soda");
+    assert.deepEqual(fila[0]?.checklists, []);
     await assert.rejects(() => useCase.execute(Role.LOGISTICA), hasCode("IBC_ENTRADA_FORBIDDEN", 403));
   });
 });

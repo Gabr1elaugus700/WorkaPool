@@ -61,7 +61,7 @@ function ibcPendente(patch: Partial<IbcState> = {}): IbcState {
   };
 }
 
-function montar(ibc: IbcState | null, ibcId: string, pedidoId: string | null): ContextoChecklistEntrada | null {
+function montar(ibc: IbcState | null, ibcId: string, modeloSolicitadoId: string | null): ContextoChecklistEntrada | null {
   if (!ibc) return null;
   const porId = new Map(ibc.modelos.map((item) => [item.checklistModeloId, item]));
   const exigir = (id: string): Modelo => {
@@ -72,10 +72,6 @@ function montar(ibc: IbcState | null, ibcId: string, pedidoId: string | null): C
   return {
     ibcId,
     baixadoEm: ibc.baixadoEm,
-    produtoId: ibc.produtoId,
-    aptidao: ibc.aptidao,
-    motivoInaptidao: ibc.motivoInaptidao,
-    primeiraInspecaoEm: ibc.primeiraInspecaoEm,
     entrada: ibc.entrada,
     vinculos: ibc.vinculos.map((vinculo) => ({
       ...exigir(vinculo.checklistModeloId),
@@ -84,7 +80,7 @@ function montar(ibc: IbcState | null, ibcId: string, pedidoId: string | null): C
     })),
     padroes: ibc.padraoIds.map((id) => exigir(id)),
     catalogo: ibc.modelos,
-    pedido: pedidoId ? porId.get(pedidoId) ?? null : null,
+    modeloSolicitado: modeloSolicitadoId ? porId.get(modeloSolicitadoId) ?? null : null,
   };
 }
 

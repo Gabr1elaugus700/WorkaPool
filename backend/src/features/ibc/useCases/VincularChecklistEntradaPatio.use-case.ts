@@ -8,6 +8,7 @@ import type {
   ContextoChecklistEntrada,
   DefinicaoChecklistEntrada,
   EscolhaChecklistEntradaCard,
+  FatosChecklistEntrada,
 } from "../types/IbcEntradaPatio.types";
 import { ibcChecklistNotFound } from "./GetIbcChecklist.use-case";
 
@@ -34,7 +35,7 @@ export class VincularChecklistEntradaPatioUseCase {
 
   async lerEscolha(ibcId: string): Promise<EscolhaChecklistEntradaCard> {
     const contexto = await this.entradas.lerContextoChecklistEntrada(ibcId);
-    return decidirChecklistEntrada(exigirEntradaPendente(contexto, ibcId));
+    return decidirChecklistEntrada(fatosDaEntrada(exigirEntradaPendente(contexto, ibcId)));
   }
 
   async execute(input: VincularChecklistEntradaPatioInput): Promise<ChecklistEntradaGravado> {
@@ -43,7 +44,7 @@ export class VincularChecklistEntradaPatioUseCase {
     return this.entradas.definirChecklistEntrada(input.ibcId, input.checklistModeloId, (contexto) => {
       const pendente = exigirEntradaPendente(contexto, input.ibcId);
       recusarChecklistIneligivel(pendente, input.checklistModeloId);
-      const escolha = decidirChecklistEntrada(pendente).escolha;
+      const escolha = decidirChecklistEntrada(fatosDaEntrada(pendente)).escolha;
       if (escolha === "nenhuma") {
         throw new AppError({
           message: "Este IBC já tem checklist de entrada",
@@ -112,13 +113,24 @@ function exigirEntradaPendente(
   return { ...contexto, entrada: contexto.entrada };
 }
 
+function fatosDaEntrada(
+  contexto: ContextoChecklistEntrada & { entrada: NonNullable<ContextoChecklistEntrada["entrada"]> },
+): FatosChecklistEntrada {
+  return {
+    entrada: contexto.entrada,
+    vinculos: contexto.vinculos,
+    padroes: contexto.padroes,
+    catalogo: contexto.catalogo,
+  };
+}
+
 function recusarChecklistIneligivel(
   contexto: ContextoChecklistEntrada,
   checklistModeloId: string,
 ): void {
-  const pedido = contexto.pedido;
-  if (!pedido || pedido.checklistModeloId !== checklistModeloId) throw ibcChecklistNotFound();
-  if (!pedido.ativo) {
+  const modeloSolicitado = contexto.modeloSolicitado;
+  if (!modeloSolicitado || modeloSolicitado.checklistModeloId !== checklistModeloId) throw ibcChecklistNotFound();
+  if (!modeloSolicitado.ativo) {
     throw new AppError({
       message: "Checklist inativo não pode ser vinculado",
       statusCode: 422,
@@ -126,15 +138,15 @@ function recusarChecklistIneligivel(
       details: { checklistModeloId },
     });
   }
-  if (pedido.tipo !== "IBC") {
+  if (modeloSolicitado.tipo !== "IBC") {
     throw new AppError({
       message: "Só checklists de IBC podem ser vinculados a um IBC",
       statusCode: 422,
       code: "IBC_CHECKLIST_TIPO_INVALIDO",
-      details: { checklistModeloId, tipo: pedido.tipo },
+      details: { checklistModeloId, tipo: modeloSolicitado.tipo },
     });
   }
-  if (!ehChecklistDeEntrada(pedido)) {
+  if (!ehChecklistDeEntrada(modeloSolicitado)) {
     throw new AppError({
       message: "Este checklist não tem o momento Entrada no pátio",
       statusCode: 422,

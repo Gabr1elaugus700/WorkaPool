@@ -8,6 +8,16 @@ import { ibcCadastroLabels } from "../utils/ibcCadastroLabels";
 import { entradaPatioOrigemLabel, entradaProntaParaConcluir } from "../utils/ibcEntradaPatio.utils";
 import type { EntradaPatioFilaItem } from "../types/ibcEntradaPatio.types";
 
+function checklistEntradaSelecionado(item: EntradaPatioFilaItem): string {
+  if (item.escolha === "substituir") {
+    const vinculado = item.checklists.length === 1 ? item.checklists[0] : undefined;
+    return vinculado?.checklistModeloId ?? "";
+  }
+  if (item.escolha !== "vincular" || item.sugestaoChecklistModeloId == null) return "";
+  const sugestao = item.sugestaoChecklistModeloId;
+  return item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === sugestao) ? sugestao : "";
+}
+
 type Props = {
   item: EntradaPatioFilaItem;
   concluindo: boolean;
@@ -30,18 +40,7 @@ export default function EntradaPatioCard({
   const pronta = entradaProntaParaConcluir(item);
   const motivo = item.motivoInaptidao ? ibcCadastroLabels.motivoInaptidao[item.motivoInaptidao] : null;
   const mostraSeletor = operacao && (item.escolha === "vincular" || item.escolha === "substituir");
-  const vinculadoAgora =
-    item.escolha === "substituir"
-      ? (item.checklists.find((checklist) =>
-          item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === checklist.checklistModeloId),
-        )?.checklistModeloId ?? "")
-      : "";
-  const sugerido =
-    item.escolha === "vincular" &&
-    item.opcoesChecklist.some((opcao) => opcao.checklistModeloId === item.sugestaoChecklistModeloId)
-      ? (item.sugestaoChecklistModeloId ?? "")
-      : vinculadoAgora;
-  const [escolhido, setEscolhido] = useState(sugerido);
+  const [escolhido, setEscolhido] = useState(checklistEntradaSelecionado(item));
   const seletorId = `checklist-entrada-${item.id}`;
 
   return (

@@ -105,6 +105,20 @@ export type EntradaPatioFilaItem = {
   opcoesChecklist: OpcaoChecklistEntrada[];
 };
 
+/** Linha pendente como a persistência a lê. A escolha do checklist fica no caso de uso. */
+export type EntradaPendenteLida = {
+  id: string;
+  ibcId: string;
+  identificador: string;
+  origem: EntradaPatioOrigem;
+  abertoEm: Date;
+  motivoInaptidao: IbcMotivoInaptidao | null;
+  inspecionados: readonly string[];
+  vinculos: VinculoChecklistEntradaLido[];
+  padroes: ModeloChecklistEntrada[];
+  catalogo: ModeloChecklistEntrada[];
+};
+
 export type ModeloChecklistEntrada = {
   checklistModeloId: string;
   nome: string;
@@ -131,18 +145,22 @@ export type EntradaParaEscolhaChecklist = {
   checklistsDeEntrada: readonly ChecklistDeEntradaVinculado[];
 };
 
+/** Fatos que a escolha lê. O comando pede o modelo à parte, em `modeloSolicitado`. */
+export type FatosChecklistEntrada = {
+  entrada: { abertoEm: Date; inspecionados: readonly string[] };
+  vinculos: readonly VinculoChecklistEntradaLido[];
+  padroes: readonly ModeloChecklistEntrada[];
+  catalogo: readonly ModeloChecklistEntrada[];
+};
+
 export type ContextoChecklistEntrada = {
   ibcId: string;
   baixadoEm: Date | null;
-  produtoId: string | null;
-  aptidao: "APTO" | "INAPTO";
-  motivoInaptidao: IbcMotivoInaptidao | null;
-  primeiraInspecaoEm: Date | null;
   entrada: { id: string; abertoEm: Date; inspecionados: readonly string[] } | null;
   vinculos: VinculoChecklistEntradaLido[];
   padroes: ModeloChecklistEntrada[];
   catalogo: ModeloChecklistEntrada[];
-  pedido: ModeloChecklistEntrada | null;
+  modeloSolicitado: ModeloChecklistEntrada | null;
 };
 
 export type ChecklistEntradaGravado = {

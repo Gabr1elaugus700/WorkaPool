@@ -1,7 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
 import { AppError } from "../../../utils/AppError";
-import { decidirChecklistEntrada, ehChecklistDeEntrada } from "../services/escolherChecklistEntrada";
 import {
   ChecklistDaEntrada,
   ChecklistEntradaGravado,
@@ -12,7 +11,7 @@ import {
   EntradaParaConcluir,
   EntradaPatioAberta,
   EntradaPatioConcluida,
-  EntradaPatioFilaItem,
+  EntradaPendenteLida,
   IbcParaAbrirEntrada,
   InspecaoDaEntrada,
   ModeloChecklistEntrada,
@@ -53,10 +52,6 @@ const padroesChecklistSelect = {
 
 const ibcChecklistEntradaSelect = {
   baixadoEm: true,
-  produtoId: true,
-  aptidao: true,
-  motivoInaptidao: true,
-  primeiraInspecaoEm: true,
   checklistVinculos: { select: vinculoChecklistSelect },
   produto: { select: padroesChecklistSelect },
   entradasPatio: {
@@ -80,11 +75,7 @@ const entradaPendenteSelect = {
   ibc: {
     select: {
       identificador: true,
-      baixadoEm: true,
-      produtoId: true,
-      aptidao: true,
       motivoInaptidao: true,
-      primeiraInspecaoEm: true,
       checklistVinculos: { select: vinculoChecklistSelect },
       produto: { select: padroesChecklistSelect },
     },
@@ -123,7 +114,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
     return db ? run(db) : this.prisma.$transaction(run);
   }
 
-  async listPendentes(): Promise<EntradaPatioFilaItem[]> {
+  async listPendentes(): Promise<EntradaPendenteLida[]> {
     const [rows, catalogo] = await Promise.all([
       this.prisma.entradaPatioIbc.findMany({
         where: { status: "PENDENTE" },
@@ -136,7 +127,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
       }),
     ]);
     const modelos = catalogo.map(paraModelo);
-    return rows.map((row) => paraFilaItem(row, modelos));
+    return rows.map((row) => paraEntradaPendente(row, modelos));
   }
 
   async lerContextoChecklistEntrada(ibcId: string): Promise<ContextoChecklistEntrada | null> {
@@ -189,7 +180,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
     ibcId: string,
     checklistModeloId: string | null,
   ): Promise<ContextoChecklistEntrada | null> {
-    const [ibc, catalogo, pedido] = await Promise.all([
+    const [ibc, catalogo, modeloSolicitado] = await Promise.all([
       db.ibc.findUnique({ where: { id: ibcId }, select: ibcChecklistEntradaSelect }),
       db.checklistModelo.findMany({ where: { tipo: "IBC" }, select: modeloChecklistSelect }),
       checklistModeloId
@@ -201,10 +192,6 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
     return {
       ibcId,
       baixadoEm: ibc.baixadoEm,
-      produtoId: ibc.produtoId,
-      aptidao: ibc.aptidao,
-      motivoInaptidao: ibc.motivoInaptidao,
-      primeiraInspecaoEm: ibc.primeiraInspecaoEm,
       entrada: entrada
         ? {
             id: entrada.id,
@@ -219,7 +206,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
       })),
       padroes: (ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
       catalogo: catalogo.map(paraModelo),
-      pedido: pedido ? paraModelo(pedido) : null,
+      modeloSolicitado: modeloSolicitado ? paraModelo(modeloSolicitado) : null,
     };
   }
 
@@ -351,31 +338,7 @@ function toParaConcluir(
   };
 }
 
-function paraFilaItem(row: EntradaPendenteRow, catalogo: ModeloChecklistEntrada[]): EntradaPatioFilaItem {
-  const entrada = {
-    id: row.id,
-    abertoEm: row.abertoEm,
-    inspecionados: row.inspecoes.map((inspecao) => inspecao.checklistModeloId),
-  };
-  const contexto = {
-    ibcId: row.ibcId,
-    baixadoEm: row.ibc.baixadoEm,
-    produtoId: row.ibc.produtoId,
-    aptidao: row.ibc.aptidao,
-    motivoInaptidao: row.ibc.motivoInaptidao,
-    primeiraInspecaoEm: row.ibc.primeiraInspecaoEm,
-    entrada,
-    vinculos: row.ibc.checklistVinculos.map((vinculo) => ({
-      ...paraModelo(vinculo.checklistModelo),
-      vinculadoEm: vinculo.vinculadoEm,
-      vinculadoPorId: vinculo.vinculadoPorId,
-    })),
-    padroes: (row.ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
-    catalogo,
-    pedido: null,
-  } satisfies ContextoChecklistEntrada;
-  const decisao = decidirChecklistEntrada({ ...contexto, entrada });
-  const feitas = new Set(entrada.inspecionados);
+function paraEntradaPendente(row: EntradaPendenteRow, catalogo: ModeloChecklistEntrada[]): EntradaPendenteLida {
   return {
     id: row.id,
     ibcId: row.ibcId,
@@ -383,15 +346,14 @@ function paraFilaItem(row: EntradaPendenteRow, catalogo: ModeloChecklistEntrada[
     origem: row.origem,
     abertoEm: row.abertoEm,
     motivoInaptidao: row.ibc.motivoInaptidao,
-    checklists: contexto.vinculos
-      .filter(ehChecklistDeEntrada)
-      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-      .map((vinculo) => ({
-        checklistModeloId: vinculo.checklistModeloId,
-        nome: vinculo.nome,
-        inspecionada: feitas.has(vinculo.checklistModeloId),
-      })),
-    ...decisao,
+    inspecionados: row.inspecoes.map((inspecao) => inspecao.checklistModeloId),
+    vinculos: row.ibc.checklistVinculos.map((vinculo) => ({
+      ...paraModelo(vinculo.checklistModelo),
+      vinculadoEm: vinculo.vinculadoEm,
+      vinculadoPorId: vinculo.vinculadoPorId,
+    })),
+    padroes: (row.ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
+    catalogo,
   };
 }
 
