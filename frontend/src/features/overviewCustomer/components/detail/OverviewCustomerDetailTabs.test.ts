@@ -10,7 +10,7 @@ describe("OverviewCustomerDetailTabs", () => {
       React.createElement(OverviewCustomerDetailTabs, {
         activeTab: "overview",
         onTabChange: () => undefined,
-        productCount: 14,
+        groupCount: 14,
         overviewPanel: React.createElement("p", null, "Painel visao geral"),
         historyPanel: React.createElement("p", null, "Painel historico"),
         productsPanel: React.createElement("p", null, "Painel produtos"),

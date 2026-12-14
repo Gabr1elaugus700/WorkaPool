@@ -119,16 +119,36 @@ describe("GetOverviewCustomerMixGruposUseCase", () => {
     );
   });
 
-  it("returns 404 when the customer has no mix-grupos slice", async () => {
+  it("returns empty groups when the customer exists but the mix-grupos slice is missing", async () => {
     const store = new InMemoryOverviewCustomerSyncStore();
     store.seedSuccessfulSnapshot(
       {
-        id: "snap-mix-404",
+        id: "snap-mix-empty",
         publishedAt: new Date("2026-01-10T00:00:00.000Z"),
         payload: {
           "dados-gerais-cliente": {
             customers: { "123": identityCustomer(10) },
           },
+          "mix-grupos": { customers: {} },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const useCase = new GetOverviewCustomerMixGruposUseCase(store);
+
+    const result = await useCase.execute({ customerCode: 123, role: Role.ADMIN });
+
+    assert.deepStrictEqual(result, { customerCode: 123, groups: [] });
+  });
+
+  it("404s a customer that is absent from the Overview snapshot", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-mix-unknown",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": { customers: {} },
           "mix-grupos": { customers: {} },
         },
       },

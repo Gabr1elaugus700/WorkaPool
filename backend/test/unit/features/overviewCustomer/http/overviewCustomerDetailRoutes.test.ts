@@ -1195,11 +1195,11 @@ describe("Overview customer detail HTTP", () => {
     assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_FORBIDDEN");
   });
 
-  it("returns 404 on mix-grupos when the customer has no synced slice", async () => {
+  it("returns empty mix-grupos when the customer exists but the slice is missing", async () => {
     const store = new InMemoryOverviewCustomerSyncStore();
     store.seedSuccessfulSnapshot(
       {
-        id: "snap-mix-404",
+        id: "snap-mix-empty",
         publishedAt: new Date("2026-01-10T00:00:00.000Z"),
         payload: {
           "dados-gerais-cliente": {
@@ -1216,8 +1216,33 @@ describe("Overview customer detail HTTP", () => {
       .get("/api/overview/customers/123/mix-grupos")
       .set("Authorization", `Bearer ${createToken("ADMIN")}`);
 
-    assert.strictEqual(response.status, 404);
-    assert.strictEqual(response.body.code, "OVERVIEW_CUSTOMER_NOT_FOUND");
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body, { customerCode: 123, groups: [] });
+  });
+
+  it("allows GERENTE_DPTO to read mix-grupos for any synced customer", async () => {
+    const store = new InMemoryOverviewCustomerSyncStore();
+    store.seedSuccessfulSnapshot(
+      {
+        id: "snap-mix-gerente",
+        publishedAt: new Date("2026-01-10T00:00:00.000Z"),
+        payload: {
+          "dados-gerais-cliente": {
+            customers: { "123": identityCustomer(10) },
+          },
+          "mix-grupos": { customers: { "123": [] } },
+        },
+      },
+      new Date("2026-01-10T00:00:00.000Z"),
+    );
+    const app = createApp(store);
+
+    const response = await request(app)
+      .get("/api/overview/customers/123/mix-grupos")
+      .set("Authorization", `Bearer ${createToken("GERENTE_DPTO")}`);
+
+    assert.strictEqual(response.status, 200);
+    assert.deepStrictEqual(response.body, { customerCode: 123, groups: [] });
   });
 
   it("returns stopped products payload ordered by faturamento histórico for authorized users", async () => {

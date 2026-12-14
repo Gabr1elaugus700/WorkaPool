@@ -157,7 +157,7 @@ export function OverviewCustomerDetailView() {
   const products = purchasedProductsQuery.data?.products ?? [];
   const mixGrupos = mixGruposQuery.data?.groups ?? [];
   const stoppedProducts = stoppedProductsQuery.data?.products ?? [];
-  const productCount = mixGruposQuery.data?.groups.length ?? null;
+  const groupCount = mixGruposQuery.data?.groups.length ?? null;
   const recentInvoicedOrders = recentCommercialMotionQuery.data?.recentInvoicedOrders ?? [];
 
   return (
@@ -204,7 +204,7 @@ export function OverviewCustomerDetailView() {
         <OverviewCustomerDetailTabs
           activeTab={activeTab}
           onTabChange={setActiveTab}
-          productCount={productCount}
+          groupCount={groupCount}
           overviewPanel={
             <OverviewCustomerDetailOverviewPanel
               customerCode={customerCode}

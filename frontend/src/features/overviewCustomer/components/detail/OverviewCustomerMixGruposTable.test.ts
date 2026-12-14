@@ -235,6 +235,47 @@ describe("OverviewCustomerMixGruposTable — busca, expandir e recolher", () => 
     assert.equal(view.queryByText("Derivação 5"), null);
   });
 
+  it("matches '25' by substring, revealing both 25 and 25C but not an unrelated codder", () => {
+    const groupWith25 = {
+      ...groupWithDerivacoes,
+      derivacoes: [
+        {
+          derivationCode: "25",
+          quantity: 20,
+          volume: 20,
+          revenue: 500,
+          averagePrice: 25,
+          marginPercentWeightedByRevenue: 40,
+          lastPurchaseAt: "2024-05-01",
+          revenueShareInGroup: 50,
+        },
+        ...groupWithDerivacoes.derivacoes,
+      ],
+    };
+
+    // "25" is a substring of both "25" and "25C" (but not "5"): the wiring must
+    // reveal both derivações, matching the util's contract.
+    const hit = rtl.render(
+      React.createElement(Table, { rows: [groupWith25], searchTerm: "25" }),
+    );
+    assert.equal(
+      hit.getByRole("button", { name: /embalagens do grupo ACIDOS/ })
+        .getAttribute("aria-expanded"),
+      "true",
+    );
+    assert.ok(hit.getByText("Derivação 25"));
+    assert.ok(hit.getByText("Derivação 25C"));
+    assert.equal(hit.queryByText("Derivação 5"), null);
+    rtl.cleanup();
+
+    // A term that is not a substring of any codder must not drag 25C in alone.
+    const miss = rtl.render(
+      React.createElement(Table, { rows: [groupWith25], searchTerm: "26" }),
+    );
+    assert.equal(miss.queryByText("Derivação 25C"), null);
+    assert.match(miss.container.textContent ?? "", /Nenhum grupo corresponde à busca/i);
+  });
+
   it("lets the toggle collapse a matched group during an active search", () => {
     const view = render("ACIDOS");
 

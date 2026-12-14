@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Progress } from "@/components/ui/progress";
 import {
   Table,
@@ -39,24 +39,24 @@ export function OverviewCustomerMixGruposTable({
     () => new Set<string>(),
   );
 
+  // Filter once per render; both the auto-expand effect and the row rendering
+  // read this same list, so the two passes can never diverge.
+  const filteredRows = useMemo(
+    () => filterMixGruposBySearchTerm(rows, searchTerm),
+    [rows, searchTerm],
+  );
+
   // Sync expand state to the search term: a non-empty term auto-expands every
   // matched group (revealing its derivações); clearing the term collapses the
   // whole tree again. The toggle still works in both modes because it mutates
   // this same state rather than being overridden by an `isSearching` OR.
   useEffect(() => {
-    const term = searchTerm.trim();
-    if (term.length > 0) {
-      setExpandedGroups(
-        new Set(
-          filterMixGruposBySearchTerm(rows, searchTerm).map((row) => row.groupCode),
-        ),
-      );
+    if (searchTerm.trim().length > 0) {
+      setExpandedGroups(new Set(filteredRows.map((row) => row.groupCode)));
     } else {
       setExpandedGroups(new Set());
     }
-  }, [searchTerm, rows]);
-
-  const filteredRows = filterMixGruposBySearchTerm(rows, searchTerm);
+  }, [searchTerm, filteredRows]);
 
   if (filteredRows.length === 0) {
     return (
