@@ -35,6 +35,9 @@ export function createOverviewCustomerSyncRuntime(
       // own default Senior queries.
       undefined,
       undefined,
+      // mix-grupos: group comes from the Senior LEFT JOIN on grppro (not the
+      // mirror), so its default Senior query reads sqlPool directly, no prisma.
+      undefined,
     ),
   );
 

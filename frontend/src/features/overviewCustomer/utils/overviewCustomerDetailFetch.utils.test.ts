@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  shouldFetchMixGrupos,
   shouldFetchMonthlyEvolution,
   shouldFetchPurchasedProducts,
   shouldFetchRecentCommercialMotion,
@@ -15,10 +16,18 @@ describe("overviewCustomerDetailFetch.utils", () => {
     assert.equal(shouldFetchMonthlyEvolution("motion"), false);
   });
 
-  it("fetches purchased products on overview and products tabs", () => {
+  it("fetches purchased products only on the overview tab (ABC card)", () => {
     assert.equal(shouldFetchPurchasedProducts("overview"), true);
-    assert.equal(shouldFetchPurchasedProducts("products"), true);
+    assert.equal(shouldFetchPurchasedProducts("products"), false);
     assert.equal(shouldFetchPurchasedProducts("history"), false);
+    assert.equal(shouldFetchPurchasedProducts("motion"), false);
+  });
+
+  it("fetches mix por grupo on overview (tab badge) and products tabs", () => {
+    assert.equal(shouldFetchMixGrupos("overview"), true);
+    assert.equal(shouldFetchMixGrupos("products"), true);
+    assert.equal(shouldFetchMixGrupos("history"), false);
+    assert.equal(shouldFetchMixGrupos("motion"), false);
   });
 
   it("fetches recent commercial motion on overview and motion tabs", () => {

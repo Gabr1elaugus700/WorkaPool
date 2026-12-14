@@ -1,15 +1,15 @@
 import { useState } from "react";
-import type { OverviewCustomerPurchasedProduct } from "../../types/overviewCustomerPurchasedProducts.types";
+import { Input } from "@/components/ui/input";
+import type { OverviewCustomerMixGrupo } from "../../types/overviewCustomerMixGrupos.types";
 import type { OverviewCustomerStoppedProduct } from "../../types/overviewCustomerStoppedProducts.types";
 import { OverviewCustomerSectionCard } from "../OverviewCustomerSectionCard";
 import { OverviewCustomerStateMessage } from "../OverviewCustomerStateMessage";
-import { OverviewCustomerProductsToolbar } from "./OverviewCustomerProductsToolbar";
-import { OverviewCustomerPurchasedProductsTable } from "./OverviewCustomerPurchasedProductsTable";
+import { OverviewCustomerMixGruposTable } from "./OverviewCustomerMixGruposTable";
 import { OverviewCustomerStoppedProductsTable } from "./OverviewCustomerStoppedProductsTable";
 import { OverviewCustomerSectionCardSkeleton } from "./OverviewCustomerSectionCardSkeleton";
 
 type OverviewCustomerDetailProductsPanelProps = {
-  rows: OverviewCustomerPurchasedProduct[];
+  groups: OverviewCustomerMixGrupo[];
   isLoading: boolean;
   isError: boolean;
   stoppedRows?: OverviewCustomerStoppedProduct[];
@@ -17,27 +17,31 @@ type OverviewCustomerDetailProductsPanelProps = {
   isStoppedError?: boolean;
 };
 
-function PurchasedSection({
+const MIX_GRUPOS_DESCRIPTION =
+  "Mix por grupo de produto, somando todos os itens de cada grupo. Valores na posição da última sincronização.";
+
+function MixGruposSection({
   rows,
   isLoading,
   isError,
 }: {
-  rows: OverviewCustomerPurchasedProduct[];
+  rows: OverviewCustomerMixGrupo[];
   isLoading: boolean;
   isError: boolean;
 }) {
   const [searchTerm, setSearchTerm] = useState("");
-  const title = isLoading || isError || rows.length === 0
-    ? "Produtos comprados"
-    : `Produtos comprados (${rows.length})`;
+  const title =
+    isLoading || isError || rows.length === 0
+      ? "Produtos & Mix por grupo"
+      : `Produtos & Mix por grupo (${rows.length})`;
 
   if (isLoading) {
     return (
       <OverviewCustomerSectionCardSkeleton
         title={title}
-        description="Produtos com maior impacto no faturamento e na recorrência de compra."
+        description={MIX_GRUPOS_DESCRIPTION}
         skeletonClassName="h-48"
-        loadingLabel="Carregando produtos comprados deste cliente."
+        loadingLabel="Carregando mix por grupo deste cliente."
       />
     );
   }
@@ -46,7 +50,7 @@ function PurchasedSection({
     return (
       <OverviewCustomerSectionCard title={title} className="border-muted" contentClassName="py-1">
         <OverviewCustomerStateMessage
-          message="Não foi possível carregar os produtos comprados deste cliente."
+          message="Não foi possível carregar o mix por grupo deste cliente."
           tone="destructive"
         />
       </OverviewCustomerSectionCard>
@@ -56,7 +60,7 @@ function PurchasedSection({
   if (rows.length === 0) {
     return (
       <OverviewCustomerSectionCard title={title} className="border-muted" contentClassName="py-1">
-        <OverviewCustomerStateMessage message="Nenhum produto comprado disponível para este cliente." />
+        <OverviewCustomerStateMessage message="Nenhum grupo de produto disponível para este cliente." />
       </OverviewCustomerSectionCard>
     );
   }
@@ -64,16 +68,24 @@ function PurchasedSection({
   return (
     <OverviewCustomerSectionCard
       title={title}
-      description="Produtos com maior impacto no faturamento e na recorrência de compra."
+      description={MIX_GRUPOS_DESCRIPTION}
       className="border-muted"
       contentClassName="space-y-4"
     >
-      <OverviewCustomerProductsToolbar
-        searchTerm={searchTerm}
-        onSearchTermChange={setSearchTerm}
-        productCount={rows.length}
-      />
-      <OverviewCustomerPurchasedProductsTable rows={rows} searchTerm={searchTerm} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-muted-foreground">
+          {rows.length} grupo{rows.length === 1 ? "" : "s"} no mix
+        </p>
+        <Input
+          type="search"
+          placeholder="Buscar por grupo ou código"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          className="max-w-sm"
+          aria-label="Buscar grupos por nome ou código"
+        />
+      </div>
+      <OverviewCustomerMixGruposTable rows={rows} searchTerm={searchTerm} />
     </OverviewCustomerSectionCard>
   );
 }
@@ -128,7 +140,7 @@ function StoppedSection({
 }
 
 export function OverviewCustomerDetailProductsPanel({
-  rows,
+  groups,
   isLoading,
   isError,
   stoppedRows = [],
@@ -137,7 +149,7 @@ export function OverviewCustomerDetailProductsPanel({
 }: OverviewCustomerDetailProductsPanelProps) {
   return (
     <div className="space-y-4">
-      <PurchasedSection rows={rows} isLoading={isLoading} isError={isError} />
+      <MixGruposSection rows={groups} isLoading={isLoading} isError={isError} />
       <StoppedSection
         rows={stoppedRows}
         isLoading={isStoppedLoading}

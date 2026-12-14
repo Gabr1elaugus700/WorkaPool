@@ -7,6 +7,7 @@ import type { OverviewCustomerMonthlyEvolutionSeed } from "../../../../../src/fe
 import type { OverviewCustomerPurchasedProductsSeed } from "../../../../../src/features/overviewCustomer/sync/materializeOverviewCustomerPurchasedProducts";
 import type { OverviewCustomerRecentCommercialMotionSeed } from "../../../../../src/features/overviewCustomer/sync/materializeOverviewCustomerRecentCommercialMotion";
 import type { OverviewCustomerWinsByGroupSeed } from "../../../../../src/features/overviewCustomer/sync/materializeOverviewCustomerWinsByGroup";
+import type { OverviewCustomerMixGruposSeed } from "../../../../../src/features/overviewCustomer/sync/materializeOverviewCustomerMixGrupos";
 
 describe("createOverviewCustomerSyncSteps", () => {
   it("builds identity, summary and recent motion snapshots", async () => {
@@ -69,6 +70,23 @@ describe("createOverviewCustomerSyncSteps", () => {
           invoiceNumber: 555,
           issuedAt: "2026-08-01",
           productCode: "101072",
+          quantityInvoiced: 4,
+          quantityReturned: 0,
+          unitPrice: 20,
+          lineMarginPercent: 30,
+        },
+      ],
+    };
+    const mixGruposSeed: Pick<OverviewCustomerMixGruposSeed, "lines"> = {
+      lines: [
+        {
+          customerCode: 123,
+          orderId: 9001,
+          issuedAt: "2026-08-01",
+          productCode: "101072",
+          groupCode: "G01",
+          groupName: "TUBOS",
+          derivationCode: "5",
           quantityInvoiced: 4,
           quantityReturned: 0,
           unitPrice: 20,
@@ -170,9 +188,12 @@ describe("createOverviewCustomerSyncSteps", () => {
       {
         fetchSeed: async () => summarySeed,
       },
+      {
+        fetchSeed: async () => mixGruposSeed,
+      },
     );
 
-    assert.strictEqual(steps.length, 10);
+    assert.strictEqual(steps.length, 11);
     assert.strictEqual(steps[0].name, "dados-gerais-cliente");
     assert.strictEqual(steps[1].name, "resumo-comercial");
     assert.strictEqual(steps[4].name, "ganhos-por-grupo");
@@ -181,6 +202,7 @@ describe("createOverviewCustomerSyncSteps", () => {
     assert.strictEqual(steps[7].name, "produtos-parados");
     assert.strictEqual(steps[8].name, "relevancia-carteira");
     assert.strictEqual(steps[9].name, "status-cliente");
+    assert.strictEqual(steps[10].name, "mix-grupos");
 
     const firstResult = await steps[0].execute();
     assert.ok(typeof firstResult === "object" && firstResult !== null);
@@ -297,6 +319,28 @@ describe("createOverviewCustomerSyncSteps", () => {
       tone: "neutral",
       label: "Estável",
     });
+
+    const mixGruposResult = await steps[10].execute();
+    assert.ok(typeof mixGruposResult === "object" && mixGruposResult !== null);
+    const mixGruposRecord = mixGruposResult as {
+      customers: Record<
+        string,
+        Array<{
+          groupCode: string;
+          groupName: string;
+          derivacoes: Array<{ derivationCode: string; revenueShareInGroup: number }>;
+        }>
+      >;
+      metadata: { customerCount: number };
+    };
+    assert.strictEqual(mixGruposRecord.metadata.customerCount, 1);
+    const mixGroup = mixGruposRecord.customers["123"][0];
+    assert.strictEqual(mixGroup.groupCode, "G01");
+    assert.strictEqual(mixGroup.groupName, "TUBOS");
+    // WOR-104: the step now publishes the group's packagings (codder).
+    assert.strictEqual(mixGroup.derivacoes.length, 1);
+    assert.strictEqual(mixGroup.derivacoes[0].derivationCode, "5");
+    assert.strictEqual(mixGroup.derivacoes[0].revenueShareInGroup, 100);
   });
 
   it("wires monthly evolution sync step with customer snapshot output", async () => {
@@ -330,6 +374,7 @@ describe("createOverviewCustomerSyncSteps", () => {
       { fetchSeed: async () => ({ lines: [] }) },
       { fetchSeed: async () => ({ customers: [] }) },
       { fetchSeed: async () => ({ rows: [] }) },
+      { fetchSeed: async () => ({ lines: [] }) },
       { fetchSeed: async () => ({ lines: [] }) },
     );
 

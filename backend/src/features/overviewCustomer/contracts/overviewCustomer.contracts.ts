@@ -12,6 +12,10 @@ import {
   overviewCustomerGroupGanhosResponseSchema,
 } from "../schemas/overviewCustomerGroupGanhos.schemas";
 import {
+  getOverviewCustomerMixGruposSchema,
+  overviewCustomerMixGruposResponseSchema,
+} from "../schemas/overviewCustomerMixGrupos.schemas";
+import {
   createOverviewCustomerObservationBodyContractSchema,
   listOverviewCustomerObservationsQuerySchema,
   overviewCustomerObservationListResponseSchema,
@@ -70,6 +74,26 @@ export const overviewCustomerContracts: RouteContract[] = [
       "200": {
         description: "Até 5 grupos ordenados por share de faturamento",
         schema: overviewCustomerAbcGroupsResponseSchema,
+      },
+      ...overviewErrorResponses,
+    },
+  },
+  {
+    method: "get",
+    path: "/api/overview/customers/{clienteId}/mix-grupos",
+    summary: "Árvore de Mix por grupo → derivação do cliente no Overview",
+    description:
+      "Mix por CODGRP (nível grupo) expandindo em CODDER (nível derivação/embalagem), somando todos os codpros. Dois Mix% distintos: revenueShare (grupo/total do cliente) e revenueShareInGroup (derivação/grupo). Cliente existente sem fatia de mix retorna 200 com groups: [].",
+    tags: ["OverviewCustomer"],
+    validationSchema: getOverviewCustomerMixGruposSchema,
+    request: {
+      params: getOverviewCustomerMixGruposSchema.shape.params,
+    },
+    responses: {
+      "200": {
+        description:
+          "Grupos ordenados por share de faturamento, cada um com suas derivações",
+        schema: overviewCustomerMixGruposResponseSchema,
       },
       ...overviewErrorResponses,
     },

@@ -10,7 +10,7 @@ describe("OverviewCustomerDetailTabs", () => {
       React.createElement(OverviewCustomerDetailTabs, {
         activeTab: "overview",
         onTabChange: () => undefined,
-        productCount: 14,
+        groupCount: 14,
         overviewPanel: React.createElement("p", null, "Painel visao geral"),
         historyPanel: React.createElement("p", null, "Painel historico"),
         productsPanel: React.createElement("p", null, "Painel produtos"),
@@ -21,7 +21,7 @@ describe("OverviewCustomerDetailTabs", () => {
     assert.match(markup, /Visão Geral 360°/);
     assert.match(markup, /Histórico &amp; Gráficos|Histórico & Gráficos/);
     assert.match(markup, /Produtos &amp; Mix|Produtos & Mix/);
-    assert.match(markup, /14 itens/);
+    assert.match(markup, /14 grupos/);
     assert.match(markup, /Painel visao geral/);
     assert.doesNotMatch(markup, /Painel historico/);
   });

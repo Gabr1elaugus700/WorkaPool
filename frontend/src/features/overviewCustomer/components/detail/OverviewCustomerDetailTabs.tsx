@@ -9,7 +9,7 @@ import {
 type OverviewCustomerDetailTabsProps = {
   activeTab: OverviewCustomerDetailTabId;
   onTabChange: (tab: OverviewCustomerDetailTabId) => void;
-  productCount: number | null;
+  groupCount: number | null;
   overviewPanel: ReactNode;
   historyPanel: ReactNode;
   productsPanel: ReactNode;
@@ -47,7 +47,7 @@ function resolvePanel(
 export function OverviewCustomerDetailTabs({
   activeTab,
   onTabChange,
-  productCount,
+  groupCount,
   overviewPanel,
   historyPanel,
   productsPanel,
@@ -81,9 +81,9 @@ export function OverviewCustomerDetailTabs({
               onClick={() => onTabChange(tabId)}
             >
               {tab.label}
-              {tabId === OVERVIEW_CUSTOMER_DETAIL_TABS.products.id && productCount != null ? (
+              {tabId === OVERVIEW_CUSTOMER_DETAIL_TABS.products.id && groupCount != null ? (
                 <Badge variant="secondary" className="text-xs">
-                  {productCount} itens
+                  {groupCount} grupos
                 </Badge>
               ) : null}
             </button>

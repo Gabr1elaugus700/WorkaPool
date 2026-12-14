@@ -4,6 +4,7 @@ import type { GetOverviewCustomerDetailUseCase } from "../../useCases/GetOvervie
 import type { GetOverviewCustomerMonthlyEvolutionUseCase } from "../../useCases/GetOverviewCustomerMonthlyEvolutionUseCase";
 import type { GetOverviewCustomerRecentCommercialMotionUseCase } from "../../useCases/GetOverviewCustomerRecentCommercialMotionUseCase";
 import type { GetOverviewCustomerPurchasedProductsUseCase } from "../../useCases/GetOverviewCustomerPurchasedProductsUseCase";
+import type { GetOverviewCustomerMixGruposUseCase } from "../../useCases/GetOverviewCustomerMixGruposUseCase";
 import type { GetOverviewCustomerStoppedProductsUseCase } from "../../useCases/GetOverviewCustomerStoppedProductsUseCase";
 import type { GetOverviewCustomerAbcGroupsUseCase } from "../../useCases/GetOverviewCustomerAbcGroupsUseCase";
 import type { GetOverviewCustomerGroupAnaliseUseCase } from "../../useCases/GetOverviewCustomerGroupAnaliseUseCase";
@@ -17,6 +18,7 @@ export type OverviewCustomerDetailControllerDeps = {
   getMonthlyEvolution: GetOverviewCustomerMonthlyEvolutionUseCase;
   getRecentCommercialMotion: GetOverviewCustomerRecentCommercialMotionUseCase;
   getPurchasedProducts: GetOverviewCustomerPurchasedProductsUseCase;
+  getMixGrupos: GetOverviewCustomerMixGruposUseCase;
   getStoppedProducts: GetOverviewCustomerStoppedProductsUseCase;
   getAbcGroups: GetOverviewCustomerAbcGroupsUseCase;
   getGroupGanhos: GetOverviewCustomerGroupGanhosUseCase;
@@ -54,22 +56,14 @@ export class OverviewCustomerDetailController {
 
   getByCustomerCode = async (req: Request, res: Response): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getDetail.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -84,22 +78,14 @@ export class OverviewCustomerDetailController {
     res: Response,
   ): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getMonthlyEvolution.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -114,22 +100,14 @@ export class OverviewCustomerDetailController {
     res: Response,
   ): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getAbcGroups.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -266,22 +244,36 @@ export class OverviewCustomerDetailController {
     res: Response,
   ): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getPurchasedProducts.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
+        codRep: req.user?.codRep,
+      });
+
+      return res.status(200).json(result);
+    } catch (error: unknown) {
+      return this.mapError(res, error);
+    }
+  };
+
+  getMixGruposByCustomerCode = async (
+    req: Request,
+    res: Response,
+  ): Promise<Response> => {
+    try {
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
+      }
+
+      const result = await this.deps.getMixGrupos.execute({
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -296,22 +288,14 @@ export class OverviewCustomerDetailController {
     res: Response,
   ): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getStoppedProducts.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -326,22 +310,14 @@ export class OverviewCustomerDetailController {
     res: Response,
   ): Promise<Response> => {
     try {
-      const rawCustomerCode = Number(req.params.clienteId);
-      if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
-        return res.status(400).json({
-          error: "clienteId inválido",
-          code: "OVERVIEW_CUSTOMER_INVALID_ID",
-        });
-      }
-
-      const role = req.user?.role;
-      if (!role) {
-        return res.status(401).json({ error: "Usuário não autenticado" });
+      const edge = resolveCustomerEdge(req, res);
+      if (!edge) {
+        return res;
       }
 
       const result = await this.deps.getRecentCommercialMotion.execute({
-        customerCode: rawCustomerCode,
-        role,
+        customerCode: edge.customerCode,
+        role: edge.role,
         codRep: req.user?.codRep,
       });
 
@@ -358,6 +334,34 @@ export class OverviewCustomerDetailController {
       "Erro ao buscar detalhes do cliente no Overview",
     );
   }
+}
+
+type CustomerEdge = {
+  customerCode: number;
+  role: NonNullable<Request["user"]>["role"];
+};
+
+// Shared HTTP-edge guard for the per-customer handlers: parses clienteId and
+// requires an authenticated role. On failure it writes the 400/401 response and
+// returns null, so the caller just bails out; wallet scoping stays in the
+// use-case (assertOverviewCustomerAccess).
+function resolveCustomerEdge(req: Request, res: Response): CustomerEdge | null {
+  const rawCustomerCode = Number(req.params.clienteId);
+  if (!Number.isInteger(rawCustomerCode) || rawCustomerCode <= 0) {
+    res.status(400).json({
+      error: "clienteId inválido",
+      code: "OVERVIEW_CUSTOMER_INVALID_ID",
+    });
+    return null;
+  }
+
+  const role = req.user?.role;
+  if (!role) {
+    res.status(401).json({ error: "Usuário não autenticado" });
+    return null;
+  }
+
+  return { customerCode: rawCustomerCode, role };
 }
 
 function parseGrupoCodigo(rawGrupoCodigo: string | undefined): string | null {
