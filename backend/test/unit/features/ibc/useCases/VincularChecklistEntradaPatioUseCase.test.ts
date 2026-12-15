@@ -313,6 +313,28 @@ describe("VincularChecklistEntradaPatioUseCase", () => {
     assert.deepEqual(ibc?.vinculos.map((vinculo) => vinculo.checklistModeloId), ["soda"]);
   });
 
+  it("recusa com 409, a mensagem e o id do IBC quando o checklist de entrada já está definido", async () => {
+    const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
+    const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
+    const { useCase, gravados } = setup(ibcPendente({
+      modelos: [soda, estrutura],
+      vinculos: [{ checklistModeloId: "soda", vinculadoEm: VINCULO_ANTIGO }],
+    }));
+
+    await assert.rejects(
+      () => useCase.execute({ ...comando, checklistModeloId: "estrutura" }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 409);
+        assert.equal(error.code, "IBC_ENTRADA_CHECKLIST_JA_DEFINIDO");
+        assert.equal(error.message, "Este IBC já tem checklist de entrada");
+        assert.deepEqual(error.details, { id: "ibc-1" });
+        return true;
+      },
+    );
+    assert.equal(gravados.length, 0);
+  });
+
   it("recusa substituir depois da inspeção desta entrada nesse checklist", async () => {
     const soda = modelo("soda", ["ENTRADA_PATIO"], { nome: "Checklist Soda" });
     const estrutura = modelo("estrutura", ["ENTRADA_PATIO"], { nome: "Estrutural" });
