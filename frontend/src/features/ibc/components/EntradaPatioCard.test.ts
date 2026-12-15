@@ -144,6 +144,32 @@ describe("EntradaPatioCard — vínculo do checklist de entrada", () => {
     assert.deepEqual(chamadas, ["estrutura"]);
   });
 
+  it("com substituir mostra o seletor e a linha pendente no mesmo card", () => {
+    const view = renderCard(
+      item({
+        escolha: "substituir",
+        sugestaoChecklistModeloId: "soda",
+        checklists: [{ checklistModeloId: "estrutura", nome: "Estrutural", inspecionada: false }],
+      }),
+      () => undefined,
+    );
+
+    const lista = view.getByRole("list");
+    assert.ok(view.getByRole("combobox", { name: "Checklist de entrada" }));
+    assert.ok(rtl.within(lista).getByText("Estrutural"));
+    assert.ok(rtl.within(lista).getByText("Pendente"));
+    assert.ok(view.getByRole("button", { name: "Inspecionar" }));
+  });
+
+  it("com vincular e sem checklist não mostra a linha pendente", () => {
+    const view = renderCard(item({ escolha: "vincular", checklists: [] }), () => undefined);
+
+    assert.ok(view.getByRole("combobox", { name: "Checklist de entrada" }));
+    assert.equal(view.queryByRole("list"), null);
+    assert.equal(view.queryByText("Pendente"), null);
+    assert.equal(view.queryByText("Inspecionado"), null);
+  });
+
   it("com substituir e sem operação não mostra o seletor", () => {
     const view = rtl.render(
       React.createElement(EntradaPatioCard, {
@@ -199,6 +225,8 @@ describe("EntradaPatioCard — vínculo do checklist de entrada", () => {
     assert.equal(link.getAttribute("href"), "/gestao-ibc/checklists");
     assert.equal(view.queryByRole("combobox", { name: "Checklist de entrada" }), null);
     assert.equal(view.queryByRole("button", { name: "Vincular" }), null);
+    assert.equal(view.queryByRole("list"), null);
+    assert.equal(view.queryByText("Pendente"), null);
   });
 
   it("o card anônimo não mostra o seletor", async () => {
