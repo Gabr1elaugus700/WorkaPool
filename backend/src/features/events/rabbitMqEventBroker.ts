@@ -29,17 +29,27 @@ export class RabbitMqEventBroker implements EventBroker {
       this.config.ibcAvisoQueue,
       VIAGEM_IBC_FECHADA_ROUTING_KEY,
     );
+    await this.assertTopology(
+      channel,
+      this.config.ibcAlertaPedidoAberturaQueue,
+      CARGA_FECHADA_ROUTING_KEY,
+    );
   }
 
   async publish(event: DomainEvent, routingKey: string): Promise<void> {
     const channel = await this.getChannel();
     await this.assertTopology(channel);
-    // Exchange topic confirma sem fila vinculada. A fila da viagem nasce aqui,
-    // antes do confirm, para o outbox não marcar publishedAt com a mensagem perdida.
+    // Exchange topic confirma sem fila vinculada. As filas da viagem e do alerta
+    // nascem aqui, antes do confirm, para o outbox não marcar publishedAt com a mensagem perdida.
     await this.assertTopology(
       channel,
       this.config.ibcAvisoQueue,
       VIAGEM_IBC_FECHADA_ROUTING_KEY,
+    );
+    await this.assertTopology(
+      channel,
+      this.config.ibcAlertaPedidoAberturaQueue,
+      CARGA_FECHADA_ROUTING_KEY,
     );
 
     channel.publish(

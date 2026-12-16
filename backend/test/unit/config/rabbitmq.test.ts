@@ -26,4 +26,15 @@ test("fila de aviso do IBC usa o default e respeita RABBITMQ_IBC_AVISO_QUEUE", (
     getRabbitMqConfig(required).ibcQueue,
     "workapool.ibc.carga-fechada",
   );
+  assert.equal(
+    getRabbitMqConfig(required).ibcAlertaPedidoAberturaQueue,
+    "workapool.ibc.alerta-pedido-abertura",
+  );
+  assert.equal(
+    getRabbitMqConfig({
+      ...required,
+      RABBITMQ_IBC_ALERTA_PEDIDO_ABERTURA_QUEUE: "fila.custom.alerta",
+    }).ibcAlertaPedidoAberturaQueue,
+    "fila.custom.alerta",
+  );
 });

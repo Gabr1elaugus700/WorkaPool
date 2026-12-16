@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import { PrismaClient, Role } from "@prisma/client";
+import type { EventBroker, EventHandler } from "../../../../src/features/events/eventBroker";
+import { AlertaPedidoAberturaConsumer } from "../../../../src/features/ibc/realtime/AlertaPedidoAberturaConsumer";
 import { AlertaPedidoAberturaRepository } from "../../../../src/features/ibc/repositories/AlertaPedidoAberturaRepository";
 import { DispensarAlertaPedidoAberturaUseCase } from "../../../../src/features/ibc/useCases/DispensarAlertaPedidoAbertura.use-case";
 import { GerarAlertasPedidoAberturaUseCase } from "../../../../src/features/ibc/useCases/GerarAlertasPedidoAbertura.use-case";
@@ -89,24 +91,31 @@ async function ensureAlertaSchema(): Promise<void> {
 }
 
 async function cleanup(): Promise<void> {
-  await prisma.alertaPedidoAberturaCopia.deleteMany({
-    where: { alerta: { cargaId: { startsWith: PREFIX } } },
-  });
-  await prisma.alertaPedidoAbertura.deleteMany({ where: { cargaId: { startsWith: PREFIX } } });
+  const cargasDoCenario = {
+    OR: [{ cargaId: { startsWith: PREFIX } }, { codCar: { gte: 11411400, lt: 11411500 } }],
+  };
+  await prisma.alertaPedidoAberturaCopia.deleteMany({ where: { alerta: cargasDoCenario } });
+  await prisma.alertaPedidoAbertura.deleteMany({ where: cargasDoCenario });
   if (eventIds.length > 0) {
     await prisma.processedEvent.deleteMany({
       where: { eventId: { in: eventIds.splice(0) } },
     });
   }
   await prisma.alocacaoIbc.deleteMany({ where: { cargaId: { startsWith: PREFIX } } });
-  await prisma.cargaPedidoIbc.deleteMany({ where: { cargaId: { startsWith: PREFIX } } });
-  await prisma.cargasFechadas.deleteMany({ where: { cargaId: { startsWith: PREFIX } } });
-  await prisma.ibc.deleteMany({ where: { identificador: { startsWith: PREFIX } } });
-  await prisma.cargas.deleteMany({
+  const cargas = await prisma.cargas.findMany({
     where: {
       OR: [{ id: { startsWith: PREFIX } }, { codCar: { gte: 11411400, lt: 11411500 } }],
     },
+    select: { id: true },
   });
+  const cargaIds = cargas.map((carga) => carga.id);
+  if (cargaIds.length > 0) {
+    await prisma.alocacaoIbc.deleteMany({ where: { cargaId: { in: cargaIds } } });
+    await prisma.cargaPedidoIbc.deleteMany({ where: { cargaId: { in: cargaIds } } });
+    await prisma.cargasFechadas.deleteMany({ where: { cargaId: { in: cargaIds } } });
+    await prisma.cargas.deleteMany({ where: { id: { in: cargaIds } } });
+  }
+  await prisma.ibc.deleteMany({ where: { identificador: { startsWith: PREFIX } } });
   await prisma.user.deleteMany({ where: { user: { startsWith: PREFIX } } });
 }
 
@@ -225,9 +234,10 @@ async function seedCarga(input: {
   sufixo: string;
   codCar: number;
   closedAt?: Date;
+  id?: string;
   pedidos: readonly PedidoSeed[];
 }): Promise<string> {
-  const cargaId = `${PREFIX}carga-${input.sufixo}`;
+  const cargaId = input.id ?? `${PREFIX}carga-${input.sufixo}`;
   await prisma.cargas.create({
     data: {
       id: cargaId,
@@ -887,4 +897,79 @@ describe("Alerta de pedido com abertura nasce na carga fechada", () => {
       },
     );
   });
+
+  it("reprocessar o mesmo evento na fila do alerta não cria um segundo", async () => {
+    const vendasNovo = await criarUsuario({
+      sufixo: "vendas-novo",
+      role: Role.VENDAS,
+      codRep: COD_REP_NOVO,
+      name: "Vendas Novo",
+    });
+    const almox = await criarUsuario({ sufixo: "almox", role: Role.ALMOX, name: "Almox" });
+    await seedAbertura({
+      sufixo: "anterior-fila",
+      codCar: 11411470,
+      codRep: COD_REP_ANTERIOR,
+      ficouEm: FICOU_EM,
+      alocadoPorId: almox.id,
+      identificador: `${PREFIX}HM00070`,
+    });
+    const cargaId = randomUUID();
+    await seedCarga({
+      id: cargaId,
+      sufixo: "fila",
+      codCar: 11411471,
+      pedidos: [{ numPed: "8801", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO }],
+    });
+    const eventId = randomUUID();
+    eventIds.push(eventId);
+    const evento = {
+      eventId,
+      eventType: "CARGA_FECHADA" as const,
+      occurredAt: FECHADA_EM.toISOString(),
+      payload: { cargaId, codCar: 11411471 },
+    };
+    const broker = criarBroker();
+    const consumer = new AlertaPedidoAberturaConsumer(
+      broker,
+      gerar(),
+      "workapool.ibc.alerta-pedido-abertura",
+    );
+
+    await consumer.start();
+    assert.equal(broker.fila, "workapool.ibc.alerta-pedido-abertura");
+    assert.equal(broker.routingKey, "carga.fechada");
+    await broker.handler?.(evento);
+    await broker.handler?.(evento);
+
+    const lista = await listar().execute({ userId: vendasNovo.id });
+    assert.equal(lista.alertas.length, 1);
+    assert.equal(lista.alertas[0]?.codCar, 11411471);
+  });
 });
+
+function criarBroker(): EventBroker & {
+  fila?: string;
+  routingKey?: string;
+  handler?: EventHandler;
+} {
+  const captura: { fila?: string; routingKey?: string; handler?: EventHandler } = {};
+  return {
+    publish: async () => undefined,
+    consume: async (fila, handler, routingKey) => {
+      captura.fila = fila;
+      captura.routingKey = routingKey;
+      captura.handler = handler;
+    },
+    close: async () => undefined,
+    get fila() {
+      return captura.fila;
+    },
+    get routingKey() {
+      return captura.routingKey;
+    },
+    get handler() {
+      return captura.handler;
+    },
+  };
+}
