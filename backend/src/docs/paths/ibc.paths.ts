@@ -1,4 +1,5 @@
 import { aberturaPainelContracts } from "../../features/ibc/contracts/aberturaPainel.contracts";
+import { alertaPedidoAberturaContracts } from "../../features/ibc/contracts/alertaPedidoAbertura.contracts";
 import { avisoRepresentanteContracts } from "../../features/ibc/contracts/avisoRepresentante.contracts";
 import { chegaramAMaisContracts } from "../../features/ibc/contracts/chegaramAMais.contracts";
 import { conciliacaoErpContracts } from "../../features/ibc/contracts/conciliacaoErp.contracts";
@@ -15,6 +16,7 @@ export const ibcPaths = [
   ...conciliacaoViagemContracts,
   ...emprestimoAtrasadoContracts,
   ...aberturaPainelContracts,
+  ...alertaPedidoAberturaContracts,
   ...ibcProdutoConfigContracts,
   ...entradaPatioChecklistContracts,
   ...ibcCadastroContracts,

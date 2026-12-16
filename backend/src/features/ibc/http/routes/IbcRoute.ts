@@ -14,6 +14,7 @@ import { IbcEntradaPatioController } from "../controllers/IbcEntradaPatioControl
 import { IbcChegaramAMaisController } from "../controllers/IbcChegaramAMaisController";
 import { IbcConciliacaoController } from "../controllers/IbcConciliacaoController";
 import { createIbcAvisoRoutes } from "./IbcAvisoRoute";
+import { createIbcAlertaPedidoAberturaRoutes } from "./IbcAlertaPedidoAberturaRoute";
 import { createIbcConciliacaoErpRoutes } from "./IbcConciliacaoErpRoute";
 import { createIbcAberturaRoutes } from "./IbcAberturaRoute";
 import { createIbcEmprestimoAtrasadoRoutes } from "./IbcEmprestimoAtrasadoRoute";
@@ -99,6 +100,7 @@ router.get(
 );
 
 router.use("/avisos", createIbcAvisoRoutes());
+router.use("/alertas-pedido-abertura", createIbcAlertaPedidoAberturaRoutes());
 
 router.get("/entradas-patio", writeAuth, IbcEntradaPatioController.listar);
 
