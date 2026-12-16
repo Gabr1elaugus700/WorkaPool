@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import { PrismaClient, Role } from "@prisma/client";
 import { AlertaPedidoAberturaRepository } from "../../../../src/features/ibc/repositories/AlertaPedidoAberturaRepository";
+import { DispensarAlertaPedidoAberturaUseCase } from "../../../../src/features/ibc/useCases/DispensarAlertaPedidoAbertura.use-case";
 import { GerarAlertasPedidoAberturaUseCase } from "../../../../src/features/ibc/useCases/GerarAlertasPedidoAbertura.use-case";
 import { ListarAlertasPedidoAberturaUseCase } from "../../../../src/features/ibc/useCases/ListarAlertasPedidoAbertura.use-case";
+import { AppError } from "../../../../src/utils/AppError";
 import prismaPadrao from "../../../../src/config/prisma";
 import { ensureIbcCadastroSchema } from "../../../helpers/ensureIbcCadastroSchema";
 import { ensureProcessedEventSchema } from "../../../helpers/ensureProcessedEventSchema";
@@ -114,6 +116,10 @@ function gerar(): GerarAlertasPedidoAberturaUseCase {
 
 function listar(): ListarAlertasPedidoAberturaUseCase {
   return new ListarAlertasPedidoAberturaUseCase(new AlertaPedidoAberturaRepository(prisma));
+}
+
+function dispensar(): DispensarAlertaPedidoAberturaUseCase {
+  return new DispensarAlertaPedidoAberturaUseCase(new AlertaPedidoAberturaRepository(prisma));
 }
 
 async function criarUsuario(input: {
@@ -829,5 +835,56 @@ describe("Alerta de pedido com abertura nasce na carga fechada", () => {
     );
     const saldos = await contarSaldosDoCenario();
     assert.equal(saldos, 0);
+  });
+
+  it("dispensar some só a cópia de quem pediu e repetir não falha", async () => {
+    const vendasNovo = await criarUsuario({
+      sufixo: "vendas-novo",
+      role: Role.VENDAS,
+      codRep: COD_REP_NOVO,
+      name: "Vendas Novo",
+    });
+    const vendasAnterior = await criarUsuario({
+      sufixo: "vendas-anterior",
+      role: Role.VENDAS,
+      codRep: COD_REP_ANTERIOR,
+      name: "Vendas Anterior",
+    });
+    const almox = await criarUsuario({ sufixo: "almox", role: Role.ALMOX, name: "Almox" });
+    await seedAbertura({
+      sufixo: "anterior-dispensa",
+      codCar: 11411460,
+      codRep: COD_REP_ANTERIOR,
+      ficouEm: FICOU_EM,
+      alocadoPorId: almox.id,
+      identificador: `${PREFIX}HM00060`,
+    });
+    const cargaId = await seedCarga({
+      sufixo: "dispensa",
+      codCar: 11411461,
+      pedidos: [{ numPed: "8701", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO }],
+    });
+    assert.equal((await executar(cargaId, 11411461)).inseridos, 1);
+    const alertaId = (await listar().execute({ userId: vendasNovo.id })).alertas[0]?.id;
+    assert.equal(typeof alertaId, "string");
+
+    const primeira = await dispensar().execute({ alertaId: alertaId ?? "", userId: vendasNovo.id });
+    assert.equal(typeof primeira.dispensadoEm, "string");
+    assert.deepEqual((await listar().execute({ userId: vendasNovo.id })).alertas, []);
+    assert.equal((await listar().execute({ userId: vendasAnterior.id })).alertas.length, 1);
+
+    const segunda = await dispensar().execute({ alertaId: alertaId ?? "", userId: vendasNovo.id });
+    assert.equal(segunda.dispensadoEm, primeira.dispensadoEm);
+    assert.deepEqual((await listar().execute({ userId: vendasNovo.id })).alertas, []);
+
+    await assert.rejects(
+      () => dispensar().execute({ alertaId: alertaId ?? "", userId: almox.id }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.code, "IBC_ALERTA_PEDIDO_ABERTURA_NAO_ENCONTRADO");
+        return true;
+      },
+    );
   });
 });

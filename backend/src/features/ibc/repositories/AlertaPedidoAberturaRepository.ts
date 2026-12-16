@@ -88,6 +88,28 @@ export class AlertaPedidoAberturaRepository {
     });
     return rows.map(toRecord);
   }
+
+  async dispensar(
+    alertaId: string,
+    userId: string,
+    dispensadoEm: Date,
+  ): Promise<{ dispensadoEm: Date } | null> {
+    const copia = await this.prisma.alertaPedidoAberturaCopia.findUnique({
+      where: { alertaId_userId: { alertaId, userId } },
+      select: { id: true, dispensadoEm: true },
+    });
+    if (!copia) return null;
+    if (copia.dispensadoEm) return { dispensadoEm: copia.dispensadoEm };
+    const atualizada = await this.prisma.alertaPedidoAberturaCopia.update({
+      where: { id: copia.id },
+      data: { dispensadoEm },
+      select: { dispensadoEm: true },
+    });
+    if (!atualizada.dispensadoEm) {
+      throw new Error("Dispensa do alerta não gravou o instante");
+    }
+    return { dispensadoEm: atualizada.dispensadoEm };
+  }
 }
 
 function toRecord(row: {
