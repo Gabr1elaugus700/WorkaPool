@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import { PrismaClient, Role } from "@prisma/client";
+import { PrismaClient, Role, type IbcCustodia, type IbcMotivoBaixa } from "@prisma/client";
 import { IbcAberturaRepository } from "../../../../src/features/ibc/repositories/IbcAberturaRepository";
 import { ListAberturasPainelUseCase } from "../../../../src/features/ibc/useCases/ListAberturasPainel.use-case";
-import type { AberturaPainel } from "../../../../src/features/ibc/types/AberturaPainel.types";
+import type { AberturaPainel, AberturaPainelLinha } from "../../../../src/features/ibc/types/AberturaPainel.types";
+import { AppError } from "../../../../src/utils/AppError";
 import { ensureIbcCadastroSchema } from "../../../helpers/ensureIbcCadastroSchema";
 
 const PREFIX = "test-ibc-113-";
@@ -11,6 +12,12 @@ const CARGA_ID = `${PREFIX}carga`;
 const COD_CAR = 11311313;
 const NOW = new Date("2026-10-14T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
+const REP_A = 11317;
+const REP_B = 11304;
+const VAZIO: AberturaPainel = {
+  cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+  clientes: [],
+};
 
 const prisma = new PrismaClient();
 
@@ -109,7 +116,107 @@ async function cleanupFixtures(): Promise<void> {
   await prisma.user.deleteMany({ where: { user: { startsWith: PREFIX } } });
 }
 
-describe("painel de aberturas (WOR-113)", () => {
+type AlocacaoSeed = {
+  numPed: string | null;
+  emprestimoIniciadoEm?: Date | null;
+  encerradaEm?: Date | null;
+  alocadoEm?: Date;
+};
+
+async function seedInfra(): Promise<string> {
+  const user = await prisma.user.create({
+    data: { user: `${PREFIX}logistica`, password: "hashed", role: Role.LOGISTICA, name: "Log 113" },
+  });
+  await prisma.cargas.create({
+    data: {
+      id: CARGA_ID,
+      codCar: COD_CAR,
+      destino: "Blumenau",
+      pesoMax: 1000,
+      custoMin: 0,
+      situacao: "FECHADA",
+    },
+  });
+  return user.id;
+}
+
+async function seedFoto(
+  pedidos: ReadonlyArray<{ numPed: string; codCli: string; cliente: string; codRep: number }>,
+): Promise<void> {
+  await prisma.cargaPedidoIbc.createMany({
+    data: pedidos.map((pedido) => ({
+      cargaId: CARGA_ID,
+      numPed: pedido.numPed,
+      codCli: pedido.codCli,
+      cliente: pedido.cliente,
+      quantidadeEsperadaTotal: 1,
+      quantidadeEsperadaVenda: 0,
+      quantidadeEsperadaEmprestimo: 1,
+    })),
+  });
+  await prisma.cargasFechadas.create({
+    data: {
+      cargaId: CARGA_ID,
+      createdAt: new Date("2026-06-01T00:00:00.000Z"),
+      pedidos: pedidos.map((pedido) => ({ numPed: pedido.numPed, codRep: pedido.codRep })),
+    },
+  });
+}
+
+async function seedIbc(
+  userId: string,
+  input: {
+    identificador: string;
+    custodia?: IbcCustodia;
+    motivoBaixa?: IbcMotivoBaixa | null;
+    baixadoEm?: Date | null;
+    convertedToContainerId?: string | null;
+    alocacoes: readonly AlocacaoSeed[];
+  },
+): Promise<string> {
+  const ibc = await prisma.ibc.create({
+    data: {
+      identificador: input.identificador,
+      aptidao: "APTO",
+      custodia: input.custodia ?? "CLIENTE",
+      motivoBaixa: input.motivoBaixa ?? null,
+      baixadoEm: input.baixadoEm ?? null,
+      convertedToContainerId: input.convertedToContainerId ?? null,
+    },
+  });
+  for (const alocacao of input.alocacoes) {
+    await prisma.alocacaoIbc.create({
+      data: {
+        ibcId: ibc.id,
+        cargaId: CARGA_ID,
+        numPed: alocacao.numPed,
+        alocadoPorId: userId,
+        alocadoEm: alocacao.alocadoEm,
+        emprestimoIniciadoEm: alocacao.emprestimoIniciadoEm ?? null,
+        encerradaEm: alocacao.encerradaEm ?? null,
+      },
+    });
+  }
+  return ibc.id;
+}
+
+function linha(
+  identificador: string,
+  dias: number,
+  faixa: AberturaPainelLinha["faixa"],
+  codRep: number | null,
+  ficouEm: Date = ficouHa(dias),
+): AberturaPainelLinha {
+  return {
+    identificador: `${PREFIX}${identificador}`,
+    ficouEm: ficouEm.toISOString(),
+    diasNoCliente: dias,
+    faixa,
+    codRep,
+  };
+}
+
+describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
   before(async () => {
     assertTestDatabase();
     await ensureLeituraSchema();
@@ -239,6 +346,296 @@ describe("painel de aberturas (WOR-113)", () => {
               codRep: 17,
             },
           ],
+        },
+      ],
+    });
+  });
+
+  it("separa folga, atenção e prazo vencido nos limites de 29, 30, 89 e 90 dias", async () => {
+    const userId = await seedInfra();
+    const quaseNoventa = new Date(ficouHa(90).getTime() + 1);
+    const futuro = new Date(NOW.getTime() + DAY_MS);
+    await seedFoto([{ numPed: "113-faixa", codCli: "113-F", cliente: "Faixas", codRep: 17 }]);
+    const casos: ReadonlyArray<{ id: string; ficouEm: Date }> = [
+      { id: "d90", ficouEm: ficouHa(90) },
+      { id: "quase90", ficouEm: quaseNoventa },
+      { id: "d89", ficouEm: ficouHa(89) },
+      { id: "d30", ficouEm: ficouHa(30) },
+      { id: "d29", ficouEm: ficouHa(29) },
+      { id: "futuro", ficouEm: futuro },
+    ];
+    for (const caso of casos) {
+      await seedIbc(userId, {
+        identificador: `${PREFIX}${caso.id}`,
+        alocacoes: [{ numPed: "113-faixa", emprestimoIniciadoEm: caso.ficouEm }],
+      });
+    }
+
+    const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
+
+    assert.deepEqual(painelDaProva(resultado), {
+      cards: { total: 6, folga: 2, atencao: 3, prazoVencido: 1 },
+      clientes: [
+        {
+          codCli: "113-F",
+          cliente: "Faixas",
+          quantidade: 6,
+          piorFaixa: "PRAZO_VENCIDO",
+          ibcs: [
+            linha("d90", 90, "PRAZO_VENCIDO", 17),
+            linha("quase90", 89, "ATENCAO", 17, quaseNoventa),
+            linha("d89", 89, "ATENCAO", 17),
+            linha("d30", 30, "ATENCAO", 17),
+            linha("d29", 29, "FOLGA", 17),
+            linha("futuro", 0, "FOLGA", 17, futuro),
+          ],
+        },
+      ],
+    });
+  });
+
+  it("deixa de fora venda, em viagem, alocação encerrada, substituído e quem não ficou", async () => {
+    const userId = await seedInfra();
+    const ancoraId = await seedIbc(userId, {
+      identificador: `${PREFIX}ancora`,
+      custodia: "PATIO",
+      alocacoes: [],
+    });
+    await seedFoto([{ numPed: "113-fora", codCli: "113-X", cliente: "Mistura", codRep: 17 }]);
+    await seedIbc(userId, {
+      identificador: `${PREFIX}troca`,
+      motivoBaixa: "TROCA",
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(20) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}ficou`,
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(12) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}reaberto`,
+      alocacoes: [
+        {
+          numPed: "113-fora",
+          emprestimoIniciadoEm: ficouHa(200),
+          encerradaEm: new Date("2026-02-02T00:00:00.000Z"),
+          alocadoEm: new Date("2026-01-01T00:00:00.000Z"),
+        },
+        {
+          numPed: "113-fora",
+          emprestimoIniciadoEm: ficouHa(3),
+          alocadoEm: new Date("2026-10-01T00:00:00.000Z"),
+        },
+      ],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}venda`,
+      motivoBaixa: "VENDA",
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(80) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}viagem`,
+      custodia: "EM_VIAGEM",
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(80) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}encerrado`,
+      alocacoes: [
+        {
+          numPed: "113-fora",
+          emprestimoIniciadoEm: ficouHa(80),
+          encerradaEm: new Date("2026-05-02T00:00:00.000Z"),
+        },
+      ],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}substituido`,
+      convertedToContainerId: ancoraId,
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(80) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}sem-instante`,
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: null }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}baixado`,
+      baixadoEm: NOW,
+      alocacoes: [{ numPed: "113-fora", emprestimoIniciadoEm: ficouHa(80) }],
+    });
+
+    const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
+
+    assert.deepEqual(painelDaProva(resultado), {
+      cards: { total: 3, folga: 3, atencao: 0, prazoVencido: 0 },
+      clientes: [
+        {
+          codCli: "113-X",
+          cliente: "Mistura",
+          quantidade: 3,
+          piorFaixa: "FOLGA",
+          ibcs: [
+            linha("troca", 20, "FOLGA", 17),
+            linha("ficou", 12, "FOLGA", 17),
+            linha("reaberto", 3, "FOLGA", 17),
+          ],
+        },
+      ],
+    });
+  });
+
+  it("mostra ao VENDAS só o próprio codRep e devolve vazio sem representante", async () => {
+    const userId = await seedInfra();
+    await seedFoto([
+      { numPed: "113A100", codCli: "113-A", cliente: "Alfa", codRep: REP_B },
+      { numPed: "113A10", codCli: "113-A", cliente: "Alfa", codRep: REP_A },
+      { numPed: "113B40", codCli: "113-B", cliente: "Beta", codRep: REP_A },
+    ]);
+    await seedIbc(userId, {
+      identificador: `${PREFIX}a-antigo`,
+      alocacoes: [{ numPed: "113A100", emprestimoIniciadoEm: ficouHa(100) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}a-recente`,
+      alocacoes: [{ numPed: "113A10", emprestimoIniciadoEm: ficouHa(10) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}b`,
+      alocacoes: [{ numPed: "113B40", emprestimoIniciadoEm: ficouHa(40) }],
+    });
+
+    const doRepresentante = await useCase().execute({ role: Role.VENDAS, codRep: REP_A, now: NOW });
+    assert.deepEqual(painelDaProva(doRepresentante), {
+      cards: { total: 2, folga: 1, atencao: 1, prazoVencido: 0 },
+      clientes: [
+        {
+          codCli: "113-B",
+          cliente: "Beta",
+          quantidade: 1,
+          piorFaixa: "ATENCAO",
+          ibcs: [linha("b", 40, "ATENCAO", REP_A)],
+        },
+        {
+          codCli: "113-A",
+          cliente: "Alfa",
+          quantidade: 1,
+          piorFaixa: "FOLGA",
+          ibcs: [linha("a-recente", 10, "FOLGA", REP_A)],
+        },
+      ],
+    });
+
+    const doOutro = await useCase().execute({ role: Role.VENDAS, codRep: REP_B, now: NOW });
+    assert.deepEqual(painelDaProva(doOutro), {
+      cards: { total: 1, folga: 0, atencao: 0, prazoVencido: 1 },
+      clientes: [
+        {
+          codCli: "113-A",
+          cliente: "Alfa",
+          quantidade: 1,
+          piorFaixa: "PRAZO_VENCIDO",
+          ibcs: [linha("a-antigo", 100, "PRAZO_VENCIDO", REP_B)],
+        },
+      ],
+    });
+
+    for (const codRep of [undefined, 0, -1, 1.5] as const) {
+      const vazio = await useCase().execute({ role: Role.VENDAS, codRep, now: NOW });
+      assert.deepEqual(vazio, VAZIO);
+    }
+  });
+
+  it("entrega as duas linhas aos papéis da operação e recusa USER e MOTORISTA", async () => {
+    const userId = await seedInfra();
+    await seedFoto([
+      { numPed: "113A100", codCli: "113-A", cliente: "Alfa", codRep: REP_B },
+      { numPed: "113A10", codCli: "113-A", cliente: "Alfa", codRep: REP_A },
+    ]);
+    await seedIbc(userId, {
+      identificador: `${PREFIX}a-antigo`,
+      alocacoes: [{ numPed: "113A100", emprestimoIniciadoEm: ficouHa(100) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}a-recente`,
+      alocacoes: [{ numPed: "113A10", emprestimoIniciadoEm: ficouHa(10) }],
+    });
+    const esperado: AberturaPainel = {
+      cards: { total: 2, folga: 1, atencao: 0, prazoVencido: 1 },
+      clientes: [
+        {
+          codCli: "113-A",
+          cliente: "Alfa",
+          quantidade: 2,
+          piorFaixa: "PRAZO_VENCIDO",
+          ibcs: [
+            linha("a-antigo", 100, "PRAZO_VENCIDO", REP_B),
+            linha("a-recente", 10, "FOLGA", REP_A),
+          ],
+        },
+      ],
+    };
+
+    for (const role of [Role.ALMOX, Role.ADMIN, Role.LOGISTICA, Role.GERENTE_DPTO] as const) {
+      const resultado = await useCase().execute({ role, now: NOW });
+      assert.deepEqual(painelDaProva(resultado), esperado);
+    }
+
+    for (const role of [Role.USER, Role.MOTORISTA] as const) {
+      await assert.rejects(
+        () => useCase().execute({ role, now: NOW }),
+        (err: unknown) => {
+          assert.ok(err instanceof AppError);
+          assert.equal(err.statusCode, 403);
+          assert.equal(err.code, "IBC_ABERTURAS_FORBIDDEN");
+          return true;
+        },
+      );
+    }
+  });
+
+  it("ordena os clientes pelo ficou mais antigo e mantém o grupo sem nome", async () => {
+    const userId = await seedInfra();
+    await seedFoto([
+      { numPed: "113-alfa", codCli: "113-A", cliente: "Alfa", codRep: 17 },
+      { numPed: "113-beta", codCli: "113-B", cliente: "Beta", codRep: 17 },
+      { numPed: "113-sem", codCli: "113-SEM", cliente: "   ", codRep: 17 },
+    ]);
+    await seedIbc(userId, {
+      identificador: `${PREFIX}zzz-alfa`,
+      alocacoes: [{ numPed: "113-alfa", emprestimoIniciadoEm: ficouHa(50) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}aaa-beta`,
+      alocacoes: [{ numPed: "113-beta", emprestimoIniciadoEm: ficouHa(50) }],
+    });
+    await seedIbc(userId, {
+      identificador: `${PREFIX}sem-nome`,
+      alocacoes: [{ numPed: "113-sem", emprestimoIniciadoEm: ficouHa(20) }],
+    });
+
+    const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
+
+    assert.deepEqual(painelDaProva(resultado), {
+      cards: { total: 3, folga: 1, atencao: 2, prazoVencido: 0 },
+      clientes: [
+        {
+          codCli: "113-A",
+          cliente: "Alfa",
+          quantidade: 1,
+          piorFaixa: "ATENCAO",
+          ibcs: [linha("zzz-alfa", 50, "ATENCAO", 17)],
+        },
+        {
+          codCli: "113-B",
+          cliente: "Beta",
+          quantidade: 1,
+          piorFaixa: "ATENCAO",
+          ibcs: [linha("aaa-beta", 50, "ATENCAO", 17)],
+        },
+        {
+          codCli: "113-SEM",
+          cliente: null,
+          quantidade: 1,
+          piorFaixa: "FOLGA",
+          ibcs: [linha("sem-nome", 20, "FOLGA", 17)],
         },
       ],
     });
