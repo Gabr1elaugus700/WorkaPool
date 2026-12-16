@@ -2,7 +2,6 @@ import { useAuth } from "@/auth/AuthContext";
 import AvisoRepresentanteCard from "../components/AvisoRepresentanteCard";
 import ControleIbcShell from "../components/ControleIbcShell";
 import { useAvisosRepresentante } from "../hooks/useAvisosRepresentante";
-import { controleIbcSections } from "../utils/controleIbcSections";
 import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
 
 /**
@@ -10,14 +9,17 @@ import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
  */
 export default function AvisosRepresentanteView() {
   const { user } = useAuth();
-  const access = controleIbcSections.resolve(user?.role, "avisos");
+  const access =
+    user?.role === "ADMIN" || user?.role === "VENDAS"
+      ? { status: "ok" as const }
+      : { status: "denied" as const };
   const { isLoading, error, data, marcarLido } = useAvisosRepresentante(access.status === "ok");
   const avisos = data?.avisos ?? [];
   const pendingId = marcarLido.isPending ? marcarLido.variables : undefined;
 
   return (
     <ControleIbcShell
-      activeSection="avisos"
+      acesso={access}
       description="Containers que ficaram no cliente depois do Fechar viagem."
       status={
         access.status === "ok"

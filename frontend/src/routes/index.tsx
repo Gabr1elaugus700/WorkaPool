@@ -10,12 +10,11 @@ import Pedidos from "../pages/Pedidos";
 import CargasPage from "../pages/CargasPage";
 import ExpedicaoIbcPage from "../pages/ExpedicaoIbcPage";
 import ExpedicaoIbcEmViagemPage from "../pages/ExpedicaoIbcEmViagemPage";
-import AvisosRepresentantePage from "../pages/AvisosRepresentantePage";
 import EntradaPatioIbcPage from "../pages/EntradaPatioIbcPage";
 import ExpedicaoIbcCargaPage from "../pages/ExpedicaoIbcCargaPage";
 import CadastroIbcPage from "../pages/CadastroIbcPage";
 import ConciliacaoErpPage from "../pages/ConciliacaoErpPage";
-import EmprestimosAtrasadosPage from "../pages/EmprestimosAtrasadosPage";
+import PainelAberturasPage from "../pages/PainelAberturasPage";
 import SaldoIbcPage from "../pages/SaldoIbcPage";
 import ChecklistsIbcView from "@/features/ibc/views/ChecklistsIbcView";
 import IbcProdutoConfigView from "@/features/ibc/views/IbcProdutoConfigView";
@@ -23,7 +22,7 @@ import LegacyIbcTabRedirect from "@/features/ibc/components/LegacyIbcTabRedirect
 import { IBC_CADASTRO_VIEW_ROLES, IBC_CADASTRO_WRITE_ROLES } from "@/features/ibc/utils/ibcCadastroPermissions";
 import { IBC_EXPEDICAO_ROLES } from "@/features/ibc/utils/canAccessExpedicaoIbc";
 import { controleIbcSections } from "@/features/ibc/utils/controleIbcSections";
-import { ibcEmprestimoAtrasadoPermissions } from "@/features/ibc/utils/ibcEmprestimoAtrasadoPermissions";
+import { ibcSaldoPermissions } from "@/features/ibc/utils/ibcSaldoPermissions";
 import ClientesInativos from "../pages/ClientesInativos";
 import { OrderLossView } from "@/features/orderLoss";
 import Login from "@/auth/Login";
@@ -149,7 +148,7 @@ const AppRoutes = () => {
             path="/controle-ibc"
             element={
               <PrivateRoute allowedRoles={controleIbcSections.roles}>
-                <AvisosRepresentantePage />
+                <PainelAberturasPage />
               </PrivateRoute>
             }
           />
@@ -157,14 +156,14 @@ const AppRoutes = () => {
             path="/controle-ibc/emprestimos"
             element={
               <PrivateRoute allowedRoles={controleIbcSections.roles}>
-                <EmprestimosAtrasadosPage />
+                <Navigate to="/controle-ibc" replace />
               </PrivateRoute>
             }
           />
           <Route
             path="/controle-ibc/saldo"
             element={
-              <PrivateRoute allowedRoles={controleIbcSections.roles}>
+              <PrivateRoute allowedRoles={ibcSaldoPermissions.readRoles}>
                 <SaldoIbcPage />
               </PrivateRoute>
             }
@@ -172,7 +171,7 @@ const AppRoutes = () => {
           <Route
             path="/avisos-ibc"
             element={
-              <PrivateRoute allowedRoles={["VENDAS", "ADMIN"]}>
+              <PrivateRoute allowedRoles={controleIbcSections.roles}>
                 <Navigate to="/controle-ibc" replace />
               </PrivateRoute>
             }
@@ -180,8 +179,8 @@ const AppRoutes = () => {
           <Route
             path="/emprestimos-ibc"
             element={
-              <PrivateRoute allowedRoles={ibcEmprestimoAtrasadoPermissions.roles}>
-                <Navigate to="/controle-ibc/emprestimos" replace />
+              <PrivateRoute allowedRoles={controleIbcSections.roles}>
+                <Navigate to="/controle-ibc" replace />
               </PrivateRoute>
             }
           />

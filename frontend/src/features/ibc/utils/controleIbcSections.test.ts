@@ -3,72 +3,69 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import IbcPageTabs from "../components/IbcPageTabs";
+import PainelAberturasConteudo from "../components/PainelAberturasConteudo";
+import type { AberturaPainel } from "../types/aberturaPainel.types";
 import { controleIbcSections } from "./controleIbcSections";
 
+const VAZIO: AberturaPainel = {
+  cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+  clientes: [],
+};
+
+function htmlDoPainel(podeVerSaldo: boolean): string {
+  return renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(PainelAberturasConteudo, {
+        painel: VAZIO,
+        podeVerSaldo,
+        saldoTo: controleIbcSections.saldoTo,
+      }),
+    ),
+  );
+}
+
 describe("controleIbcSections", () => {
-  it("mantém Avisos e Empréstimos para ADMIN e VENDAS", () => {
-    for (const role of ["ADMIN", "VENDAS"]) {
-      assert.deepEqual(controleIbcSections.resolve(role, "avisos"), { status: "ok" });
-      assert.deepEqual(controleIbcSections.resolve(role, "emprestimos"), { status: "ok" });
-    }
-  });
-
-  it("manda LOGISTICA e GERENTE_DPTO da aba Avisos para Empréstimos", () => {
-    for (const role of ["LOGISTICA", "GERENTE_DPTO"]) {
-      assert.deepEqual(controleIbcSections.resolve(role, "avisos"), {
-        status: "redirect",
-        to: "/controle-ibc/emprestimos",
-      });
-      assert.deepEqual(controleIbcSections.resolve(role, "emprestimos"), { status: "ok" });
-    }
-  });
-
-  it("mostra Saldo para quem lê e manda o ALMOX direto para essa aba", () => {
-    assert.deepEqual(controleIbcSections.resolve("ALMOX", "avisos"), {
-      status: "redirect",
-      to: "/controle-ibc/saldo",
-    });
-    assert.deepEqual(controleIbcSections.resolve("ALMOX", "saldo"), { status: "ok" });
-    assert.deepEqual(controleIbcSections.resolve("VENDAS", "saldo"), { status: "ok" });
-    assert.deepEqual(controleIbcSections.resolve("LOGISTICA", "saldo"), { status: "ok" });
-  });
-
-  it("nega quem não via nenhuma das telas", () => {
-    for (const role of ["USER", "MOTORISTA", undefined]) {
-      assert.deepEqual(controleIbcSections.resolve(role, "avisos"), { status: "denied" });
-      assert.deepEqual(controleIbcSections.resolve(role, "saldo"), { status: "denied" });
-    }
-  });
-
-  it("aponta as abas para as rotas novas", () => {
+  it("deixa o painel como única seção e o saldo fora das abas", () => {
     assert.deepEqual(
-      controleIbcSections.tabs.map((tab) => [tab.id, tab.to]),
-      [
-        ["avisos", "/controle-ibc"],
-        ["emprestimos", "/controle-ibc/emprestimos"],
-        ["saldo", "/controle-ibc/saldo"],
-      ],
+      controleIbcSections.tabs.map((tab) => [tab.id, tab.to, tab.label]),
+      [["painel", "/controle-ibc", "Aberturas"]],
     );
+    assert.equal(controleIbcSections.saldoTo, "/controle-ibc/saldo");
+    const destinos: readonly string[] = controleIbcSections.tabs.map((tab) => tab.to);
+    assert.equal(destinos.includes(controleIbcSections.saldoTo), false);
   });
 
-  it("renderiza só a aba Empréstimos para LOGISTICA", () => {
-    const html = renderToStaticMarkup(
-      React.createElement(
-        MemoryRouter,
-        null,
-        React.createElement(IbcPageTabs, {
-          tabs: controleIbcSections.tabs,
-          activeId: "emprestimos",
-          userRole: "LOGISTICA",
-          ariaLabel: "Controle IBC",
-        }),
-      ),
-    );
+  it("abre o painel para quem opera o Controle IBC", () => {
+    for (const role of ["ADMIN", "ALMOX", "VENDAS", "LOGISTICA", "GERENTE_DPTO"]) {
+      assert.deepEqual(controleIbcSections.resolve(role, "painel"), { status: "ok" });
+    }
+  });
 
-    assert.match(html, /Empréstimos em atraso/);
-    assert.match(html, /Saldo/);
-    assert.match(html, /aria-current="page"/);
+  it("nega USER, MOTORISTA e anônimo", () => {
+    for (const role of ["USER", "MOTORISTA", undefined]) {
+      assert.deepEqual(controleIbcSections.resolve(role, "painel"), { status: "denied" });
+    }
+  });
+
+  it("mostra zeros, avisa que ninguém está com container e abre o saldo num botão", () => {
+    const html = htmlDoPainel(true);
+
     assert.doesNotMatch(html, /Avisos/);
+    assert.doesNotMatch(html, /Empréstimos em atraso/);
+    assert.match(html, /Total/);
+    assert.match(html, /Folga/);
+    assert.match(html, /Atenção/);
+    assert.match(html, /Prazo vencido/);
+    assert.ok((html.match(/>0</g) ?? []).length >= 4);
+    assert.match(html, /Nenhum container está com um cliente/);
+    assert.match(html, /href="\/controle-ibc\/saldo"/);
+  });
+
+  it("não oferece o saldo a quem não lê essa tela", () => {
+    const html = htmlDoPainel(false);
+    assert.doesNotMatch(html, /href="\/controle-ibc\/saldo"/);
+    assert.match(html, /Nenhum container está com um cliente/);
   });
 });

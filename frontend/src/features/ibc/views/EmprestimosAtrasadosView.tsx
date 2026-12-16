@@ -2,18 +2,20 @@ import { useAuth } from "@/auth/AuthContext";
 import EmprestimosAtrasadosTabela from "../components/EmprestimosAtrasadosTabela";
 import ControleIbcShell from "../components/ControleIbcShell";
 import { useEmprestimosAtrasados } from "../hooks/useEmprestimosAtrasados";
-import { controleIbcSections } from "../utils/controleIbcSections";
+import { ibcEmprestimoAtrasadoPermissions } from "../utils/ibcEmprestimoAtrasadoPermissions";
 import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
 
 export default function EmprestimosAtrasadosView() {
   const { user } = useAuth();
-  const access = controleIbcSections.resolve(user?.role, "emprestimos");
+  const access = ibcEmprestimoAtrasadoPermissions.canView(user?.role)
+    ? { status: "ok" as const }
+    : { status: "denied" as const };
   const { isLoading, error, data } = useEmprestimosAtrasados(access.status === "ok");
   const itens = data?.itens ?? [];
 
   return (
     <ControleIbcShell
-      activeSection="emprestimos"
+      acesso={access}
       description="Empréstimos cujo prazo de devolução já passou e o IBC continua no cliente."
       status={
         access.status === "ok"

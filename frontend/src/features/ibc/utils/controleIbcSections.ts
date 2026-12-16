@@ -1,28 +1,14 @@
 import type { UserRole } from "@/features/users/types/user.types";
 import { filterIbcPageTabs, type IbcPageTab } from "./filterIbcPageTabs";
-import { ibcEmprestimoAtrasadoPermissions } from "./ibcEmprestimoAtrasadoPermissions";
-import { ibcSaldoPermissions } from "./ibcSaldoPermissions";
 
-const AVISOS_ROLES = ["VENDAS", "ADMIN"] as const satisfies readonly UserRole[];
+const PAINEL_ROLES = ["ADMIN", "ALMOX", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const satisfies readonly UserRole[];
 
 const TABS = [
   {
-    id: "avisos",
+    id: "painel",
     to: "/controle-ibc",
-    label: "Avisos",
-    allowedRoles: AVISOS_ROLES,
-  },
-  {
-    id: "emprestimos",
-    to: "/controle-ibc/emprestimos",
-    label: "Empréstimos em atraso",
-    allowedRoles: ibcEmprestimoAtrasadoPermissions.roles,
-  },
-  {
-    id: "saldo",
-    to: "/controle-ibc/saldo",
-    label: "Saldo",
-    allowedRoles: ibcSaldoPermissions.readRoles,
+    label: "Aberturas",
+    allowedRoles: PAINEL_ROLES,
   },
 ] as const satisfies readonly IbcPageTab[];
 
@@ -33,10 +19,11 @@ export type ControleIbcAccess =
   | { status: "redirect"; to: string }
   | { status: "denied" };
 
-/** Abas do Controle IBC e a primeira aba que o papel ainda pode ver. */
+/** O painel é a única seção do Controle IBC. O saldo abre por botão, não por aba. */
 export const controleIbcSections = {
   tabs: TABS,
-  roles: ["ADMIN", "ALMOX", "VENDAS", "LOGISTICA", "GERENTE_DPTO"] as const satisfies readonly UserRole[],
+  saldoTo: "/controle-ibc/saldo",
+  roles: PAINEL_ROLES,
   resolve(role: string | undefined, section: ControleIbcSection): ControleIbcAccess {
     const visible = filterIbcPageTabs(TABS, role);
     if (visible.length === 0) return { status: "denied" };

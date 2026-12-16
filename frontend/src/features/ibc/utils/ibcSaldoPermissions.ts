@@ -6,6 +6,9 @@ const AJUSTE = ["ADMIN", "ALMOX", "GERENTE_DPTO"] as const satisfies readonly Us
 export const ibcSaldoPermissions = {
   readRoles: LEITURA,
   writeRoles: AJUSTE,
+  canRead(role: string | undefined): boolean {
+    return (LEITURA as readonly string[]).includes(role ?? "");
+  },
   canWrite(role: string | undefined): boolean {
     return (AJUSTE as readonly string[]).includes(role ?? "");
   },
