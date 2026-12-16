@@ -1,6 +1,6 @@
 ---
-description: Fluxo issue → branch → PR (padrão só branch; worktree só com pedido explícito) — modo standalone (PR para main) e modo epic (filhas com PR para a branch pai epic/<n>-slug).
-alwaysApply: true
+description: Fluxo issue → branch → PR. Leia ao criar branch, abrir ou atualizar PR, worktree, issue filha ou epic. Padrão é só branch; worktree só com pedido explícito. Standalone vai para main; filha nasce de origin/epic/<n>-slug e o PR volta para a epic.
+alwaysApply: false
 ---
 
 # GitHub: issue → branch → PR

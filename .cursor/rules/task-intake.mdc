@@ -1,6 +1,6 @@
 ---
-description: Delega proativamente captura de ideias/bugs/demandas ao subagent task-intake (Notion + GitHub issue).
-alwaysApply: true
+description: Quando o usuário pedir para registrar, anotar, criar task, ou descrever bug, melhoria, ideia ou débito para acompanhamento, leia esta regra e delegue ao subagent task-intake. Não dispare em review, debug ou pedido de implementar agora.
+alwaysApply: false
 ---
 
 # Task intake proativo
