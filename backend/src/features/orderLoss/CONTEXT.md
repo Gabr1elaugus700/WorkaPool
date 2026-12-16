@@ -17,9 +17,12 @@ A Pedido whose negotiation was lost and therefore requires a Motivo de Perda. Sa
 _Avoid_: Pedido Fechado, Carga Fechada, treating “perdido” as only an ERP flag without the justification
 
 **Motivo de Perda**:
-Required justification when a Negociação is marked lost: frete, preço, margem, estoque, ou outro.
-_Avoid_: Motivo genérico sem código
+Catalog item with `nome` and `ativo`. ADMIN and GERENTE_DPTO manage it. Frete, Preço, Margem, Estoque, and Outro are seeded active names. A lost Negociação still stores its justificativa with the `LossReasonCode` enum until that link is replaced.
+_Avoid_: treating the catalog row as the free-text justificativa; treating Frete as freight calculation
 
 **Frete**:
-Here, only a Motivo de Perda code (loss attributed to freight cost). The old frete cost-calculation feature is discontinued.
+A seeded Motivo de Perda name (loss attributed to freight cost), and still one of the justificativa codes until the enum is removed. The old frete cost-calculation feature is discontinued.
 _Avoid_: cálculo de frete, rota base, caminhão (catálogo descontinuado)
+
+**Justificativa**:
+Free text recorded on the lost Negociação (`LossReason.description`), together with the current code enum. It is not the catalog.

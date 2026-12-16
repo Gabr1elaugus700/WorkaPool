@@ -37,5 +37,8 @@ export function isNavPathActive(itemPath: string, pathname: string): boolean {
   }
   const normalized = pathname.toLowerCase();
   const target = itemPath.toLowerCase();
+  if (target === "/order-loss") {
+    return normalized === target;
+  }
   return normalized === target || normalized.startsWith(`${target}/`);
 }
