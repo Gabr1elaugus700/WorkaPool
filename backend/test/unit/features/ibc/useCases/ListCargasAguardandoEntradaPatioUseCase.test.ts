@@ -4,7 +4,7 @@ import { Role } from "@prisma/client";
 import { StageTrocaPendente } from "../../../../../src/features/ibc/repositories/IbcConciliacaoRepository";
 import { ListCargasAguardandoEntradaPatioUseCase } from "../../../../../src/features/ibc/useCases/ListCargasAguardandoEntradaPatio.use-case";
 import { CargaAguardandoEntrada } from "../../../../../src/features/ibc/types/IbcExpedicao.types";
-import { EntradaPatioFilaItem } from "../../../../../src/features/ibc/types/IbcEntradaPatio.types";
+import { EntradaPendenteLida } from "../../../../../src/features/ibc/types/IbcEntradaPatio.types";
 
 function carga(overrides: Partial<CargaAguardandoEntrada> = {}): CargaAguardandoEntrada {
   return {
@@ -19,7 +19,7 @@ function carga(overrides: Partial<CargaAguardandoEntrada> = {}): CargaAguardando
   };
 }
 
-function entrada(ibcId: string, identificador: string): EntradaPatioFilaItem {
+function entrada(ibcId: string, identificador: string): EntradaPendenteLida {
   return {
     id: `entrada-${ibcId}`,
     ibcId,
@@ -27,7 +27,10 @@ function entrada(ibcId: string, identificador: string): EntradaPatioFilaItem {
     origem: "RETORNO",
     abertoEm: new Date("2026-12-01T19:00:00.000Z"),
     motivoInaptidao: "AGUARDANDO_INSPECAO",
-    checklists: [],
+    inspecionados: [],
+    vinculos: [],
+    padroes: [],
+    catalogo: [],
   };
 }
 

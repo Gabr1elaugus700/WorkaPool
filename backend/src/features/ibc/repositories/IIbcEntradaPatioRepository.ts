@@ -1,10 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import type {
+  ChecklistEntradaGravado,
+  ContextoChecklistEntrada,
   DecidirAberturaEntrada,
   DecidirConclusaoEntrada,
+  DefinicaoChecklistEntrada,
   EntradaPatioAberta,
   EntradaPatioConcluida,
-  EntradaPatioFilaItem,
+  EntradaPendenteLida,
 } from "../types/IbcEntradaPatio.types";
 
 export interface IIbcEntradaPatioRepository {
@@ -18,7 +21,20 @@ export interface IIbcEntradaPatioRepository {
     db?: Prisma.TransactionClient,
   ): Promise<EntradaPatioAberta>;
 
-  listPendentes(): Promise<EntradaPatioFilaItem[]>;
+  listPendentes(): Promise<EntradaPendenteLida[]>;
+
+  lerContextoChecklistEntrada(ibcId: string): Promise<ContextoChecklistEntrada | null>;
+
+  /**
+   * Trava o IBC e relê o contexto. `criar` grava o vínculo. `substituir` apaga
+   * o checklist de entrada indicado e grava o novo. `manter` devolve o vínculo
+   * que já está no IBC. Não grava inspeção e não recalcula aptidão.
+   */
+  definirChecklistEntrada(
+    ibcId: string,
+    checklistModeloId: string,
+    decidir: (contexto: ContextoChecklistEntrada | null) => DefinicaoChecklistEntrada,
+  ): Promise<ChecklistEntradaGravado>;
 
   /** Trava o IBC e conclui a entrada pendente. `db` participa da transação do chamador. */
   concluir(

@@ -9,4 +9,7 @@ export const IbcEntradaPatioHttpSchemas = {
     homologado: z.boolean(),
     grupoCodigo: z.string().trim().max(10).optional().nullable(),
   }),
+  vincularChecklist: z.object({
+    checklistModeloId: z.string().uuid(),
+  }),
 } as const;

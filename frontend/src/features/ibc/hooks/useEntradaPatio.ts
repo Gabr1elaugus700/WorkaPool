@@ -22,6 +22,20 @@ export function useEntradaPatio() {
     queryFn: ibcEntradaPatioService.listar,
     enabled: allowed,
   });
+  const vincularChecklist = useMutation({
+    mutationFn: (input: { ibcId: string; checklistModeloId: string }) =>
+      ibcEntradaPatioService.vincularChecklist(input.ibcId, input.checklistModeloId),
+    onSuccess: async () => {
+      toast.success("Checklist de entrada vinculado");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: IBC_ENTRADAS_PATIO_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: IBC_CARGAS_AGUARDANDO_ENTRADA_QUERY_KEY }),
+      ]);
+    },
+    onError: (err) => {
+      toast.error(toError(err).message || "Falha ao vincular o checklist de entrada");
+    },
+  });
   const concluir = useMutation({
     mutationFn: ibcEntradaPatioService.concluir,
     onSuccess: async (result) => {
@@ -38,5 +52,5 @@ export function useEntradaPatio() {
     },
   });
 
-  return { allowed, concluir, ...query };
+  return { allowed, concluir, vincularChecklist, ...query };
 }

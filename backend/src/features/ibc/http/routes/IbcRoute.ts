@@ -144,6 +144,7 @@ router.post(
 );
 
 router.post("/:id/entrada-patio", writeAuth, IbcEntradaPatioController.abrir);
+router.post("/:id/entrada-patio/checklist", writeAuth, IbcEntradaPatioController.vincularChecklist);
 router.post("/:id/entrada-patio/concluir", writeAuth, IbcEntradaPatioController.concluir);
 
 router.patch(

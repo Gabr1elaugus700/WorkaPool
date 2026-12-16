@@ -13,6 +13,7 @@ import {
   SugestaoIbcCliente,
 } from "../services/anexarSugestoesStageEntrada";
 import { EntradaPatioFilaItem } from "../types/IbcEntradaPatio.types";
+import { filaItemDaEntradaPendente } from "./ListEntradasPatioPendentes.use-case";
 
 export type StageAguardandoEntrada = StageTrocaPendente & {
   sugestoes: SugestaoIbcCliente[];
@@ -75,7 +76,7 @@ export class ListCargasAguardandoEntradaPatioUseCase {
     assertCanLerEntradaPatio(actorRole);
     const [cargas, fila, stagesSemSugestao, cards, resolvidos] = await Promise.all([
       this.expedicoes.listCargasAguardandoEntrada(),
-      this.entradas.listPendentes(),
+      this.entradas.listPendentes().then((lidas) => lidas.map(filaItemDaEntradaPendente)),
       this.stages.listStagesSemCadastro(),
       this.stages.listChegaramAMaisSemResolucao(),
       this.stages.listChegaramAMaisComEntrada?.() ?? Promise.resolve([]),

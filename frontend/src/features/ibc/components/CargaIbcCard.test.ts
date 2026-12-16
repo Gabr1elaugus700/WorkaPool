@@ -61,6 +61,9 @@ function itemEntrada(): CargaAguardandoEntradaListItemDTO {
         abertoEm: "2026-12-01T19:00:00.000Z",
         motivoInaptidao: "AGUARDANDO_INSPECAO",
         checklists: [{ checklistModeloId: "ck-1", nome: "Entrada", inspecionada: false }],
+        escolha: "nenhuma",
+        sugestaoChecklistModeloId: null,
+        opcoesChecklist: [],
       },
     ],
   };
