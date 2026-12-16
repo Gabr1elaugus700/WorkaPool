@@ -38,4 +38,5 @@ WorkaPool is a monolith with multiple bounded contexts. Pedidos is a shared kern
 - **Transbordo ≠ Troca de IBC** — same trip can mix both; operator classifies each returning unit
 - **Chegaram a mais** follows **Entrada no pátio** — each extra container enters the yard. If that container is an open **Abertura**, the arrival abates it. If it had been closed as **Venda**, it is a **Crédito de container** of the representative of that Pedido, and applying the credit to a debt is a later slice. If it has no identificador, it is a **Stage de troca** (cadastro, then inspeção). It is not a bare count.
 - **Prazo de devolução ≠ Data limite de uso** — the prazo is the 90-day return date of one container at the client; Data limite de uso is the last day that asset may circulate
+- **Alerta de pedido com abertura ≠ Aviso ao Representante ≠ Saldo por vendedor** — the home alert is born at Fechar Carga, one per Cliente per Carga, and each user dismisses their own copy; the aviso is born at Fechar Viagem for the empréstimo that stayed; the saldo is a quantity ledger and does not create, rewrite or clear the alert
 
