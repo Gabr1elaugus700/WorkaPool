@@ -15,6 +15,7 @@ import { IbcChegaramAMaisController } from "../controllers/IbcChegaramAMaisContr
 import { IbcConciliacaoController } from "../controllers/IbcConciliacaoController";
 import { createIbcAvisoRoutes } from "./IbcAvisoRoute";
 import { createIbcConciliacaoErpRoutes } from "./IbcConciliacaoErpRoute";
+import { createIbcAberturaRoutes } from "./IbcAberturaRoute";
 import { createIbcEmprestimoAtrasadoRoutes } from "./IbcEmprestimoAtrasadoRoute";
 import { createIbcSaldoRoutes } from "./IbcSaldoRoute";
 
@@ -110,6 +111,8 @@ router.post(
 );
 
 router.use("/conciliacao-erp", createIbcConciliacaoErpRoutes());
+
+router.use("/aberturas", createIbcAberturaRoutes());
 
 router.use("/emprestimos-atrasados", createIbcEmprestimoAtrasadoRoutes());
 
