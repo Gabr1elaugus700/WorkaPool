@@ -108,7 +108,7 @@ type PlanoAlerta = {
 function agruparFotosElegiveis(fotos: readonly FotoPedidoAlerta[]): Map<string, FotoPedidoAlerta[]> {
   const porCliente = new Map<string, FotoPedidoAlerta[]>();
   for (const foto of fotos) {
-    if (!ehEmprestimoNovo(foto) || foto.codCli === null || foto.codCli.length === 0) continue;
+    if (!ehPedidoContainerNovo(foto) || foto.codCli === null || foto.codCli.length === 0) continue;
     const grupo = porCliente.get(foto.codCli) ?? [];
     grupo.push(foto);
     porCliente.set(foto.codCli, grupo);
@@ -116,8 +116,8 @@ function agruparFotosElegiveis(fotos: readonly FotoPedidoAlerta[]): Map<string, 
   return porCliente;
 }
 
-function ehEmprestimoNovo(foto: FotoPedidoAlerta): boolean {
-  return !foto.ibcInvalido && foto.quantidadeEsperadaEmprestimo > 0;
+function ehPedidoContainerNovo(foto: FotoPedidoAlerta): boolean {
+  return !foto.ibcInvalido && foto.quantidadeEsperadaTotal > 0;
 }
 
 function agruparAberturas(
