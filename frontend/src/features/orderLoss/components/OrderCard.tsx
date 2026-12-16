@@ -1,4 +1,4 @@
-import { LegacyOrder, lossReasonLabels } from "../types/orderLoss.types";
+import { LegacyOrder } from "../types/orderLoss.types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, AlertCircle } from "lucide-react";
@@ -92,7 +92,7 @@ export const OrderCard: React.FC<OrderCardProps> = ({ order, onClick }) => {
               <AlertCircle className="h-3.5 w-3.5 text-green-700 mt-0.5 flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-green-900 mb-1">
-                  {lossReasonLabels[order.lossReasonDetail.code]}
+                  {order.lossReasonDetail.nome}
                 </p>
                 <p className="text-xs text-green-800 line-clamp-2">
                   {order.lossReasonDetail.description}

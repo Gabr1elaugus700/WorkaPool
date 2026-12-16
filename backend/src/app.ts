@@ -34,6 +34,7 @@ import trucksRoutes from "./features/trucks/http/routes/TrucksRoute";
 // New Routes After Refactor
 import goals from "./features/goals/http/routes/goalsRoutes";
 import ordersRoutes from "./features/orderLoss/http/routes/ordersRoutes";
+import motivosPerdaRoutes from "./features/orderLoss/http/routes/motivosPerdaRoutes";
 import { createOverviewCustomerRouter } from "./features/overviewCustomer/http/createOverviewCustomerRouter";
 import { createGrpproSyncAdminRouter } from "./features/grppro/http/createGrpproSyncAdminRouter";
 import { createOverviewSyncAdminRouter } from "./features/overviewCustomer/http/createOverviewSyncAdminRouter";
@@ -131,6 +132,7 @@ app.use("/api/goals", goals);
 
 // Order Loss - Pedidos Perdidos e em Negociação
 app.use("/api/orders", ordersRoutes);
+app.use("/api/motivos-perda", motivosPerdaRoutes);
 
 // Overview Customer - sync admin (ADMIN only)
 app.use("/api/overview/sync", createOverviewSyncAdminRouter());

@@ -15,17 +15,9 @@ export default function ExportButton({
 }: ExportButtonProps) {
   const exportToExcel = () => {
     // Mapeamento de códigos para português
-    const getReasonLabel = (code: string | undefined) => {
-      if (!code) return "Não justificado";
-
-      const labels: Record<string, string> = {
-        FREIGHT: "Frete",
-        PRICE: "Preço",
-        MARGIN: "Margem",
-        STOCK: "Estoque",
-        OTHER: "Outros",
-      };
-      return labels[code] || code;
+    const getReasonLabel = (nome: string | undefined) => {
+      if (!nome) return "Não justificado";
+      return nome;
     };
 
     // Preparar dados para exportação
@@ -62,7 +54,7 @@ export default function ExportButton({
             "Valor Total": product.totalPrice,
             "Margem (%)": product.margin.toFixed(2),
             "Peso Total": product.weight,
-            Motivo: getReasonLabel(order.lossReasonDetail?.code),
+            Motivo: getReasonLabel(order.lossReasonDetail?.nome),
             "Descrição da Justificativa":
               order.lossReasonDetail?.description || "-",
             Justificado: order.lossReasonDetail ? "Sim" : "Não",

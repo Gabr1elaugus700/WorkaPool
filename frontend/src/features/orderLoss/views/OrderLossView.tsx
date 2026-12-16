@@ -205,7 +205,8 @@ export const OrderLossView = () => {
           ? {
               id: localOrder.lossReason.id,
               orderId: localOrder.lossReason.orderId,
-              code: localOrder.lossReason.code,
+              motivoId: localOrder.lossReason.motivoId,
+              nome: localOrder.lossReason.nome,
               description: localOrder.lossReason.description,
               submittedBy: localOrder.lossReason.submittedBy,
               submittedAt: localOrder.lossReason.submittedAt,

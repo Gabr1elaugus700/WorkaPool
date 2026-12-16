@@ -2,7 +2,6 @@ import { z } from "zod";
 
 // Enums
 export const OrderStatusEnum = z.enum(["NEGOTIATING", "LOST", "WON", "CANCELLED"]);
-export const LossReasonCodeEnum = z.enum(["FREIGHT", "PRICE", "MARGIN", "STOCK", "OTHER"]);
 
 // Create Order Schema
 export const CreateOrderSchema = z.object({
@@ -24,10 +23,36 @@ export type UpdateOrderStatusDTO = z.infer<typeof UpdateOrderStatusSchema>;
 // Add Loss Reason Schema
 export const AddLossReasonSchema = z.object({
   orderId: z.string().uuid("O ID do pedido deve ser um UUID válido"),
-  code: LossReasonCodeEnum,
+  motivoId: z.string().uuid("O motivo deve ser um UUID válido"),
   description: z.string().trim().min(10, "A descrição deve ter no mínimo 10 caracteres"),
   submittedBy: z.string().min(1, "O código do responsável é obrigatório"),
 });
+
+export const ListMotivosPerdaQuerySchema = z.object({
+  ativos: z.enum(["true", "false"]).optional(),
+});
+
+export const CreateMotivoPerdaSchema = z.object({
+  nome: z.string().trim().min(2, "O nome deve ter no mínimo 2 caracteres").max(80, "O nome deve ter no máximo 80 caracteres"),
+  ordem: z.number().int().min(0, "A ordem deve ser zero ou maior").optional(),
+});
+
+export const UpdateMotivoPerdaSchema = z
+  .object({
+    nome: z.string().trim().min(2).max(80).optional(),
+    ordem: z.number().int().min(0).optional(),
+    ativo: z.boolean().optional(),
+  })
+  .refine((value) => value.nome !== undefined || value.ordem !== undefined || value.ativo !== undefined, {
+    message: "Informe nome, ordem ou ativo",
+  });
+
+export const MotivoPerdaIdSchema = z.object({
+  id: z.string().uuid("O id do motivo deve ser um UUID válido"),
+});
+
+export type CreateMotivoPerdaDTO = z.infer<typeof CreateMotivoPerdaSchema>;
+export type UpdateMotivoPerdaDTO = z.infer<typeof UpdateMotivoPerdaSchema>;
 
 export type AddLossReasonDTO = z.infer<typeof AddLossReasonSchema>;
 

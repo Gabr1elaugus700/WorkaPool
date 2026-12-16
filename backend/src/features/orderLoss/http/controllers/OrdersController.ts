@@ -263,12 +263,19 @@ export class OrdersController {
       return res.status(201).json({
         id: lossReason.id,
         orderId: lossReason.orderId,
-        code: lossReason.code,
+        motivoId: lossReason.motivoId,
+        nome: lossReason.nome,
         description: lossReason.description,
         submittedBy: lossReason.submittedBy,
         submittedAt: lossReason.submittedAt,
       });
     } catch (err) {
+      if (err instanceof AppError) {
+        return res.status(err.statusCode).json({
+          error: err.message,
+          code: err.code,
+        });
+      }
       return res.status(500).json({ error: "Erro ao adicionar motivo de perda" });
     }
   }

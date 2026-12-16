@@ -4,7 +4,6 @@ import {
   LostOrderFromSapiens,
   GetLostOrdersFilters,
   CreateOrderDTO,
-  LossReasonCode,
   OrderWithLossReason,
   OrderStatus,
 } from "../types/orderLoss.types";
@@ -54,20 +53,21 @@ export const OrderService = {
 
   addLossReason: async (
     orderId: string,
-    code: LossReasonCode,
+    motivoId: string,
     description: string,
     submittedBy: string,
   ): Promise<{
     id: string;
     orderId: string;
-    code: string;
+    motivoId: string;
+    nome: string;
     description: string;
     submittedBy: string;
     submittedAt: string;
   }> => {
     return apiFetchJson("/api/orders/loss-reason", {
       method: "POST",
-      body: JSON.stringify({ orderId, code, description, submittedBy }),
+      body: JSON.stringify({ orderId, motivoId, description, submittedBy }),
     });
   },
 
@@ -75,7 +75,7 @@ export const OrderService = {
     orderNumber: string,
     codRep: string,
     idUser: string,
-    code: LossReasonCode,
+    motivoId: string,
     description: string,
   ): Promise<Order> => {
     const order = await OrderService.create({
@@ -84,7 +84,7 @@ export const OrderService = {
       codRep,
       status: "LOST",
     });
-    await OrderService.addLossReason(order.id, code, description, codRep);
+    await OrderService.addLossReason(order.id, motivoId, description, codRep);
     return order;
   },
 

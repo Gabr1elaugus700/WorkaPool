@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LegacyOrder, LossReasonCode, lossReasonLabels } from "../types/orderLoss.types";
+import { LegacyOrder } from "../types/orderLoss.types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import {
 
 interface SellerOrdersListProps {
   orders: LegacyOrder[];
-  onUpdateLossReason: (orderNumber: string, code: LossReasonCode, description: string) => void;
+  onUpdateLossReason: (orderNumber: string, motivoId: string, description: string) => void;
   isSubmitting?: boolean;
 }
 
@@ -43,13 +43,8 @@ export const SellerOrdersList: React.FC<SellerOrdersListProps> = ({
     return `${weight.toLocaleString('pt-BR', { minimumFractionDigits: 0 })} kg`;
   };
 
-  const handleLossReasonSubmit = (orderNumber: string, code: LossReasonCode, description: string) => {
-    // console.log('📋 [SellerOrdersList] handleLossReasonSubmit chamado');
-    // console.log('📋 [SellerOrdersList] orderNumber:', orderNumber);
-    // console.log('📋 [SellerOrdersList] code:', code);
-    // console.log('📋 [SellerOrdersList] description:', description);
-    
-    onUpdateLossReason(orderNumber, code, description);
+  const handleLossReasonSubmit = (orderNumber: string, motivoId: string, description: string) => {
+    onUpdateLossReason(orderNumber, motivoId, description);
     setExpandedOrderId(null);
   };
 
@@ -177,7 +172,7 @@ export const SellerOrdersList: React.FC<SellerOrdersListProps> = ({
                               Motivo:
                             </span>
                             <Badge variant="destructive" className="text-xs">
-                              {lossReasonLabels[order.lossReasonDetail.code]}
+                              {order.lossReasonDetail.nome}
                             </Badge>
                           </div>
                           <p className="text-sm text-red-800">

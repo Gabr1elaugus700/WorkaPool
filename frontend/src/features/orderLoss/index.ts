@@ -1,6 +1,7 @@
 // Views
 export { OrderLossView } from './views/OrderLossView';
 export { SellerOrdersView } from './views/SellerOrdersView';
+export { MotivosPerdaView } from './views/MotivosPerdaView';
 
 // Components
 export { KPICards } from './components/KPICards';

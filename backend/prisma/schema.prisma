@@ -926,16 +926,30 @@ model OrderProduct {
   @@map("order_products")
 }
 
-model LossReason {
-  id          String         @id @default(uuid())
-  orderId     String         @unique
-  code        LossReasonCode
-  description String
-  submittedAt DateTime       @default(now())
-  submittedBy String
-  order       Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+model MotivoPerda {
+  id          String       @id @default(uuid())
+  nome        String
+  ativo       Boolean      @default(true)
+  ordem       Int
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  lossReasons LossReason[]
 
-  @@index([code])
+  @@index([ativo, ordem])
+  @@map("motivos_perda")
+}
+
+model LossReason {
+  id          String      @id @default(uuid())
+  orderId     String      @unique
+  motivoId    String
+  description String
+  submittedAt DateTime    @default(now())
+  submittedBy String
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  motivo      MotivoPerda @relation(fields: [motivoId], references: [id], onDelete: Restrict)
+
+  @@index([motivoId])
   @@map("loss_reasons")
 }
 
@@ -1126,12 +1140,4 @@ enum OrderStatus {
   LOST
   WON
   CANCELLED
-}
-
-enum LossReasonCode {
-  FREIGHT
-  PRICE
-  MARGIN
-  STOCK
-  OTHER
 }

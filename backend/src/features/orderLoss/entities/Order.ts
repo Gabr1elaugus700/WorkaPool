@@ -7,14 +7,6 @@ export enum OrderStatus {
   CANCELLED = "CANCELLED"
 }
 
-export enum LossReasonCode {
-  FREIGHT = "FREIGHT",
-  PRICE = "PRICE",
-  MARGIN = "MARGIN",
-  STOCK = "STOCK",
-  OTHER = "OTHER"
-}
-
 export interface OrderProps {
   id?: string;
   orderNumber: number;
