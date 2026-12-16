@@ -1,0 +1,254 @@
+import { Prisma, PrismaClient, Role } from "@prisma/client";
+import prismaInstance from "../../../config/prisma";
+
+export type FotoPedidoAlerta = {
+  numPed: string;
+  codCli: string | null;
+  cliente: string;
+  quantidadeEsperadaTotal: number;
+  quantidadeEsperadaVenda: number;
+  quantidadeEsperadaEmprestimo: number;
+  ibcInvalido: boolean;
+};
+
+export type CargaFechadaParaAlerta = {
+  codCar: number;
+  fechadaEm: Date | null;
+  pedidosFechados: unknown;
+  fotos: FotoPedidoAlerta[];
+};
+
+export type AberturaNoFechamento = {
+  codCli: string;
+  numPed: string;
+  pedidosFechados: unknown;
+};
+
+export type UsuarioCandidatoAlerta = {
+  id: string;
+  role: Role;
+  codRep: number;
+  isActive: boolean;
+};
+
+export type NovoAlertaPedidoAbertura = {
+  cargaId: string;
+  codCar: number;
+  codCli: string;
+  cliente: string;
+  texto: string;
+  fechadaEm: Date;
+  userIds: readonly string[];
+};
+
+export type AlertaPedidoAberturaRecord = {
+  id: string;
+  codCar: number;
+  codCli: string;
+  cliente: string;
+  texto: string;
+  fechadaEm: Date;
+};
+
+export type TransacaoAlertaPedidoAbertura = {
+  carregarCarga(cargaId: string): Promise<CargaFechadaParaAlerta | null>;
+  listarAberturasNoFechamento(
+    codClis: readonly string[],
+    fechadaEm: Date,
+  ): Promise<AberturaNoFechamento[]>;
+  listarDestinatarios(codReps: readonly number[]): Promise<UsuarioCandidatoAlerta[]>;
+  inserirAlertas(alertas: readonly NovoAlertaPedidoAbertura[]): Promise<number>;
+  marcarProcessado(consumerName: string, eventId: string): Promise<void>;
+};
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+export class AlertaPedidoAberturaRepository {
+  constructor(private readonly prisma: PrismaClient = prismaInstance) {}
+
+  async executarEmTransacao<T>(
+    trabalho: (tx: TransacaoAlertaPedidoAbertura) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction((db) =>
+      trabalho({
+        carregarCarga: (cargaId) => carregarCarga(db, cargaId),
+        listarAberturasNoFechamento: (codClis, fechadaEm) =>
+          listarAberturasNoFechamento(db, codClis, fechadaEm),
+        listarDestinatarios: (codReps) => listarDestinatarios(db, codReps),
+        inserirAlertas: (alertas) => inserirAlertas(db, alertas),
+        marcarProcessado: (consumerName, eventId) =>
+          db.processedEvent.create({ data: { consumerName, eventId } }).then(() => undefined),
+      }),
+    );
+  }
+
+  async listarDoUsuario(userId: string): Promise<AlertaPedidoAberturaRecord[]> {
+    const rows = await this.prisma.alertaPedidoAbertura.findMany({
+      where: { copias: { some: { userId, dispensadoEm: null } } },
+    });
+    return rows.map(toRecord);
+  }
+}
+
+function toRecord(row: {
+  id: string;
+  codCar: number;
+  codCli: string;
+  cliente: string;
+  texto: string;
+  fechadaEm: Date;
+}): AlertaPedidoAberturaRecord {
+  return {
+    id: row.id,
+    codCar: row.codCar,
+    codCli: row.codCli,
+    cliente: row.cliente,
+    texto: row.texto,
+    fechadaEm: row.fechadaEm,
+  };
+}
+
+async function carregarCarga(db: Db, cargaId: string): Promise<CargaFechadaParaAlerta | null> {
+  const carga = await db.cargas.findUnique({
+    where: { id: cargaId },
+    select: { codCar: true, closedAt: true },
+  });
+  if (!carga) return null;
+
+  const fotos = await db.cargaPedidoIbc.findMany({
+    where: { cargaId },
+    select: {
+      numPed: true,
+      codCli: true,
+      cliente: true,
+      quantidadeEsperadaTotal: true,
+      quantidadeEsperadaVenda: true,
+      quantidadeEsperadaEmprestimo: true,
+      ibcInvalido: true,
+    },
+  });
+  const fechada = await db.cargasFechadas.findFirst({
+    where: { cargaId },
+    orderBy: { createdAt: "desc" },
+    select: { pedidos: true },
+  });
+
+  return {
+    codCar: carga.codCar,
+    fechadaEm: carga.closedAt,
+    pedidosFechados: fechada?.pedidos ?? [],
+    fotos,
+  };
+}
+
+async function listarAberturasNoFechamento(
+  db: Db,
+  codClis: readonly string[],
+  fechadaEm: Date,
+): Promise<AberturaNoFechamento[]> {
+  if (codClis.length === 0) return [];
+
+  const fotos = await db.cargaPedidoIbc.findMany({
+    where: { codCli: { in: [...codClis] } },
+    select: { cargaId: true, numPed: true, codCli: true },
+  });
+  const fotosComCliente = fotos.flatMap((foto) =>
+    foto.codCli === null || foto.codCli.length === 0 ? [] : [{ ...foto, codCli: foto.codCli }],
+  );
+  if (fotosComCliente.length === 0) return [];
+
+  const alocacoes = await db.alocacaoIbc.findMany({
+    where: {
+      emprestimoIniciadoEm: { lt: fechadaEm },
+      AND: [
+        { OR: [{ encerradaEm: null }, { encerradaEm: { gte: fechadaEm } }] },
+        {
+          OR: fotosComCliente.map((foto) => ({
+            cargaId: foto.cargaId,
+            numPed: foto.numPed,
+          })),
+        },
+      ],
+    },
+    select: { cargaId: true, numPed: true },
+  });
+  if (alocacoes.length === 0) return [];
+
+  const clientePorChave = new Map<string, string>();
+  for (const foto of fotosComCliente) {
+    clientePorChave.set(`${foto.cargaId}\0${foto.numPed}`, foto.codCli);
+  }
+
+  const cargaIds = [...new Set(alocacoes.map((alocacao) => alocacao.cargaId))];
+  const pedidosPorCarga = await pedidosFechadosMaisRecentes(db, cargaIds);
+  const linhas: AberturaNoFechamento[] = [];
+  for (const alocacao of alocacoes) {
+    if (alocacao.numPed === null) continue;
+    const codCli = clientePorChave.get(`${alocacao.cargaId}\0${alocacao.numPed}`);
+    if (!codCli) continue;
+    linhas.push({
+      codCli,
+      numPed: alocacao.numPed,
+      pedidosFechados: pedidosPorCarga.get(alocacao.cargaId) ?? [],
+    });
+  }
+  return linhas;
+}
+
+async function pedidosFechadosMaisRecentes(
+  db: Db,
+  cargaIds: readonly string[],
+): Promise<Map<string, unknown>> {
+  const rows = await db.cargasFechadas.findMany({
+    where: { cargaId: { in: [...cargaIds] } },
+    orderBy: [{ createdAt: "desc" }],
+    select: { cargaId: true, pedidos: true },
+  });
+  const porCarga = new Map<string, unknown>();
+  for (const row of rows) {
+    if (!porCarga.has(row.cargaId)) porCarga.set(row.cargaId, row.pedidos);
+  }
+  return porCarga;
+}
+
+async function listarDestinatarios(
+  db: Db,
+  codReps: readonly number[],
+): Promise<UsuarioCandidatoAlerta[]> {
+  const filtros: Prisma.UserWhereInput[] = [
+    { role: { in: [Role.GERENTE_DPTO, Role.ADMIN] } },
+  ];
+  if (codReps.length > 0) {
+    filtros.push({
+      role: Role.VENDAS,
+      isActive: true,
+      codRep: { in: [...codReps] },
+    });
+  }
+  return db.user.findMany({
+    where: { OR: filtros },
+    select: { id: true, role: true, codRep: true, isActive: true },
+  });
+}
+
+async function inserirAlertas(
+  db: Db,
+  alertas: readonly NovoAlertaPedidoAbertura[],
+): Promise<number> {
+  for (const alerta of alertas) {
+    await db.alertaPedidoAbertura.create({
+      data: {
+        cargaId: alerta.cargaId,
+        codCar: alerta.codCar,
+        codCli: alerta.codCli,
+        cliente: alerta.cliente,
+        texto: alerta.texto,
+        fechadaEm: alerta.fechadaEm,
+        copias: {
+          create: alerta.userIds.map((userId) => ({ userId })),
+        },
+      },
+    });
+  }
+  return alertas.length;
+}

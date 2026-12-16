@@ -40,6 +40,7 @@ model User {
   entradasPatioConcluidas     EntradaPatioIbc[]     @relation("EntradaPatioConcluidaPor")
   viagensIbcFechadasPor       ExpedicaoIbc[]        @relation("ExpedicaoIbcViagemFechadaPor")
   ibcSaldosLancados           IbcSaldoLancamento[]  @relation("IbcSaldoLancamentoActor")
+  copiasAlertaPedidoAbertura  AlertaPedidoAberturaCopia[]
   conciliacoesViagemIbc       ConciliacaoViagemIbc[] @relation("ConciliacaoViagemLancadaPor")
   retornosSemIdIbc            ConciliacaoRetornoSemId[] @relation("ConciliacaoRetornoSemIdLancadoPor")
   @@index([role])
@@ -75,6 +76,7 @@ model Cargas {
   alocacoesIbc         AlocacaoIbc[]
   expedicaoIbc         ExpedicaoIbc?
   pedidosIbc           CargaPedidoIbc[]
+  alertasPedidoAbertura AlertaPedidoAbertura[]
 }
 
 model OutboxEvent {
@@ -431,6 +433,39 @@ model AvisoRepresentanteIbc {
 
   @@unique([expedicaoIbcId, numPed])
   @@index([codRep, createdAt])
+}
+
+/// Aviso na tela inicial: um por cliente por Carga, nascido no Fechar Carga.
+model AlertaPedidoAbertura {
+  id        String   @id @default(uuid())
+  cargaId   String
+  codCar    Int
+  codCli    String
+  cliente   String
+  texto     String
+  fechadaEm DateTime
+  createdAt DateTime @default(now())
+
+  carga  Cargas                      @relation(fields: [cargaId], references: [id])
+  copias AlertaPedidoAberturaCopia[]
+
+  @@unique([cargaId, codCli])
+  @@index([fechadaEm])
+}
+
+/// Cópia do alerta para um usuário. Dispensar grava só esta linha.
+model AlertaPedidoAberturaCopia {
+  id           String    @id @default(uuid())
+  alertaId     String
+  userId       String
+  dispensadoEm DateTime?
+  createdAt    DateTime  @default(now())
+
+  alerta AlertaPedidoAbertura @relation(fields: [alertaId], references: [id], onDelete: Cascade)
+  user   User                 @relation(fields: [userId], references: [id])
+
+  @@unique([alertaId, userId])
+  @@index([userId, dispensadoEm])
 }
 
 /// Quantidade de IBC por vendedor. Nasce no Fechar Viagem; crédito de retorno não nasce na entrada.
