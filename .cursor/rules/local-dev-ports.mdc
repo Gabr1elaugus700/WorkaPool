@@ -1,6 +1,6 @@
 ---
-description: Portas fixas do ambiente local — nunca hardcodar/alterar no código fonte
-alwaysApply: true
+description: Portas fixas do ambiente local. Leia antes de alterar porta, URL de API, Vite, fallback de apiBase.ts, VITE_API_BASE_URL ou Dockerfile. Frontend 5858, backend 3001, Postgres 5435. O fallback :3030 é produção.
+alwaysApply: false
 ---
 
 # Portas do desenvolvimento local
