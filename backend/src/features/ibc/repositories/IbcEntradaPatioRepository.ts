@@ -15,6 +15,7 @@ import {
   IbcParaAbrirEntrada,
   InspecaoDaEntrada,
   ModeloChecklistEntrada,
+  VinculoChecklistEntradaLido,
 } from "../types/IbcEntradaPatio.types";
 import { ibcChecklistMomento, type IbcChecklistMomento } from "../utils/ibcChecklistMomento";
 import { IIbcEntradaPatioRepository } from "./IIbcEntradaPatioRepository";
@@ -199,12 +200,7 @@ export class IbcEntradaPatioRepository implements IIbcEntradaPatioRepository {
             inspecionados: entrada.inspecoes.map((inspecao) => inspecao.checklistModeloId),
           }
         : null,
-      vinculos: ibc.checklistVinculos.map((vinculo) => ({
-        ...paraModelo(vinculo.checklistModelo),
-        vinculadoEm: vinculo.vinculadoEm,
-        vinculadoPorId: vinculo.vinculadoPorId,
-      })),
-      padroes: (ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
+      ...paraVinculosEPadroes(ibc.checklistVinculos, ibc.produto?.checklistPadroes),
       catalogo: catalogo.map(paraModelo),
       modeloSolicitado: modeloSolicitado ? paraModelo(modeloSolicitado) : null,
     };
@@ -347,13 +343,26 @@ function paraEntradaPendente(row: EntradaPendenteRow, catalogo: ModeloChecklistE
     abertoEm: row.abertoEm,
     motivoInaptidao: row.ibc.motivoInaptidao,
     inspecionados: row.inspecoes.map((inspecao) => inspecao.checklistModeloId),
-    vinculos: row.ibc.checklistVinculos.map((vinculo) => ({
+    ...paraVinculosEPadroes(row.ibc.checklistVinculos, row.ibc.produto?.checklistPadroes),
+    catalogo,
+  };
+}
+
+function paraVinculosEPadroes(
+  vinculos: ReadonlyArray<{
+    vinculadoEm: Date;
+    vinculadoPorId: string;
+    checklistModelo: ModeloRow;
+  }>,
+  padroes: ReadonlyArray<{ checklistModelo: ModeloRow }> | undefined,
+): { vinculos: VinculoChecklistEntradaLido[]; padroes: ModeloChecklistEntrada[] } {
+  return {
+    vinculos: vinculos.map((vinculo) => ({
       ...paraModelo(vinculo.checklistModelo),
       vinculadoEm: vinculo.vinculadoEm,
       vinculadoPorId: vinculo.vinculadoPorId,
     })),
-    padroes: (row.ibc.produto?.checklistPadroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
-    catalogo,
+    padroes: (padroes ?? []).map((padrao) => paraModelo(padrao.checklistModelo)),
   };
 }
 
