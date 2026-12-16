@@ -60,6 +60,7 @@ describe("controleIbcSections", () => {
     assert.match(html, /Prazo vencido/);
     assert.ok((html.match(/>0</g) ?? []).length >= 4);
     assert.match(html, /Nenhum container está com um cliente/);
+    assert.match(html, /Quando um container ficar no cliente, a linha aparece aqui/);
     assert.match(html, /href="\/controle-ibc\/saldo"/);
   });
 

@@ -1,3 +1,5 @@
+import { rotuloQuantidade } from "../utils/rotuloQuantidadeContainers";
+
 export type PedidoNovoNoAlerta = {
   numPed: string;
   codRep: number | null;
@@ -10,10 +12,6 @@ export type AberturaAnteriorNoAlerta = {
 
 function rotuloCodRep(codRep: number | null): string {
   return codRep === null ? "sem representante" : `representante ${codRep}`;
-}
-
-function rotuloQuantidade(quantidade: number): string {
-  return quantidade === 1 ? "1 container" : `${quantidade} containers`;
 }
 
 function compararCodRep(a: number | null, b: number | null): number {

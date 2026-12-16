@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import type {
   AberturaNoFechamento,
   AlertaPedidoAberturaRepository,
@@ -13,6 +13,7 @@ import {
   type PedidoNovoNoAlerta,
 } from "../services/montarTextoAlertaPedidoAbertura";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
+import { isEventoJaProcessado } from "../utils/isEventoJaProcessado";
 
 export const CONSUMER_ALERTA_PEDIDO_ABERTURA = "IBC_ALERTA_PEDIDO_ABERTURA";
 
@@ -87,8 +88,8 @@ export class GerarAlertasPedidoAberturaUseCase {
     }
 
     const codReps = [...new Set(planos.flatMap((plano) => [...plano.codReps]))];
-    const candidatos = await tx.listarDestinatarios(codReps);
-    const alertas = planos.map((plano) => paraNovoAlerta(plano, candidatos));
+    const usuarios = await tx.listarUsuarios(filtroDaAudiencia(codReps));
+    const alertas = planos.map((plano) => paraNovoAlerta(plano, usuarios));
     const inseridos = await tx.inserirAlertas(alertas);
     await tx.marcarProcessado(CONSUMER_ALERTA_PEDIDO_ABERTURA, input.eventId);
     return { inseridos };
@@ -196,23 +197,25 @@ function contarPorCodRep(linhas: readonly AberturaNoFechamento[]): AberturaAnter
   return [...mapa.values()];
 }
 
+const PAPEIS_DE_TODOS_OS_ALERTAS = [Role.GERENTE_DPTO, Role.ADMIN] as const;
+
+/** Audiência do snapshot: cada GERENTE_DPTO, cada ADMIN e o VENDAS daqueles codRep. */
+function filtroDaAudiencia(codReps: readonly number[]): Prisma.UserWhereInput {
+  const or: Prisma.UserWhereInput[] = [{ role: { in: [...PAPEIS_DE_TODOS_OS_ALERTAS] } }];
+  if (codReps.length > 0) {
+    or.push({ role: Role.VENDAS, codRep: { in: [...codReps] } });
+  }
+  return { OR: or };
+}
+
 function paraNovoAlerta(
   plano: PlanoAlerta,
-  candidatos: readonly UsuarioCandidatoAlerta[],
+  usuarios: readonly UsuarioCandidatoAlerta[],
 ): NovoAlertaPedidoAbertura {
   const userIds = new Set<string>();
-  for (const usuario of candidatos) {
-    if (usuario.role === Role.GERENTE_DPTO || usuario.role === Role.ADMIN) {
-      userIds.add(usuario.id);
-      continue;
-    }
-    if (
-      usuario.role === Role.VENDAS &&
-      usuario.isActive &&
-      plano.codReps.has(usuario.codRep)
-    ) {
-      userIds.add(usuario.id);
-    }
+  for (const usuario of usuarios) {
+    if (usuario.role === Role.VENDAS && !plano.codReps.has(usuario.codRep)) continue;
+    userIds.add(usuario.id);
   }
   return {
     cargaId: plano.cargaId,
@@ -223,17 +226,4 @@ function paraNovoAlerta(
     fechadaEm: plano.fechadaEm,
     userIds: [...userIds],
   };
-}
-
-function isEventoJaProcessado(error: unknown): boolean {
-  if (codigoPrisma(error) === "P2002") return true;
-  if (typeof error === "object" && error !== null && "cause" in error) {
-    return codigoPrisma(error.cause) === "P2002";
-  }
-  return false;
-}
-
-function codigoPrisma(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  return typeof error.code === "string" ? error.code : null;
 }

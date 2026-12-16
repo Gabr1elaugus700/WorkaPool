@@ -12,7 +12,6 @@ type Props = {
   description: string;
   status: IbcStatusContentProps | null;
   children?: ReactNode;
-  primaryAction?: ReactNode;
   requiredRoles?: readonly string[];
 };
 
@@ -21,7 +20,6 @@ export default function ControleIbcShell({
   description,
   status,
   children,
-  primaryAction,
   requiredRoles = controleIbcSections.roles,
 }: Props) {
   if (acesso.status === "redirect") {
@@ -41,7 +39,6 @@ export default function ControleIbcShell({
       <IbcPageHeader
         title="Controle IBC"
         icon={<ClipboardList className="h-7 w-7 text-primary" aria-hidden />}
-        primaryAction={primaryAction}
       />
       <p className="mb-4 max-w-prose text-sm text-muted-foreground">{description}</p>
       {status ? (

@@ -14,7 +14,7 @@ import EntradaPatioIbcPage from "../pages/EntradaPatioIbcPage";
 import ExpedicaoIbcCargaPage from "../pages/ExpedicaoIbcCargaPage";
 import CadastroIbcPage from "../pages/CadastroIbcPage";
 import ConciliacaoErpPage from "../pages/ConciliacaoErpPage";
-import PainelAberturasPage from "../pages/PainelAberturasPage";
+import PainelAberturasView from "@/features/ibc/views/PainelAberturasView";
 import SaldoIbcPage from "../pages/SaldoIbcPage";
 import ChecklistsIbcView from "@/features/ibc/views/ChecklistsIbcView";
 import IbcProdutoConfigView from "@/features/ibc/views/IbcProdutoConfigView";
@@ -148,7 +148,7 @@ const AppRoutes = () => {
             path="/controle-ibc"
             element={
               <PrivateRoute allowedRoles={controleIbcSections.roles}>
-                <PainelAberturasPage />
+                <PainelAberturasView />
               </PrivateRoute>
             }
           />

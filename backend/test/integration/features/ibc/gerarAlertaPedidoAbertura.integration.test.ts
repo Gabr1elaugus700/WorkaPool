@@ -448,7 +448,14 @@ describe("Alerta de pedido com abertura nasce na carga fechada", () => {
     const alertaId = vistoPeloNovo.alertas[0]?.id;
     assert.equal(typeof alertaId, "string");
 
-    for (const userId of [vendasAnterior.id, gerente1.id, gerente2.id, admin1.id, admin2.id]) {
+    for (const userId of [
+      vendasInativo.id,
+      vendasAnterior.id,
+      gerente1.id,
+      gerente2.id,
+      admin1.id,
+      admin2.id,
+    ]) {
       const lista = await listar().execute({ userId });
       assert.deepEqual(
         lista.alertas.map((alerta) => alerta.id),
@@ -457,7 +464,7 @@ describe("Alerta de pedido com abertura nasce na carga fechada", () => {
       assert.equal(lista.alertas[0]?.texto, TEXTO);
     }
 
-    for (const userId of [vendasInativo.id, vendasOutro.id, almox.id, logistica.id]) {
+    for (const userId of [vendasOutro.id, almox.id, logistica.id]) {
       const lista = await listar().execute({ userId });
       assert.deepEqual(lista.alertas, []);
     }

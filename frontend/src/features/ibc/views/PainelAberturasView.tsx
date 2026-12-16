@@ -26,12 +26,9 @@ export default function PainelAberturasView() {
           ? resolveIbcTabStatus({
               isLoading,
               error,
+              // Documento vazio continua visível: zeros nos cards e o aviso no conteúdo.
               isEmpty: false,
               loadingLabel: "Carregando aberturas…",
-              empty: {
-                title: "Nenhum container está com um cliente.",
-                nextStep: "Quando um container ficar no cliente, a linha aparece aqui.",
-              },
             })
           : null
       }

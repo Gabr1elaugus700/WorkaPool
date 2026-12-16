@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { formatDaysSinceLastPurchase, formatIsoDateLabel } from "@/utils/formatDate";
 import type { AberturaPainel, FaixaPrazo } from "../types/aberturaPainel.types";
+import { rotuloQuantidade } from "../utils/rotuloQuantidadeContainers";
 
 type Props = {
   painel: AberturaPainel;
@@ -16,7 +17,7 @@ const ROTULO_FAIXA: Record<FaixaPrazo, string> = {
 };
 
 const CLASSE_FAIXA: Record<FaixaPrazo, string> = {
-  FOLGA: "border-emerald-600 text-emerald-800 dark:text-emerald-200",
+  FOLGA: "border-primary text-primary",
   ATENCAO: "border-amber-600 text-amber-800 dark:text-amber-200",
   PRAZO_VENCIDO: "border-destructive text-destructive",
 };
@@ -29,14 +30,10 @@ function rotuloRepresentante(codRep: number | null): string {
   return codRep == null ? "Sem representante" : `Representante ${codRep}`;
 }
 
-function rotuloQuantidade(quantidade: number): string {
-  return quantidade === 1 ? "1 container" : `${quantidade} containers`;
-}
-
 export default function PainelAberturasConteudo({ painel, podeVerSaldo, saldoTo }: Props) {
   const cards = [
     { rotulo: "Total", valor: painel.cards.total, classe: "text-foreground" },
-    { rotulo: "Folga", valor: painel.cards.folga, classe: "text-emerald-800 dark:text-emerald-200" },
+    { rotulo: "Folga", valor: painel.cards.folga, classe: "text-primary" },
     { rotulo: "Atenção", valor: painel.cards.atencao, classe: "text-amber-800 dark:text-amber-200" },
     { rotulo: "Prazo vencido", valor: painel.cards.prazoVencido, classe: "text-destructive" },
   ];
@@ -61,7 +58,12 @@ export default function PainelAberturasConteudo({ painel, podeVerSaldo, saldoTo 
       </div>
 
       {painel.cards.total === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum container está com um cliente.</p>
+        <div>
+          <p className="text-sm text-muted-foreground">Nenhum container está com um cliente.</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Quando um container ficar no cliente, a linha aparece aqui.
+          </p>
+        </div>
       ) : (
         painel.clientes.map((cliente) => (
           <section

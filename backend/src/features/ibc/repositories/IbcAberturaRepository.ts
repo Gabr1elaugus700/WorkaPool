@@ -1,5 +1,6 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import prismaInstance from "../../../config/prisma";
+import { ehAberturaDoPainel } from "../services/ehAberturaDoPainel";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
 import type { LinhaAbertura } from "../types/AberturaPainel.types";
 import type { IIbcAberturaRepository } from "./IIbcAberturaRepository";
@@ -44,10 +45,6 @@ export class IbcAberturaRepository implements IIbcAberturaRepository {
   async listar(): Promise<LinhaAbertura[]> {
     const rows = await this.prisma.ibc.findMany({
       where: {
-        custodia: "CLIENTE",
-        baixadoEm: null,
-        convertedToContainerId: null,
-        OR: [{ motivoBaixa: null }, { motivoBaixa: "TROCA" }],
         alocacoes: {
           some: { encerradaEm: null, emprestimoIniciadoEm: { not: null } },
         },
@@ -58,7 +55,7 @@ export class IbcAberturaRepository implements IIbcAberturaRepository {
     const linhas: LinhaAbertura[] = [];
     for (const row of rows) {
       const linha = toLinha(row);
-      if (linha) linhas.push(linha);
+      if (linha && ehAberturaDoPainel(linha)) linhas.push(linha);
     }
     return linhas;
   }

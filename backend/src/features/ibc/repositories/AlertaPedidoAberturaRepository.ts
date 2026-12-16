@@ -28,7 +28,6 @@ export type UsuarioCandidatoAlerta = {
   id: string;
   role: Role;
   codRep: number;
-  isActive: boolean;
 };
 
 export type NovoAlertaPedidoAbertura = {
@@ -56,7 +55,7 @@ export type TransacaoAlertaPedidoAbertura = {
     codClis: readonly string[],
     fechadaEm: Date,
   ): Promise<AberturaNoFechamento[]>;
-  listarDestinatarios(codReps: readonly number[]): Promise<UsuarioCandidatoAlerta[]>;
+  listarUsuarios(filtro: Prisma.UserWhereInput): Promise<UsuarioCandidatoAlerta[]>;
   inserirAlertas(alertas: readonly NovoAlertaPedidoAbertura[]): Promise<number>;
   marcarProcessado(consumerName: string, eventId: string): Promise<void>;
 };
@@ -74,7 +73,7 @@ export class AlertaPedidoAberturaRepository {
         carregarCarga: (cargaId) => carregarCarga(db, cargaId),
         listarAberturasNoFechamento: (codClis, fechadaEm) =>
           listarAberturasNoFechamento(db, codClis, fechadaEm),
-        listarDestinatarios: (codReps) => listarDestinatarios(db, codReps),
+        listarUsuarios: (filtro) => listarUsuarios(db, filtro),
         inserirAlertas: (alertas) => inserirAlertas(db, alertas),
         marcarProcessado: (consumerName, eventId) =>
           db.processedEvent.create({ data: { consumerName, eventId } }).then(() => undefined),
@@ -233,23 +232,13 @@ async function pedidosFechadosMaisRecentes(
   return porCarga;
 }
 
-async function listarDestinatarios(
+async function listarUsuarios(
   db: Db,
-  codReps: readonly number[],
+  filtro: Prisma.UserWhereInput,
 ): Promise<UsuarioCandidatoAlerta[]> {
-  const filtros: Prisma.UserWhereInput[] = [
-    { role: { in: [Role.GERENTE_DPTO, Role.ADMIN] } },
-  ];
-  if (codReps.length > 0) {
-    filtros.push({
-      role: Role.VENDAS,
-      isActive: true,
-      codRep: { in: [...codReps] },
-    });
-  }
   return db.user.findMany({
-    where: { OR: filtros },
-    select: { id: true, role: true, codRep: true, isActive: true },
+    where: filtro,
+    select: { id: true, role: true, codRep: true },
   });
 }
 

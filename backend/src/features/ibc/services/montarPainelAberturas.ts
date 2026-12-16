@@ -5,6 +5,7 @@ import type {
   FaixaPrazo,
   LinhaAbertura,
 } from "../types/AberturaPainel.types";
+import { ehAberturaDoPainel } from "./ehAberturaDoPainel";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -78,12 +79,7 @@ function painelVazio(): AberturaPainel {
 }
 
 function paraAbertura(linha: LinhaAbertura, now: Date): AberturaVisivel | null {
-  if (linha.custodia !== "CLIENTE") return null;
-  if (linha.motivoBaixa === "VENDA") return null;
-  if (linha.baixadoEm !== null) return null;
-  if (linha.convertedToContainerId !== null) return null;
-  if (linha.alocacaoEncerradaEm !== null) return null;
-  if (linha.ficouEm == null) return null;
+  if (!ehAberturaDoPainel(linha)) return null;
 
   const dias = diasNoCliente(linha.ficouEm, now);
   return {
@@ -125,10 +121,14 @@ function nomeCliente(cliente: string | null): string | null {
   return nome.length === 0 ? null : nome;
 }
 
+const FAIXA: Record<FaixaPrazo, { rank: number; card: "folga" | "atencao" | "prazoVencido" }> = {
+  FOLGA: { rank: 1, card: "folga" },
+  ATENCAO: { rank: 2, card: "atencao" },
+  PRAZO_VENCIDO: { rank: 3, card: "prazoVencido" },
+};
+
 function rank(faixa: FaixaPrazo): number {
-  if (faixa === "PRAZO_VENCIDO") return 3;
-  if (faixa === "ATENCAO") return 2;
-  return 1;
+  return FAIXA[faixa].rank;
 }
 
 function compararLinha(a: AberturaVisivel, b: AberturaVisivel): number {
@@ -152,13 +152,9 @@ function compararGrupo(a: Grupo, b: Grupo): number {
 }
 
 function contar(linhas: readonly AberturaVisivel[]): AberturaPainel["cards"] {
-  let folga = 0;
-  let atencao = 0;
-  let prazoVencido = 0;
+  const cards = { total: linhas.length, folga: 0, atencao: 0, prazoVencido: 0 };
   for (const linha of linhas) {
-    if (linha.faixa === "FOLGA") folga += 1;
-    else if (linha.faixa === "ATENCAO") atencao += 1;
-    else prazoVencido += 1;
+    cards[FAIXA[linha.faixa].card] += 1;
   }
-  return { total: linhas.length, folga, atencao, prazoVencido };
+  return cards;
 }
