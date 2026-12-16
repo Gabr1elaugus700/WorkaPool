@@ -45,7 +45,7 @@ export class VincularChecklistEntradaPatioUseCase {
       const pendente = exigirEntradaPendente(contexto, input.ibcId);
       recusarChecklistIneligivel(pendente, input.checklistModeloId);
       const escolha = decidirChecklistEntrada(fatosDaEntrada(pendente)).escolha;
-      if (escolha === "nenhuma") recusarChecklistJaDefinido(input.ibcId);
+      if (escolha === "nenhuma") recusarEntradaChecklistJaDefinido(input.ibcId);
       const gravado: ChecklistEntradaGravado = {
         ibcId: input.ibcId,
         checklistModeloId: input.checklistModeloId,
@@ -56,7 +56,7 @@ export class VincularChecklistEntradaPatioUseCase {
       if (escolha === "substituir") {
         const atuais = pendente.vinculos.filter(ehChecklistDeEntrada);
         const atual = atuais[0];
-        if (!atual || atuais.length !== 1) recusarChecklistJaDefinido(input.ibcId);
+        if (!atual || atuais.length !== 1) recusarEntradaChecklistJaDefinido(input.ibcId);
         if (atual.checklistModeloId === input.checklistModeloId) {
           return {
             acao: "manter",
@@ -110,7 +110,7 @@ function fatosDaEntrada(
   };
 }
 
-function recusarChecklistJaDefinido(ibcId: string): never {
+function recusarEntradaChecklistJaDefinido(ibcId: string): never {
   throw new AppError({
     message: "Este IBC já tem checklist de entrada",
     statusCode: 409,
