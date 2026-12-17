@@ -9,7 +9,7 @@ export function toAberturaPainelResponse(painel: AberturaPainel): AberturaPainel
   return {
     cards: {
       total: painel.cards.total,
-      folga: painel.cards.folga,
+      noPrazo: painel.cards.noPrazo,
       atencao: painel.cards.atencao,
       prazoVencido: painel.cards.prazoVencido,
     },

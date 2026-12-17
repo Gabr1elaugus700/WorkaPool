@@ -8,7 +8,7 @@ import type { AberturaPainel } from "../types/aberturaPainel.types";
 import { controleIbcSections } from "./controleIbcSections";
 
 const VAZIO: AberturaPainel = {
-  cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+  cards: { total: 0, noPrazo: 0, atencao: 0, prazoVencido: 0 },
   clientes: [],
 };
 
@@ -55,7 +55,7 @@ describe("controleIbcSections", () => {
     assert.doesNotMatch(html, /Avisos/);
     assert.doesNotMatch(html, /Empréstimos em atraso/);
     assert.match(html, /Total/);
-    assert.match(html, /Folga/);
+    assert.match(html, /No prazo/);
     assert.match(html, /Atenção/);
     assert.match(html, /Prazo vencido/);
     assert.ok((html.match(/>0</g) ?? []).length >= 4);

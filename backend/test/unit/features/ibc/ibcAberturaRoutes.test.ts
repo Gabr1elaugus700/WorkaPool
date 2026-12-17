@@ -103,7 +103,7 @@ describe("GET /api/ibc/aberturas", () => {
 
     assert.equal(response.status, 200);
     assert.deepEqual(response.body, {
-      cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+      cards: { total: 0, noPrazo: 0, atencao: 0, prazoVencido: 0 },
       clientes: [],
     });
     assert.equal(harness.chamadas, 0);

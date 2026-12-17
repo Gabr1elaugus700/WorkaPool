@@ -6,14 +6,14 @@ Quem vende e quem guarda o pátio não vê, numa tela só, quais containers aind
 
 ## Solution
 
-O Controle IBC vira um painel. A primeira linha são quatro cards com a quantidade de containers em aberto. Abaixo, um bloco por cliente e, dentro, uma linha por container, da data em que ficou no cliente até a mais recente. A cor da linha é a Faixa do prazo: folga, atenção ou prazo vencido. VENDAS vê só o próprio codRep. ALMOX, ADMIN, GERENTE_DPTO e LOGISTICA veem todos, com o representante na linha.
+O Controle IBC vira um painel. A primeira linha são quatro cards com a quantidade de containers em aberto. Abaixo, um bloco por cliente e, dentro, uma linha por container, da data em que ficou no cliente até a mais recente. A cor da linha é a Faixa do prazo: no prazo, atenção ou prazo vencido. VENDAS vê só o próprio codRep. ALMOX, ADMIN, GERENTE_DPTO e LOGISTICA veem todos, com o representante na linha.
 
 Na tela inicial, acima do estoque, nasce um Alerta de pedido com abertura quando o Fechar Carga inclui pedido de container para um cliente que já tinha Abertura. Cada pessoa dispensa o próprio alerta. O saldo continua na tela de correção, aberta por um botão, sem aba.
 
 ## User Stories
 
 1. As a sales representative, I want the Controle IBC to be one page, so that I do not hunt the debt across avisos, atraso and saldo.
-2. As a sales representative, I want four cards — total, folga, atenção and prazo vencido — so that I see how many containers are out before I read the names.
+2. As a sales representative, I want four cards — total, no prazo, atenção and prazo vencido — so that I see how many containers are out before I read the names.
 3. As a sales representative, I want those cards to count containers, so that a client with two containers counts as two.
 4. As a sales representative, I want the cards to count only my codRep, so that a colleague’s container does not inflate my numbers.
 5. As a sales representative, I want one block per client, so that the page reads as a client list and not as a flat dump of identifiers.
@@ -21,10 +21,10 @@ Na tela inicial, acima do estoque, nasce um Alerta de pedido com abertura quando
 7. As a sales representative, I want the lines ordered from the oldest stay to the newest, so that the container waiting longest is first.
 8. As a sales representative, I want the date on the line to be the day the container ficou no cliente, so that I am not looking at the day the truck left the yard.
 9. As a sales representative, I want the days at the client on that same line, so that the color has a number next to it.
-10. As a sales representative, I want 0–29 days shown as folga, so that a recent stay is not painted as urgent.
+10. As a sales representative, I want 0–29 days shown as no prazo, so that a recent stay is not painted as urgent.
 11. As a sales representative, I want 30–89 days shown as atenção, so that a stay in the second half of the prazo stands out before it expires.
 12. As a sales representative, I want 90 days or more shown as prazo vencido, so that a stay that has reached the Prazo de devolução is red.
-13. As a sales representative, I want each container to carry its own faixa, so that one client can show folga and prazo vencido together.
+13. As a sales representative, I want each container to carry its own faixa, so that one client can show no prazo and prazo vencido together.
 14. As a sales representative, I want the client block to show the client name, the container count and the worst faixa, so that a red container is visible without opening every line.
 15. As a sales representative, I want client blocks ordered by the oldest container I am allowed to see, so that the longest wait is at the top.
 16. As a sales representative, I want a Venda left out of the cards and the list, so that packaging that was sold is not a debt.
@@ -69,22 +69,22 @@ Na tela inicial, acima do estoque, nasce um Alerta de pedido com abertura quando
 
 - Vocabulary follows the IBC glossary. The painel lists **Aberturas**. The home notice is an **Alerta de pedido com abertura** (ADR 0002). **Saldo por vendedor** is not the count, not the alert, and not stock. **Aviso ao Representante** keeps being born at Fechar Viagem and is no longer a tab of this page.
 - An Abertura on this painel is one IBC in Custódia no Cliente, without motivo de venda, not baixado, not substituído, with an open allocation that has the Fechar Viagem instant the container ficou (`emprestimoIniciadoEm`). Empréstimo, Troca futura and the container that stayed in a Ciclo da troca all qualify. Venda does not. Em viagem does not. A row without that instant is left off the painel.
-- Days at the client are whole UTC days from that instant down to the read clock. Folga is 0–29, atenção is 30–89, prazo vencido is 90 or more. A negative span from clock skew counts as 0, folga. This is not the old atraso predicate (`venceEm < now`): the exact 90-day instant is already prazo vencido.
-- The painel response is one document, already scoped to the caller. Cards are counts of those lines. Clients are groups by codCli. Each group carries the display name, the line count and the worst faixa (prazo vencido, then atenção, then folga). Lines inside the group are oldest ficou first, then identificador. Groups are ordered by that oldest visible ficou, then by name. A missing client name does not drop the group.
+- Days at the client are whole UTC days from that instant down to the read clock. No prazo is 0–29, atenção is 30–89, prazo vencido is 90 or more. A negative span from clock skew counts as 0, no prazo. This is not the old atraso predicate (`venceEm < now`): the exact 90-day instant is already prazo vencido.
+- The painel response is one document, already scoped to the caller. Cards are counts of those lines. Clients are groups by codCli. Each group carries the display name, the line count and the worst faixa (prazo vencido, then atenção, then no prazo). Lines inside the group are oldest ficou first, then identificador. Groups are ordered by that oldest visible ficou, then by name. A missing client name does not drop the group.
 
 ```ts
 {
-  cards: { total: number; folga: number; atencao: number; prazoVencido: number };
+  cards: { total: number; noPrazo: number; atencao: number; prazoVencido: number };
   clientes: Array<{
     codCli: string | null;
     cliente: string | null;
     quantidade: number;
-    piorFaixa: "FOLGA" | "ATENCAO" | "PRAZO_VENCIDO";
+    piorFaixa: "NO_PRAZO" | "ATENCAO" | "PRAZO_VENCIDO";
     ibcs: Array<{
       identificador: string;
       ficouEm: string;
       diasNoCliente: number;
-      faixa: "FOLGA" | "ATENCAO" | "PRAZO_VENCIDO";
+      faixa: "NO_PRAZO" | "ATENCAO" | "PRAZO_VENCIDO";
       codRep: number | null;
     }>;
   }>;

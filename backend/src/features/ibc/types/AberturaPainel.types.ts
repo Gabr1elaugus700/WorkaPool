@@ -1,5 +1,5 @@
 /** Faixa do prazo, em dias UTC inteiros desde que o container ficou. */
-export type FaixaPrazo = "FOLGA" | "ATENCAO" | "PRAZO_VENCIDO";
+export type FaixaPrazo = "NO_PRAZO" | "ATENCAO" | "PRAZO_VENCIDO";
 
 /** Quem a permissão deixou ler. A montagem não relê o papel. */
 export type EscopoLeituraAberturas =
@@ -48,7 +48,7 @@ export type AberturaPainelCliente = {
 export type AberturaPainel = {
   cards: {
     total: number;
-    folga: number;
+    noPrazo: number;
     atencao: number;
     prazoVencido: number;
   };

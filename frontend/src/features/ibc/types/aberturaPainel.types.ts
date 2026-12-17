@@ -1,4 +1,4 @@
-export type FaixaPrazo = "FOLGA" | "ATENCAO" | "PRAZO_VENCIDO";
+export type FaixaPrazo = "NO_PRAZO" | "ATENCAO" | "PRAZO_VENCIDO";
 
 export type AberturaPainelLinha = {
   identificador: string;
@@ -19,7 +19,7 @@ export type AberturaPainelCliente = {
 export type AberturaPainel = {
   cards: {
     total: number;
-    folga: number;
+    noPrazo: number;
     atencao: number;
     prazoVencido: number;
   };
