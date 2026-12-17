@@ -22,6 +22,11 @@ export type AberturaNoFechamento = {
   codCli: string;
   numPed: string;
   pedidosFechados: unknown;
+  emprestimoIniciadoEm: Date | null;
+  encerradaEm: Date | null;
+  motivoBaixa: string | null;
+  baixadoEm: Date | null;
+  convertedToContainerId: string | null;
 };
 
 export type UsuarioCandidatoAlerta = {
@@ -182,7 +187,7 @@ async function listarAberturasNoFechamento(
     where: {
       emprestimoIniciadoEm: { lt: fechadaEm },
       AND: [
-        { OR: [{ encerradaEm: null }, { encerradaEm: { gte: fechadaEm } }] },
+        { OR: [{ encerradaEm: null }, { encerradaEm: { gt: fechadaEm } }] },
         {
           OR: fotosComCliente.map((foto) => ({
             cargaId: foto.cargaId,
@@ -191,7 +196,19 @@ async function listarAberturasNoFechamento(
         },
       ],
     },
-    select: { cargaId: true, numPed: true },
+    select: {
+      cargaId: true,
+      numPed: true,
+      emprestimoIniciadoEm: true,
+      encerradaEm: true,
+      ibc: {
+        select: {
+          motivoBaixa: true,
+          baixadoEm: true,
+          convertedToContainerId: true,
+        },
+      },
+    },
   });
   if (alocacoes.length === 0) return [];
 
@@ -211,6 +228,11 @@ async function listarAberturasNoFechamento(
       codCli,
       numPed: alocacao.numPed,
       pedidosFechados: pedidosPorCarga.get(alocacao.cargaId) ?? [],
+      emprestimoIniciadoEm: alocacao.emprestimoIniciadoEm,
+      encerradaEm: alocacao.encerradaEm,
+      motivoBaixa: alocacao.ibc.motivoBaixa,
+      baixadoEm: alocacao.ibc.baixadoEm,
+      convertedToContainerId: alocacao.ibc.convertedToContainerId,
     });
   }
   return linhas;

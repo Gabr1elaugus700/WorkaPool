@@ -115,6 +115,10 @@ async function cleanup(): Promise<void> {
     await prisma.cargasFechadas.deleteMany({ where: { cargaId: { in: cargaIds } } });
     await prisma.cargas.deleteMany({ where: { id: { in: cargaIds } } });
   }
+  await prisma.ibc.updateMany({
+    where: { identificador: { startsWith: PREFIX } },
+    data: { convertedToContainerId: null },
+  });
   await prisma.ibc.deleteMany({ where: { identificador: { startsWith: PREFIX } } });
   await prisma.user.deleteMany({ where: { user: { startsWith: PREFIX } } });
 }
@@ -180,6 +184,9 @@ async function seedAbertura(input: {
   ficouEm: Date | null;
   encerradaEm?: Date | null;
   custodia?: "CLIENTE" | "EM_VIAGEM";
+  baixadoEm?: Date | null;
+  motivoBaixa?: "VENDA" | "TROCA" | null;
+  substituido?: boolean;
   alocadoPorId: string;
   identificador: string;
 }): Promise<void> {
@@ -211,11 +218,23 @@ async function seedAbertura(input: {
   await prisma.cargasFechadas.create({
     data: { cargaId, pedidos: [{ numPed, codRep: input.codRep }] },
   });
+  const substituto = input.substituido
+    ? await prisma.ibc.create({
+        data: {
+          identificador: `${input.identificador}-novo`,
+          aptidao: "APTO",
+          custodia: "PATIO",
+        },
+      })
+    : null;
   const ibc = await prisma.ibc.create({
     data: {
       identificador: input.identificador,
       aptidao: "APTO",
       custodia: input.custodia ?? "CLIENTE",
+      baixadoEm: input.baixadoEm ?? null,
+      motivoBaixa: input.motivoBaixa ?? null,
+      convertedToContainerId: substituto?.id ?? null,
     },
   });
   await prisma.alocacaoIbc.create({
@@ -756,6 +775,158 @@ describe("Alerta de pedido com abertura nasce na carga fechada", () => {
         "Aberturas anteriores: representante 77: 1 container.",
       ].join("\n"),
     );
+  });
+
+  it("não conta baixado, substituído, venda com instante, nem quem voltou no fechamento", async () => {
+    const admin = await criarUsuario({ sufixo: "admin-1", role: Role.ADMIN, name: "Admin" });
+    const almox = await criarUsuario({ sufixo: "almox", role: Role.ALMOX, name: "Almox" });
+    const base = {
+      codRep: COD_REP_ANTERIOR,
+      ficouEm: FICOU_EM,
+      alocadoPorId: almox.id,
+    };
+
+    await seedAbertura({
+      ...base,
+      sufixo: "baixado",
+      codCar: 11411440,
+      codCli: "C114E",
+      baixadoEm: new Date("2026-11-15T15:00:00.000Z"),
+      identificador: `${PREFIX}HM00040`,
+    });
+    const soBaixado = await seedCarga({
+      sufixo: "so-baixado",
+      codCar: 11411441,
+      pedidos: [
+        { numPed: "8501", codCli: "C114E", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(soBaixado, 11411441)).inseridos, 0);
+
+    await seedAbertura({
+      ...base,
+      sufixo: "substituido",
+      codCar: 11411442,
+      codCli: "C114F",
+      substituido: true,
+      identificador: `${PREFIX}HM00041`,
+    });
+    const soSubstituido = await seedCarga({
+      sufixo: "so-substituido",
+      codCar: 11411443,
+      pedidos: [
+        { numPed: "8502", codCli: "C114F", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(soSubstituido, 11411443)).inseridos, 0);
+
+    await seedAbertura({
+      ...base,
+      sufixo: "voltou-junto",
+      codCar: 11411444,
+      codCli: "C114G",
+      encerradaEm: FECHADA_EM,
+      identificador: `${PREFIX}HM00042`,
+    });
+    const voltouNoFechamento = await seedCarga({
+      sufixo: "voltou-junto-nova",
+      codCar: 11411445,
+      pedidos: [
+        { numPed: "8503", codCli: "C114G", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(voltouNoFechamento, 11411445)).inseridos, 0);
+
+    await seedAbertura({
+      ...base,
+      sufixo: "venda-com-instante",
+      codCar: 11411446,
+      codCli: "C114H",
+      motivoBaixa: "VENDA",
+      identificador: `${PREFIX}HM00043`,
+    });
+    const venda = await seedCarga({
+      sufixo: "venda-com-instante-nova",
+      codCar: 11411447,
+      pedidos: [
+        { numPed: "8504", codCli: "C114H", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(venda, 11411447)).inseridos, 0);
+
+    await seedAbertura({
+      ...base,
+      sufixo: "misto-valida",
+      codCar: 11411448,
+      codCli: "C114I",
+      numPed: "7002",
+      identificador: `${PREFIX}HM00044`,
+    });
+    await seedAbertura({
+      ...base,
+      sufixo: "misto-baixado",
+      codCar: 11411449,
+      codCli: "C114I",
+      numPed: "7003",
+      baixadoEm: new Date("2026-11-15T15:00:00.000Z"),
+      identificador: `${PREFIX}HM00045`,
+    });
+    const misto = await seedCarga({
+      sufixo: "misto-nova",
+      codCar: 11411450,
+      pedidos: [
+        { numPed: "8505", codCli: "C114I", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(misto, 11411450)).inseridos, 1);
+    assert.equal(
+      (await listar().execute({ userId: admin.id })).alertas[0]?.texto,
+      [
+        "Cliente Alfa (C114I) já tinha abertura quando a carga 11411450 fechou.",
+        "Pedidos novos: 8505 (representante 41).",
+        "Aberturas anteriores: representante 77: 1 container.",
+      ].join("\n"),
+    );
+
+    await seedAbertura({
+      ...base,
+      sufixo: "voltou-depois",
+      codCar: 11411451,
+      codCli: "C114J",
+      encerradaEm: new Date("2026-12-02T15:00:00.000Z"),
+      identificador: `${PREFIX}HM00046`,
+    });
+    const voltouDepois = await seedCarga({
+      sufixo: "voltou-depois-nova",
+      codCar: 11411452,
+      pedidos: [
+        { numPed: "8506", codCli: "C114J", total: 1, venda: 0, emprestimo: 1, codRep: COD_REP_NOVO },
+      ],
+    });
+    assert.equal((await executar(voltouDepois, 11411452)).inseridos, 1);
+    const texto = (await listar().execute({ userId: admin.id })).alertas.find((alerta) =>
+      alerta.texto.includes("11411452"),
+    )?.texto;
+    await prisma.alocacaoIbc.updateMany({
+      where: { ibc: { identificador: `${PREFIX}HM00046` } },
+      data: { encerradaEm: new Date("2026-12-10T15:00:00.000Z") },
+    });
+    const deNovo = (await listar().execute({ userId: admin.id })).alertas.find((alerta) =>
+      alerta.texto.includes("11411452"),
+    );
+    assert.equal(deNovo?.texto, texto);
+    assert.equal(
+      texto,
+      [
+        "Cliente Alfa (C114J) já tinha abertura quando a carga 11411452 fechou.",
+        "Pedidos novos: 8506 (representante 41).",
+        "Aberturas anteriores: representante 77: 1 container.",
+      ].join("\n"),
+    );
+    assert.deepEqual((await listar().execute({ userId: admin.id })).alertas.map((alerta) => alerta.codCar).sort(), [
+      11411450,
+      11411452,
+    ]);
   });
 
   it("avisa a abertura anterior, o gerente e o admin quando o pedido novo não tem codRep", async () => {

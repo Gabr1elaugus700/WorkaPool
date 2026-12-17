@@ -12,6 +12,7 @@ import {
   type AberturaAnteriorNoAlerta,
   type PedidoNovoNoAlerta,
 } from "../services/montarTextoAlertaPedidoAbertura";
+import { ehAberturaNoFechamento } from "../services/ehAberturaNoFechamento";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
 import { isEventoJaProcessado } from "../utils/isEventoJaProcessado";
 
@@ -57,7 +58,8 @@ export class GerarAlertasPedidoAberturaUseCase {
         `Carga ${input.cargaId} não encontrada para o alerta de pedido com abertura`,
       );
     }
-    if (!carga.fechadaEm) {
+    const fechadaEm = carga.fechadaEm;
+    if (!fechadaEm) {
       throw new Error(
         `Carga ${input.cargaId} ainda não tem fechamento para o alerta de pedido com abertura`,
       );
@@ -69,15 +71,14 @@ export class GerarAlertasPedidoAberturaUseCase {
       return { inseridos: 0 };
     }
 
-    const aberturas = await tx.listarAberturasNoFechamento(
-      [...porCliente.keys()],
-      carga.fechadaEm,
-    );
+    const aberturas = (
+      await tx.listarAberturasNoFechamento([...porCliente.keys()], fechadaEm)
+    ).filter((linha) => ehAberturaNoFechamento(linha, fechadaEm));
     const aberturasPorCliente = agruparAberturas(aberturas);
     const planos = planejarAlertas(
       input.cargaId,
       carga.codCar,
-      carga.fechadaEm,
+      fechadaEm,
       carga.pedidosFechados,
       porCliente,
       aberturasPorCliente,
