@@ -1,6 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
 import type { CreateLoteIbcResultDTO, IbcCadastroDTO } from "../types/ibcCadastro.types";
-import CadastroIbcLoteWarningBanner from "./CadastroIbcLoteWarningBanner";
 
 type Props =
   | { modo: "unitario"; ibc: IbcCadastroDTO }
@@ -32,9 +31,6 @@ export default function CadastroIbcResultado(props: Props) {
           ))}
         </ul>
       </div>
-      {props.modo === "lote" && props.result.warning ? (
-        <CadastroIbcLoteWarningBanner warning={props.result.warning} />
-      ) : null}
     </div>
   );
 }

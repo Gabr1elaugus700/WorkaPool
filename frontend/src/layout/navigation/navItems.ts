@@ -9,7 +9,6 @@ import {
   Package,
   PackageX,
   RefreshCw,
-  Scale,
   Truck,
   UserCog,
 } from "lucide-react";
@@ -50,7 +49,6 @@ const gestaoIbcSubmenuIcons: Record<GestaoIbcSectionId, LucideIcon> = {
   containers: Container,
   produtos: Boxes,
   checklists: ListChecks,
-  conciliacao: Scale,
 };
 
 export const HOME_NAV_ITEM: NavItem = {

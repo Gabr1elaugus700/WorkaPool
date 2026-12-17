@@ -12,6 +12,6 @@ describe("GestaoIbcHeader", () => {
     );
     assert.match(markup, /Gestão de IBC/);
     assert.doesNotMatch(markup, /href="\/gestao-ibc\//);
-    assert.doesNotMatch(markup, /Containers|Produtos|Checklists|Conciliação ERP/);
+    assert.doesNotMatch(markup, /Containers|Produtos|Checklists/);
   });
 });

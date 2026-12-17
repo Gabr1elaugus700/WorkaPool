@@ -1,5 +1,4 @@
 import { IIbcCadastroRepository } from "../repositories/IIbcCadastroRepository";
-import { ISaldoIbcErp } from "../ports/ISaldoIbcErp";
 import {
   IbcCadastroRecord,
   IbcLoteRecord,
@@ -26,23 +25,9 @@ export type CreateLoteIbcInput = {
   autorId: string;
 };
 
-export type LoteSaldoWarning =
-  | {
-      code: "OVER_SALDO";
-      vivos: number;
-      quantidade: number;
-      saldo: number;
-    }
-  | {
-      code: "SALDO_UNAVAILABLE";
-      vivos: number;
-      quantidade: number;
-    };
-
 export type CreateLoteIbcResult = {
   items: IbcCadastroRecord[];
   lote: IbcLoteRecord;
-  warning?: LoteSaldoWarning;
 };
 
 function startOfUtcDay(date: Date): Date {
@@ -71,7 +56,6 @@ export class CreateLoteIbcUseCase {
     private readonly repository: IIbcCadastroRepository,
     private readonly produtos: ProdutoCadastroLookup,
     private readonly catalogo: CatalogoCadastroLookup,
-    private readonly saldoPort: ISaldoIbcErp | null = null,
   ) {}
 
   async execute(input: CreateLoteIbcInput): Promise<CreateLoteIbcResult> {
@@ -102,7 +86,6 @@ export class CreateLoteIbcUseCase {
       });
     }
 
-    const warning = await this.buildWarning(quantidade);
     const produto = await resolverProdutoCadastroIbc(input, this.produtos, this.catalogo);
 
     const lote = await this.repository.createIbcLote({
@@ -128,36 +111,6 @@ export class CreateLoteIbcUseCase {
       )
     ).map((item) => comPlaca(item, produto));
 
-    return warning ? { items, lote, warning } : { items, lote };
-  }
-
-  private async buildWarning(
-    quantidade: number,
-  ): Promise<LoteSaldoWarning | undefined> {
-    if (!this.saldoPort) {
-      return undefined;
-    }
-
-    const vivos = await this.repository.countVivosWp();
-    const saldoResult = await this.saldoPort.getSaldo();
-
-    if (saldoResult.status === "unavailable") {
-      return {
-        code: "SALDO_UNAVAILABLE",
-        vivos,
-        quantidade,
-      };
-    }
-
-    if (vivos + quantidade > saldoResult.quantity) {
-      return {
-        code: "OVER_SALDO",
-        vivos,
-        quantidade,
-        saldo: saldoResult.quantity,
-      };
-    }
-
-    return undefined;
+    return { items, lote };
   }
 }

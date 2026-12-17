@@ -7,7 +7,6 @@ import {
   CatalogoCadastroLookup,
   ProdutoCadastroLookup,
 } from "../../../../../src/features/ibc/services/resolverProdutoCadastroIbc";
-import { ISaldoIbcErp } from "../../../../../src/features/ibc/ports/ISaldoIbcErp";
 import {
   CreateIbcLoteData,
   CreateNovoIbcData,
@@ -15,7 +14,6 @@ import {
   IbcLoteRecord,
 } from "../../../../../src/features/ibc/types/IbcCadastro.types";
 import { AppError } from "../../../../../src/utils/AppError";
-import { FakeSaldoIbcErp } from "../../../../../src/features/ibc/adapters/FakeSaldoIbcErp";
 import { formatIbcIdentifier } from "../../../../../src/features/ibc/services/formatIbcIdentifier";
 
 const FUTURE_DATA_LIMITE = new Date("2099-12-31T00:00:00.000Z");
@@ -24,7 +22,6 @@ const PAST_DATA_LIMITE = new Date("2020-01-01T00:00:00.000Z");
 type RepoMock = Pick<
   IIbcCadastroRepository,
   | "createNovoIbcs"
-  | "countVivosWp"
   | "createIbcLote"
 >;
 const buildLote = (data: CreateIbcLoteData): IbcLoteRecord => ({
@@ -63,7 +60,6 @@ const createNovoIbcsFrom = (firstSequencial: number) =>
 
 const buildRepo = (overrides: Partial<RepoMock> = {}): RepoMock => ({
   createNovoIbcs: createNovoIbcsFrom(10),
-  countVivosWp: mock.fn(async () => 0),
   createIbcLote: mock.fn(async (data: CreateIbcLoteData) => buildLote(data)),
   ...overrides,
 });
@@ -98,12 +94,11 @@ function lookups(options: {
   };
 }
 
-function buildUseCase(repo: RepoMock, saldo: ISaldoIbcErp | null = null, deps = lookups()) {
+function buildUseCase(repo: RepoMock, deps = lookups()) {
   return new CreateLoteIbcUseCase(
     repo as IIbcCadastroRepository,
     deps.produtos,
     deps.catalogo,
-    saldo,
   );
 }
 
@@ -205,68 +200,6 @@ describe("CreateLoteIbcUseCase core (#117 / #121 slice 2)", () => {
   });
 });
 
-describe("CreateLoteIbcUseCase soft ERP warning (#117 / #121 slice 3)", () => {
-  it("soft warning when vivos plus N exceeds ERP saldo", async () => {
-    const repo = buildRepo({
-      countVivosWp: mock.fn(async () => 10),
-    });
-    const saldo = new FakeSaldoIbcErp({ status: "available", quantity: 12 });
-    const useCase = buildUseCase(repo, saldo);
-
-    const result = await useCase.execute({
-      quantidade: 5,
-      dataLimite: FUTURE_DATA_LIMITE,
-      ...hm,
-    });
-
-    assert.equal(result.items.length, 5);
-    assert.deepEqual(result.warning, {
-      code: "OVER_SALDO",
-      vivos: 10,
-      quantidade: 5,
-      saldo: 12,
-    });
-  });
-
-  it("no warning when vivos plus N is within ERP saldo", async () => {
-    const repo = buildRepo({
-      countVivosWp: mock.fn(async () => 10),
-    });
-    const saldo = new FakeSaldoIbcErp({ status: "available", quantity: 20 });
-    const useCase = buildUseCase(repo, saldo);
-
-    const result = await useCase.execute({
-      quantidade: 5,
-      dataLimite: FUTURE_DATA_LIMITE,
-      ...hm,
-    });
-
-    assert.equal(result.items.length, 5);
-    assert.equal(result.warning, undefined);
-  });
-
-  it("ERP saldo unavailable still allows lote", async () => {
-    const repo = buildRepo({
-      countVivosWp: mock.fn(async () => 3),
-    });
-    const saldo = new FakeSaldoIbcErp({ status: "unavailable" });
-    const useCase = buildUseCase(repo, saldo);
-
-    const result = await useCase.execute({
-      quantidade: 2,
-      dataLimite: FUTURE_DATA_LIMITE,
-      ...hm,
-    });
-
-    assert.equal(result.items.length, 2);
-    assert.deepEqual(result.warning, {
-      code: "SALDO_UNAVAILABLE",
-      vivos: 3,
-      quantidade: 2,
-    });
-  });
-});
-
 describe("CreateLoteIbcUseCase NF optional (#117 / #121 slice 4)", () => {
   it("stores optional NF number on the lote and links IBCs", async () => {
     const repo = buildRepo();
@@ -301,7 +234,7 @@ describe("CreateLoteIbcUseCase NF optional (#117 / #121 slice 4)", () => {
     const createNovoIbcs = createNovoIbcsFrom(1);
     const createIbcLote = mock.fn(async (data: CreateIbcLoteData) => buildLote(data));
     const repo = buildRepo({ createNovoIbcs, createIbcLote });
-    const useCase = buildUseCase(repo, null, lookups({ grupo: null }));
+    const useCase = buildUseCase(repo, lookups({ grupo: null }));
 
     await assert.rejects(
       () =>

@@ -107,7 +107,6 @@ describe("navItems.utils", () => {
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/containers"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/produtos"), true);
     assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/checklists"), true);
-    assert.equal(isNavPathActive("/gestao-ibc", "/gestao-ibc/conciliacao"), true);
     assert.equal(isNavPathActive("/controle-ibc", "/controle-ibc/emprestimos"), true);
     assert.equal(isNavPathActive("/controle-ibc", "/controle-ibc/saldo"), true);
     assert.equal(isNavPathActive("/expedicao-ibc", "/expedicao-ibc/10/fechar-viagem"), true);
@@ -119,12 +118,12 @@ describe("navItems.utils", () => {
     const admin = filterNavItems(NAV_ITEMS, "ADMIN", "main").find((item) => item.to === "/gestao-ibc");
     assert.deepEqual(
       admin?.submenu?.map((item) => item.label),
-      ["Containers", "Produtos", "Checklists", "Conciliação ERP"],
+      ["Containers", "Produtos", "Checklists"],
     );
     const logistica = filterNavItems(NAV_ITEMS, "LOGISTICA", "main").find((item) => item.to === "/gestao-ibc");
     assert.deepEqual(
       logistica?.submenu?.map((item) => item.label),
-      ["Containers", "Produtos", "Conciliação ERP"],
+      ["Containers", "Produtos"],
     );
   });
 

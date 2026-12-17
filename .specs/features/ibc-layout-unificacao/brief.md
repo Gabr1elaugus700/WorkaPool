@@ -28,7 +28,7 @@ Autoridade visual: o `DESIGN.md` atual (Operations Greenroom). Não é redesign 
 | Superfície (menu) | Roles | Abas / etapas | Absorve |
 | --- | --- | --- | --- |
 | **Expedição IBC** | ALMOX, ADMIN | Abas: Aguardando · Em viagem · Entrada no pátio. Detalhe da carga com etapas: Preparação → Em viagem → Fechar viagem | `ExpedicaoIbcListView`, `ExpedicaoIbcEmViagemView`, `EntradaPatioIbcView`, `ExpedicaoIbcPreparacaoView`, `ConciliacaoViagemView` |
-| **Gestão de IBC** | ADMIN, ALMOX, LOGISTICA, GERENTE_DPTO (escrita só ADMIN/ALMOX) | Abas: Containers · Checklists (só escrita) · Conciliação ERP | `CadastroIbcView`, `ChecklistsIbcView`, `ConciliacaoErpView` |
+| **Gestão de IBC** | ADMIN, ALMOX, LOGISTICA, GERENTE_DPTO (escrita só ADMIN/ALMOX) | Abas: Containers · Produtos · Checklists (só escrita) | `CadastroIbcView`, `ChecklistsIbcView` |
 | **Controle IBC** | Avisos: VENDAS, ADMIN · Empréstimos: ADMIN, LOGISTICA, GERENTE_DPTO, VENDAS | Abas: Avisos · Empréstimos em atraso (cada aba aparece só para quem pode ver) | `AvisosRepresentanteView`, `EmprestimosAtrasadosView` |
 
 ### Tese por superfície
@@ -50,7 +50,7 @@ Autoridade visual: o `DESIGN.md` atual (Operations Greenroom). Não é redesign 
 
 - Somente front-end: `frontend/src/features/ibc/`, `frontend/src/pages/*Ibc*`, `frontend/src/routes/index.tsx`, `frontend/src/layout/navigation/`.
 - **Não muda:** regras de negócio, contratos de API, permissões efetivas, textos de domínio (Carga FECHADA, Entrada no pátio, Fechar expedição, Fechar viagem).
-- Rotas antigas (`/cadastro-ibc`, `/checklists-ibc`, `/conciliacao-ibc`, `/avisos-ibc`, `/emprestimos-ibc`, `/expedicao-ibc/:codCar/conciliacao`) **redirecionam** para a nova superfície e aba equivalentes.
+- Rotas antigas (`/cadastro-ibc`, `/checklists-ibc`, `/avisos-ibc`, `/emprestimos-ibc`, `/expedicao-ibc/:codCar/conciliacao`) **redirecionam** para a nova superfície e aba equivalentes. `/conciliacao-ibc` saiu com a conciliação ERP.
 - Fora do escopo: epic #356 (momentos do checklist), leitura de QR, backend, mobile como alvo principal.
 
 ## 5. Estados e volumes
@@ -69,7 +69,7 @@ Autoridade visual: o `DESIGN.md` atual (Operations Greenroom). Não é redesign 
 ## 7. Decisões tomadas
 
 1. Itens de menu: **Expedição IBC**, **Gestão de IBC**, **Controle IBC**.
-2. Conciliação ERP é uma aba da Gestão de IBC.
+2. A v1 não tem aba de conciliação com o ERP na Gestão de IBC.
 3. O guard de rota da Expedição passa a exigir as mesmas roles do menu (ALMOX, ADMIN), na filha de fundação. Hoje qualquer usuário logado chega na rota e só a view bloqueia; o efeito para o usuário é o mesmo, só muda onde a regra mora.
 
 ## 8. Filhas
@@ -80,7 +80,7 @@ Autoridade visual: o `DESIGN.md` atual (Operations Greenroom). Não é redesign 
 | #362 | Expedição: abas padronizadas e `CargaIbcListRow` | #361 |
 | #363 | Expedição: detalhe da carga com etapas (absorve Conciliação da viagem, remove `?origem`) | #361 |
 | #364 | Gestão de IBC: parque em tabela, Novo IBC em painel lateral, menu de linha | #361 |
-| #365 | Gestão de IBC: abas Containers · Checklists · Conciliação ERP + redirects | #364 |
+| #365 | Gestão de IBC: abas Containers · Checklists + redirects (a aba Conciliação ERP saiu da v1) | #364 |
 | #366 | Controle IBC: Avisos e Empréstimos em abas + redirects | #361 |
 | #367 | Menu: de 6 para 3 itens + testes de `navItems` | #362 a #366 |
 
