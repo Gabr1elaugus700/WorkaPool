@@ -110,7 +110,7 @@ Grill fechado. Decisão-mãe: **SoT dual** — não sincronizar nem igualar os d
 
 - Totais **não precisam ser iguais**; precisam ser **reconciliáveis** (gap explicável por buckets).
 - WorkaPool é verdade da **quantidade física identificada**; ERP é verdade do **papel fiscal**.
-- **Escrita** de estoque/fiscal no ERP: **proibida**. Leitura do saldo ERP: **permitida** (consulta trazida pelo owner / webserver Sapiens).
+- **Escrita** de estoque/fiscal no ERP: **proibida**. Leitura do saldo ERP: **fora da v1** (a consulta `e210est` e o aviso do lote saíram).
 - `251001` é o **`codpro`** do produto-container no ERP. O mesmo número já aparece como `CODIGO_EMBALAGEM` (`der.usu_codemb`) na linha do químico — **não misturar as leituras**: saldo via estoque do `codpro`; qtd esperada na expedição continua na math de embalagem do pedido.
 
 ### O que não fazer
@@ -139,21 +139,19 @@ Grill fechado. Decisão-mãe: **SoT dual** — não sincronizar nem igualar os d
 | **Troca** | **Sem lote.** Na volta (#38): X vazios para cadastrar; cada `#in` vinculado 1:1 a um `#out` pendente daquele cliente/viagem. |
 | **Estoque legado no pátio** | Serializar com um ou mais **lotes de compra** (mesmo sem NF histórica no fluxo). |
 
-### Aviso no lote (não bloqueio)
+### Aviso no lote
 
-Ao criar N: se `(IBCs vivos WP + N) > saldo ERP(251001)` → **avisa e deixa salvar**.
+Fora da v1. O lote cadastra sem consultar o saldo fiscal do Sapiens.
 
-**Vivos WP** = `baixadoEm IS NULL` e ainda no pool da empresa: pátio + em viagem + no cliente (empréstimo). **Fora:** baixados; **venda já baixada no pool WP**; outbound de troca já substituído.
+### Conciliação por buckets
+
+Fora da v1. Não há tela nem `GET` que classifique o pool contra o saldo do ERP.
 
 ### Baixa por venda no pool WorkaPool
 
 **Não** no Fechar expedição.
 
 No **retorno do caminhão**, o ALMOX transcreve o Relatório de Viagem e **aponta o pedido** — é nesse momento que o vínculo container↔pedido nasce (**Fechar Viagem**, #38, corrigido pela epic #374). A modalidade sai do pedido, não de uma escolha na saída. Pedido incluso sofre **baixa no estoque/pool do WorkaPool** (sai dos vivos), sem prazo e sem aviso. Empréstimo que ficou permanece vivo (Custódia no Cliente), com prazo de **90 dias** e aviso ao representante. Pedido misto fica fora dessa conta e não derruba o resto da carga. Troca: `#out` sai do pool cobrável; `#in` entra como ativo novo.
-
-### Conciliação por buckets
-
-**Fora** da fatia do lote/cadastro. Depois que Empréstimo / Venda / Troca existirem de verdade (#38+): tela ERP vs WP por buckets (pátio, viagem, cliente, vendidos, troca, baixados, NF sem serializar / serial sem NF).
 
 ### Issues
 

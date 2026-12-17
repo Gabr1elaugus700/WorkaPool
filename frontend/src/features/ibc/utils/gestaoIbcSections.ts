@@ -22,13 +22,6 @@ const tabs = [
     legacyPath: "/checklists-ibc",
     allowedRoles: IBC_CADASTRO_WRITE_ROLES,
   },
-  {
-    id: "conciliacao",
-    to: "/gestao-ibc/conciliacao",
-    label: "Conciliação ERP",
-    legacyPath: "/conciliacao-ibc",
-    allowedRoles: IBC_CADASTRO_VIEW_ROLES,
-  },
 ] as const satisfies readonly (IbcPageTab & { readonly legacyPath?: string })[];
 
 export type GestaoIbcSectionId = (typeof tabs)[number]["id"];

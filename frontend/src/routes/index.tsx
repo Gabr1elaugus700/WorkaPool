@@ -13,7 +13,6 @@ import ExpedicaoIbcEmViagemPage from "../pages/ExpedicaoIbcEmViagemPage";
 import EntradaPatioIbcPage from "../pages/EntradaPatioIbcPage";
 import ExpedicaoIbcCargaPage from "../pages/ExpedicaoIbcCargaPage";
 import CadastroIbcPage from "../pages/CadastroIbcPage";
-import ConciliacaoErpPage from "../pages/ConciliacaoErpPage";
 import PainelAberturasView from "@/features/ibc/views/PainelAberturasView";
 import SaldoIbcPage from "../pages/SaldoIbcPage";
 import ChecklistsIbcView from "@/features/ibc/views/ChecklistsIbcView";
@@ -242,14 +241,6 @@ const AppRoutes = () => {
           />
           <Route path="/gestao-ibc/produtos" element={<PrivateRoute allowedRoles={IBC_CADASTRO_VIEW_ROLES}><IbcProdutoConfigView /></PrivateRoute>} />
           <Route
-            path="/gestao-ibc/conciliacao"
-            element={
-              <PrivateRoute allowedRoles={IBC_CADASTRO_VIEW_ROLES}>
-                <ConciliacaoErpPage />
-              </PrivateRoute>
-            }
-          />
-          <Route
             path="/gestao-ibc/checklists"
             element={
               <PrivateRoute allowedRoles={IBC_CADASTRO_WRITE_ROLES}>
@@ -261,14 +252,6 @@ const AppRoutes = () => {
             path="/cadastro-ibc"
             element={
               <PrivateRoute>
-                <LegacyIbcTabRedirect />
-              </PrivateRoute>
-            }
-          />
-          <Route
-            path="/conciliacao-ibc"
-            element={
-              <PrivateRoute allowedRoles={IBC_CADASTRO_VIEW_ROLES}>
                 <LegacyIbcTabRedirect />
               </PrivateRoute>
             }

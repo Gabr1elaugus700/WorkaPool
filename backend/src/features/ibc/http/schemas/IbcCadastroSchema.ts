@@ -18,9 +18,6 @@ export const ibcCadastroResponseSchema = z.object({
 export const ibcLoteResponseSchema = z.object({
   items: z.array(ibcCadastroResponseSchema),
   lote: z.object({ id: z.string(), numeroNf: z.string().nullable(), dataLimite: z.string() }),
-  warning: z.object({
-    code: z.enum(["OVER_SALDO", "SALDO_UNAVAILABLE"]), vivos: z.number(), quantidade: z.number(), saldo: z.number().optional(),
-  }).optional(),
 });
 
 export const IbcCadastroHttpSchemas = {

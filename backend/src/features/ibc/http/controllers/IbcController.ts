@@ -28,7 +28,6 @@ import { IbcCadastroRepository } from "../../repositories/IbcCadastroRepository"
 import { IbcInspecaoRepository } from "../../repositories/IbcInspecaoRepository";
 import { IbcProdutoRepository } from "../../repositories/IbcProdutoRepository";
 import { ProdutoGrupoCatalogoRepository } from "../../repositories/ProdutoGrupoCatalogoRepository";
-import { createSapiensSaldoIbcErpPort } from "../../adapters/createSapiensSaldoIbcErpPort";
 import { ibcSseGateway } from "../../realtime/ibcSseGateway";
 import { IbcProdutoConfiguracaoUseCase } from "../../useCases/IbcProdutoConfiguracao.use-case";
 import { ConvertIbcHomologacaoUseCase } from "../../useCases/ConvertIbcHomologacao.use-case";
@@ -94,7 +93,6 @@ export class IbcController {
         cadastroRepository(),
         produtoRepository(),
         new ProdutoGrupoCatalogoRepository(),
-        createSapiensSaldoIbcErpPort(),
       );
       const result = await useCase.execute({
         quantidade: body.quantidade,

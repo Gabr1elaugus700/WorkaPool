@@ -36,8 +36,6 @@ describe("NavSubmenu", () => {
     assert.match(html, /href="\/gestao-ibc\/containers"/);
     assert.match(html, /href="\/gestao-ibc\/produtos"/);
     assert.match(html, /href="\/gestao-ibc\/checklists"/);
-    assert.match(html, /href="\/gestao-ibc\/conciliacao"/);
-    assert.match(html, /Conciliação ERP/);
     assert.match(html, /aria-current="page"/);
   });
 
@@ -55,7 +53,6 @@ describe("NavSubmenu", () => {
 
     assert.match(html, /Containers/);
     assert.match(html, /Produtos/);
-    assert.match(html, /Conciliação ERP/);
     assert.doesNotMatch(html, /Checklists/);
   });
 });

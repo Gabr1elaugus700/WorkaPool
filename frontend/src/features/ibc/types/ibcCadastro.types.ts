@@ -112,23 +112,9 @@ export type IbcLoteDTO = {
   createdAt: string;
 };
 
-export type LoteSaldoWarningDTO =
-  | {
-      code: "OVER_SALDO";
-      vivos: number;
-      quantidade: number;
-      saldo: number;
-    }
-  | {
-      code: "SALDO_UNAVAILABLE";
-      vivos: number;
-      quantidade: number;
-    };
-
 export type CreateLoteIbcResultDTO = {
   items: IbcCadastroDTO[];
   lote: IbcLoteDTO;
-  warning?: LoteSaldoWarningDTO;
 };
 
 export type IbcProdutoDTO = {
