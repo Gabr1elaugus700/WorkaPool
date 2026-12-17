@@ -8,7 +8,7 @@ import { ibcSaldoPermissions } from "../utils/ibcSaldoPermissions";
 import { resolveIbcTabStatus } from "../utils/resolveIbcTabStatus";
 
 const VAZIO: AberturaPainel = {
-  cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+  cards: { total: 0, noPrazo: 0, atencao: 0, prazoVencido: 0 },
   clientes: [],
 };
 

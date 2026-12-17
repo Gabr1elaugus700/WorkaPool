@@ -15,7 +15,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const REP_A = 11317;
 const REP_B = 11304;
 const VAZIO: AberturaPainel = {
-  cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+  cards: { total: 0, noPrazo: 0, atencao: 0, prazoVencido: 0 },
   clientes: [],
 };
 
@@ -50,9 +50,9 @@ function painelDaProva(painel: AberturaPainel): AberturaPainel {
     .filter((ibc) => !ibc.identificador.startsWith(PREFIX));
   assert.equal(painel.cards.total, linhas.length + extras.length);
   assert.equal(
-    painel.cards.folga,
-    linhas.filter((ibc) => ibc.faixa === "FOLGA").length +
-      extras.filter((ibc) => ibc.faixa === "FOLGA").length,
+    painel.cards.noPrazo,
+    linhas.filter((ibc) => ibc.faixa === "NO_PRAZO").length +
+      extras.filter((ibc) => ibc.faixa === "NO_PRAZO").length,
   );
   assert.equal(
     painel.cards.atencao,
@@ -67,7 +67,7 @@ function painelDaProva(painel: AberturaPainel): AberturaPainel {
   return {
     cards: {
       total: linhas.length,
-      folga: linhas.filter((ibc) => ibc.faixa === "FOLGA").length,
+      noPrazo: linhas.filter((ibc) => ibc.faixa === "NO_PRAZO").length,
       atencao: linhas.filter((ibc) => ibc.faixa === "ATENCAO").length,
       prazoVencido: linhas.filter((ibc) => ibc.faixa === "PRAZO_VENCIDO").length,
     },
@@ -323,7 +323,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
     const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
 
     assert.deepEqual(painelDaProva(resultado), {
-      cards: { total: 2, folga: 0, atencao: 1, prazoVencido: 1 },
+      cards: { total: 2, noPrazo: 0, atencao: 1, prazoVencido: 1 },
       clientes: [
         {
           codCli: "113-C1",
@@ -351,7 +351,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
     });
   });
 
-  it("separa folga, atenção e prazo vencido nos limites de 29, 30, 89 e 90 dias", async () => {
+  it("separa no prazo, atenção e prazo vencido nos limites de 29, 30, 89 e 90 dias", async () => {
     const userId = await seedInfra();
     const quaseNoventa = new Date(ficouHa(90).getTime() + 1);
     const futuro = new Date(NOW.getTime() + DAY_MS);
@@ -374,7 +374,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
     const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
 
     assert.deepEqual(painelDaProva(resultado), {
-      cards: { total: 6, folga: 2, atencao: 3, prazoVencido: 1 },
+      cards: { total: 6, noPrazo: 2, atencao: 3, prazoVencido: 1 },
       clientes: [
         {
           codCli: "113-F",
@@ -386,8 +386,8 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
             linha("quase90", 89, "ATENCAO", 17, quaseNoventa),
             linha("d89", 89, "ATENCAO", 17),
             linha("d30", 30, "ATENCAO", 17),
-            linha("d29", 29, "FOLGA", 17),
-            linha("futuro", 0, "FOLGA", 17, futuro),
+            linha("d29", 29, "NO_PRAZO", 17),
+            linha("futuro", 0, "NO_PRAZO", 17, futuro),
           ],
         },
       ],
@@ -465,17 +465,17 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
     const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
 
     assert.deepEqual(painelDaProva(resultado), {
-      cards: { total: 3, folga: 3, atencao: 0, prazoVencido: 0 },
+      cards: { total: 3, noPrazo: 3, atencao: 0, prazoVencido: 0 },
       clientes: [
         {
           codCli: "113-X",
           cliente: "Mistura",
           quantidade: 3,
-          piorFaixa: "FOLGA",
+          piorFaixa: "NO_PRAZO",
           ibcs: [
-            linha("troca", 20, "FOLGA", 17),
-            linha("ficou", 12, "FOLGA", 17),
-            linha("reaberto", 3, "FOLGA", 17),
+            linha("troca", 20, "NO_PRAZO", 17),
+            linha("ficou", 12, "NO_PRAZO", 17),
+            linha("reaberto", 3, "NO_PRAZO", 17),
           ],
         },
       ],
@@ -504,7 +504,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
 
     const doRepresentante = await useCase().execute({ role: Role.VENDAS, codRep: REP_A, now: NOW });
     assert.deepEqual(painelDaProva(doRepresentante), {
-      cards: { total: 2, folga: 1, atencao: 1, prazoVencido: 0 },
+      cards: { total: 2, noPrazo: 1, atencao: 1, prazoVencido: 0 },
       clientes: [
         {
           codCli: "113-B",
@@ -517,15 +517,15 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
           codCli: "113-A",
           cliente: "Alfa",
           quantidade: 1,
-          piorFaixa: "FOLGA",
-          ibcs: [linha("a-recente", 10, "FOLGA", REP_A)],
+          piorFaixa: "NO_PRAZO",
+          ibcs: [linha("a-recente", 10, "NO_PRAZO", REP_A)],
         },
       ],
     });
 
     const doOutro = await useCase().execute({ role: Role.VENDAS, codRep: REP_B, now: NOW });
     assert.deepEqual(painelDaProva(doOutro), {
-      cards: { total: 1, folga: 0, atencao: 0, prazoVencido: 1 },
+      cards: { total: 1, noPrazo: 0, atencao: 0, prazoVencido: 1 },
       clientes: [
         {
           codCli: "113-A",
@@ -558,7 +558,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
       alocacoes: [{ numPed: "113A10", emprestimoIniciadoEm: ficouHa(10) }],
     });
     const esperado: AberturaPainel = {
-      cards: { total: 2, folga: 1, atencao: 0, prazoVencido: 1 },
+      cards: { total: 2, noPrazo: 1, atencao: 0, prazoVencido: 1 },
       clientes: [
         {
           codCli: "113-A",
@@ -567,7 +567,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
           piorFaixa: "PRAZO_VENCIDO",
           ibcs: [
             linha("a-antigo", 100, "PRAZO_VENCIDO", REP_B),
-            linha("a-recente", 10, "FOLGA", REP_A),
+            linha("a-recente", 10, "NO_PRAZO", REP_A),
           ],
         },
       ],
@@ -614,7 +614,7 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
     const resultado = await useCase().execute({ role: Role.ADMIN, now: NOW });
 
     assert.deepEqual(painelDaProva(resultado), {
-      cards: { total: 3, folga: 1, atencao: 2, prazoVencido: 0 },
+      cards: { total: 3, noPrazo: 1, atencao: 2, prazoVencido: 0 },
       clientes: [
         {
           codCli: "113-A",
@@ -634,8 +634,8 @@ describe("painel de aberturas (WOR-113)", { concurrency: 1 }, () => {
           codCli: "113-SEM",
           cliente: null,
           quantidade: 1,
-          piorFaixa: "FOLGA",
-          ibcs: [linha("sem-nome", 20, "FOLGA", 17)],
+          piorFaixa: "NO_PRAZO",
+          ibcs: [linha("sem-nome", 20, "NO_PRAZO", 17)],
         },
       ],
     });

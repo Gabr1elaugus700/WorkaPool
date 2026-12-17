@@ -138,7 +138,7 @@ The expected return date of one container that is with the Cliente: an **Emprés
 _Avoid_: Data limite de uso, one date for every container of the same client, 30 days from Fechar expedição, closing or deleting the AlocacaoIbc of a loan, Venda, a returned container whose abertura already closed
 
 **Faixa do prazo**:
-Whole UTC days from `AlocacaoIbc.emprestimoIniciadoEm` to the read clock on an Abertura. Folga is 0–29, atenção is 30–89, prazo vencido is 90 or more. A negative span counts as 0, folga. The exact 90-day instant is already prazo vencido. This is not the **Empréstimos em atraso** predicate (`emprestimoVenceEm < now`).
+Whole UTC days from `AlocacaoIbc.emprestimoIniciadoEm` to the read clock on an Abertura. No prazo is 0–29, atenção is 30–89, prazo vencido is 90 or more. A negative span counts as 0, no prazo. The exact 90-day instant is already prazo vencido. This is not the **Empréstimos em atraso** predicate (`emprestimoVenceEm < now`).
 _Avoid_: counting from truck departure, treating day 90 as still inside the prazo, painting a clock-skewed future instant as urgent
 
 **Preparação de expedição**:

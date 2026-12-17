@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const faixaPrazoSchema = z.enum(["FOLGA", "ATENCAO", "PRAZO_VENCIDO"]);
+const faixaPrazoSchema = z.enum(["NO_PRAZO", "ATENCAO", "PRAZO_VENCIDO"]);
 
 const aberturaPainelLinhaSchema = z.object({
   identificador: z.string(),
@@ -23,7 +23,7 @@ export const aberturaPainelSchemas = {
   painel: z.object({
     cards: z.object({
       total: z.number().int().nonnegative(),
-      folga: z.number().int().nonnegative(),
+      noPrazo: z.number().int().nonnegative(),
       atencao: z.number().int().nonnegative(),
       prazoVencido: z.number().int().nonnegative(),
     }),

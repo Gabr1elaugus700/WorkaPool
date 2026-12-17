@@ -73,7 +73,7 @@ export function montarPainelAberturas(
 
 function painelVazio(): AberturaPainel {
   return {
-    cards: { total: 0, folga: 0, atencao: 0, prazoVencido: 0 },
+    cards: { total: 0, noPrazo: 0, atencao: 0, prazoVencido: 0 },
     clientes: [],
   };
 }
@@ -103,7 +103,7 @@ function semCliente(linha: AberturaVisivel): AberturaPainelLinha {
   };
 }
 
-/** Dias UTC inteiros. Relógio adiantado conta como zero, folga. O dia 90 já é prazo vencido. */
+/** Dias UTC inteiros. Relógio adiantado conta como zero, no prazo. O dia 90 já é prazo vencido. */
 function diasNoCliente(ficouEm: Date, now: Date): number {
   const dias = Math.floor((now.getTime() - ficouEm.getTime()) / DIA_MS);
   return dias < 0 ? 0 : dias;
@@ -112,7 +112,7 @@ function diasNoCliente(ficouEm: Date, now: Date): number {
 function faixaDoPrazo(dias: number): FaixaPrazo {
   if (dias >= 90) return "PRAZO_VENCIDO";
   if (dias >= 30) return "ATENCAO";
-  return "FOLGA";
+  return "NO_PRAZO";
 }
 
 function nomeCliente(cliente: string | null): string | null {
@@ -121,8 +121,8 @@ function nomeCliente(cliente: string | null): string | null {
   return nome.length === 0 ? null : nome;
 }
 
-const FAIXA: Record<FaixaPrazo, { rank: number; card: "folga" | "atencao" | "prazoVencido" }> = {
-  FOLGA: { rank: 1, card: "folga" },
+const FAIXA: Record<FaixaPrazo, { rank: number; card: "noPrazo" | "atencao" | "prazoVencido" }> = {
+  NO_PRAZO: { rank: 1, card: "noPrazo" },
   ATENCAO: { rank: 2, card: "atencao" },
   PRAZO_VENCIDO: { rank: 3, card: "prazoVencido" },
 };
@@ -152,7 +152,7 @@ function compararGrupo(a: Grupo, b: Grupo): number {
 }
 
 function contar(linhas: readonly AberturaVisivel[]): AberturaPainel["cards"] {
-  const cards = { total: linhas.length, folga: 0, atencao: 0, prazoVencido: 0 };
+  const cards = { total: linhas.length, noPrazo: 0, atencao: 0, prazoVencido: 0 };
   for (const linha of linhas) {
     cards[FAIXA[linha.faixa].card] += 1;
   }

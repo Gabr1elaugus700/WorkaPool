@@ -11,13 +11,13 @@ type Props = {
 };
 
 const ROTULO_FAIXA: Record<FaixaPrazo, string> = {
-  FOLGA: "Folga",
+  NO_PRAZO: "No prazo",
   ATENCAO: "Atenção",
   PRAZO_VENCIDO: "Prazo vencido",
 };
 
 const CLASSE_FAIXA: Record<FaixaPrazo, string> = {
-  FOLGA: "border-primary text-primary",
+  NO_PRAZO: "border-primary text-primary",
   ATENCAO: "border-amber-600 text-amber-800 dark:text-amber-200",
   PRAZO_VENCIDO: "border-destructive text-destructive",
 };
@@ -33,7 +33,7 @@ function rotuloRepresentante(codRep: number | null): string {
 export default function PainelAberturasConteudo({ painel, podeVerSaldo, saldoTo }: Props) {
   const cards = [
     { rotulo: "Total", valor: painel.cards.total, classe: "text-foreground" },
-    { rotulo: "Folga", valor: painel.cards.folga, classe: "text-primary" },
+    { rotulo: "No prazo", valor: painel.cards.noPrazo, classe: "text-primary" },
     { rotulo: "Atenção", valor: painel.cards.atencao, classe: "text-amber-800 dark:text-amber-200" },
     { rotulo: "Prazo vencido", valor: painel.cards.prazoVencido, classe: "text-destructive" },
   ];
