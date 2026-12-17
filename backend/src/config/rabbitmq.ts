@@ -8,6 +8,7 @@ export type RabbitMqConfig = {
   deadLetterExchange: string;
   ibcQueue: string;
   ibcAvisoQueue: string;
+  ibcAlertaPedidoAberturaQueue: string;
   ibcDeadLetterQueue: string;
   maxConsumerRetries: number;
 };
@@ -56,6 +57,9 @@ export function getRabbitMqConfig(
       environment.RABBITMQ_IBC_QUEUE ?? "workapool.ibc.carga-fechada",
     ibcAvisoQueue:
       environment.RABBITMQ_IBC_AVISO_QUEUE ?? "workapool.ibc.viagem-fechada",
+    ibcAlertaPedidoAberturaQueue:
+      environment.RABBITMQ_IBC_ALERTA_PEDIDO_ABERTURA_QUEUE ??
+      "workapool.ibc.alerta-pedido-abertura",
     ibcDeadLetterQueue:
       environment.RABBITMQ_IBC_DLQ ?? "workapool.ibc.dead-letter",
     maxConsumerRetries,

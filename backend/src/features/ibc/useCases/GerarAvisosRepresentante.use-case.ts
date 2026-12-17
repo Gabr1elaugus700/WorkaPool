@@ -6,6 +6,7 @@ import type {
 import { agruparFicaramEmAvisos } from "../services/agruparFicaramEmAvisos";
 import type { FicouNaViagem } from "../services/planejarFechamentoViagem";
 import { resolverCodRepPedidoFechado } from "../services/resolverCodRepPedidoFechado";
+import { isEventoJaProcessado } from "../utils/isEventoJaProcessado";
 
 const CONSUMER_NAME = "IBC_AVISO_REPRESENTANTE";
 
@@ -82,7 +83,6 @@ export class GerarAvisosRepresentanteUseCase {
     return { inseridos };
   }
 }
-
 function criarPortsPadrao(): Ports {
   // Lazy-load para evitar side effects de conexão SQL em testes unitários.
   // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -90,17 +90,4 @@ function criarPortsPadrao(): Ports {
     AvisoRepresentanteRepository: new () => Ports;
   };
   return new modulo.AvisoRepresentanteRepository();
-}
-
-function isEventoJaProcessado(error: unknown): boolean {
-  if (codigoPrisma(error) === "P2002") return true;
-  if (typeof error === "object" && error !== null && "cause" in error) {
-    return codigoPrisma(error.cause) === "P2002";
-  }
-  return false;
-}
-
-function codigoPrisma(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  return typeof error.code === "string" ? error.code : null;
 }

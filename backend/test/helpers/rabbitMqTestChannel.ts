@@ -45,6 +45,7 @@ export async function openRabbitMqTestChannel(): Promise<RabbitMqTestChannel> {
       for (const queue of [
         config.ibcQueue,
         config.ibcAvisoQueue,
+        config.ibcAlertaPedidoAberturaQueue,
         config.ibcDeadLetterQueue,
       ]) {
         const probe = await connection.createChannel();

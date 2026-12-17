@@ -6,6 +6,10 @@ import { createGrpproSyncRuntime } from "./features/grppro/sync/createGrpproSync
 import { OverviewCustomerSyncScheduler } from "./schedulers/overviewCustomerSync/OverviewCustomerSyncScheduler";
 import { GrpproSyncScheduler } from "./schedulers/grpproSync/GrpproSyncScheduler";
 import { AvisoRepresentanteConsumer } from "./features/ibc/realtime/AvisoRepresentanteConsumer";
+import { AlertaPedidoAberturaRepository } from "./features/ibc/repositories/AlertaPedidoAberturaRepository";
+import { AlertaPedidoAberturaConsumer } from "./features/ibc/realtime/AlertaPedidoAberturaConsumer";
+import { GerarAlertasPedidoAberturaUseCase } from "./features/ibc/useCases/GerarAlertasPedidoAbertura.use-case";
+import { RabbitMqEventBroker } from "./features/events/rabbitMqEventBroker";
 import { IbcEventConsumer } from "./features/ibc/realtime/IbcEventConsumer";
 
 console.log("🧪 DATABASE_URL carregado:", process.env.DATABASE_URL);
@@ -45,6 +49,16 @@ app.listen(PORT, "0.0.0.0", () => {
     void avisoConsumer.start().catch((error: unknown) => {
       console.error(
         "Consumer de aviso ao representante indisponível:",
+        error instanceof Error ? error.message : error,
+      );
+    });
+    const alertaConsumer = new AlertaPedidoAberturaConsumer(
+      new RabbitMqEventBroker(),
+      new GerarAlertasPedidoAberturaUseCase(new AlertaPedidoAberturaRepository()),
+    );
+    void alertaConsumer.start().catch((error: unknown) => {
+      console.error(
+        "Consumer de alerta de pedido com abertura indisponível:",
         error instanceof Error ? error.message : error,
       );
     });
